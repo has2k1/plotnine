@@ -99,6 +99,7 @@ class labels_view:
     color: str | None = None
     colour: str | None = None
     fill: str | None = None
+    hatch: str | None = None
     linetype: str | None = None
     shape: str | None = None
     size: str | None = None
