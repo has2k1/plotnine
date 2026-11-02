@@ -12,6 +12,7 @@ from .stat import stat
 
 if TYPE_CHECKING:
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 
@@ -69,7 +70,7 @@ class stat_pointdensity(stat):
     ) -> None:
         setup_kde_params(self.params, data, categories)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         package = self.params["package"]
         kde_params = self.params["kde_params"]
 
