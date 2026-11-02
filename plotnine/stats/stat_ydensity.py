@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from contextlib import suppress
+from typing import TYPE_CHECKING
 
 import narwhals as nw
 import numpy as np
@@ -8,6 +11,10 @@ from ..doctools import document
 from ..exceptions import PlotnineError
 from .stat import stat
 from .stat_density import compute_density, stat_density
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -96,12 +103,12 @@ class stat_ydensity(stat):
     CREATES = {"width", "violinwidth"}
     DROPPED_AES = ["weight"]
 
-    def setup_data(self, data):
+    def setup_data(self, data: DataFrame) -> DataFrame:
         if "x" not in data.columns:
             data = frame.assign(data, x=0)
         return data
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
 
         valid_scale = ("area", "count", "width")
@@ -134,7 +141,7 @@ class stat_ydensity(stat):
         for key in missing_params:
             params[key] = stat_density.DEFAULT_PARAMS[key]
 
-    def compute_panel(self, data, scales):
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         data = self._compute_groups(data, scales)
 
@@ -155,7 +162,7 @@ class stat_ydensity(stat):
 
         return data.with_columns(violinwidth=violinwidth)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         n = len(data)
         if n == 0:
             return frame.new(backend=data.implementation)
