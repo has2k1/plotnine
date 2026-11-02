@@ -15,6 +15,7 @@ from .stat import stat
 
 if TYPE_CHECKING:
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -212,7 +213,7 @@ class stat_smooth(stat):
 
         return data
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         data = frame.sort(data, "x")
         n = self.params["n"]
 
