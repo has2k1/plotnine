@@ -124,6 +124,9 @@ class stat(ABC, metaclass=Register):
     # built.
     environment: Environment
 
+    params: dict[str, Any]
+    aes_params: dict[str, Any]
+
     def __init__(
         self,
         mapping: aes | None = None,
