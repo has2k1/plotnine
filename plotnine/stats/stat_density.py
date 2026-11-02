@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame, Series
+    from plotnine.iapi import pos_scales
     from plotnine.typing import CoordRange, FloatArray, FloatArrayLike
 
 
@@ -126,7 +127,7 @@ class stat_density(stat):
     CREATES = {"density", "count", "scaled", "n"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
         lookup = {
             "biweight": "biw",
@@ -149,7 +150,7 @@ class stat_density(stat):
             )
             raise PlotnineError(msg)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         weight = data["weight"] if "weight" in data.columns else None
 
         if self.params["trim"]:
