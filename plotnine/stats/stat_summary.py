@@ -15,34 +15,33 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from typing import Any, TypeVar
 
-    from narwhals.typing import IntoDataFrame
+    from narwhals.typing import IntoDataFrame, IntoSeries
 
     from plotnine._frame import DataFrame, Series
+    from plotnine.iapi import pos_scales
+    from plotnine.typing import RandomGenerator
 
     T = TypeVar("T")
 
 
 def bootstrap_statistics(
-    series,
-    statistic,
-    n_samples=1000,
-    confidence_interval=0.95,
-    random_state=None,
-):
+    series: IntoSeries | np.ndarray,
+    statistic: Callable[..., Any],
+    n_samples: int = 1000,
+    confidence_interval: float = 0.95,
+    random_state: RandomGenerator | None = None,
+) -> IntoDataFrame:
     """
     Default parameters taken from
     R's Hmisc smean.cl.boot
     """
-    if random_state is None:
-        random_state = np.random
-
     a = frame.to_numpy(series)
     alpha = 1 - confidence_interval
     size = (n_samples, len(a))
     if isinstance(random_state, np.random.Generator):
         inds = random_state.integers(0, len(a), size=size)
     else:
-        inds = random_state.randint(0, len(a), size=size)
+        inds = (random_state or np.random).randint(0, len(a), size=size)
     samples = a[inds]
     means = np.sort(statistic(samples, axis=1))
     return _summary_frame(
@@ -56,8 +55,11 @@ def bootstrap_statistics(
 
 
 def mean_cl_boot(
-    series, n_samples=1000, confidence_interval=0.95, random_state=None
-):
+    series: IntoSeries | np.ndarray,
+    n_samples: int = 1000,
+    confidence_interval: float = 0.95,
+    random_state: RandomGenerator | None = None,
+) -> IntoDataFrame:
     """
     Estimate the mean and a bootstrap confidence interval
 
@@ -83,7 +85,9 @@ def mean_cl_boot(
     )
 
 
-def mean_cl_normal(series, confidence_interval=0.95):
+def mean_cl_normal(
+    series: IntoSeries | np.ndarray, confidence_interval: float = 0.95
+) -> IntoDataFrame:
     """
     Estimate the mean and a confidence interval under normality
 
@@ -105,7 +109,9 @@ def mean_cl_normal(series, confidence_interval=0.95):
     return _summary_frame(series, {"y": [m], "ymin": m - h, "ymax": m + h})
 
 
-def mean_sdl(series, mult=2):
+def mean_sdl(
+    series: IntoSeries | np.ndarray, mult: float = 2
+) -> IntoDataFrame:
     """
     Calculate the mean and limits based on the sample standard deviation
 
@@ -125,7 +131,9 @@ def mean_sdl(series, mult=2):
     )
 
 
-def median_hilow(series, confidence_interval=0.95):
+def median_hilow(
+    series: IntoSeries | np.ndarray, confidence_interval: float = 0.95
+) -> IntoDataFrame:
     """
     Calculate the median and two quantiles with equal tail areas
 
@@ -149,7 +157,7 @@ def median_hilow(series, confidence_interval=0.95):
     )
 
 
-def mean_se(series, mult=1):
+def mean_se(series: IntoSeries | np.ndarray, mult: float = 1) -> IntoDataFrame:
     """
     Calculate the mean and limits based on its standard error
 
@@ -170,7 +178,7 @@ def mean_se(series, mult=1):
     return _summary_frame(series, {"y": [m], "ymin": m - se, "ymax": m + se})
 
 
-function_dict = {
+function_dict: dict[str, Callable[..., IntoDataFrame]] = {
     "mean_cl_boot": mean_cl_boot,
     "mean_cl_normal": mean_cl_normal,
     "mean_sdl": mean_sdl,
@@ -214,7 +222,7 @@ def make_summary_fun(
     if any([fun_y, fun_ymin, fun_ymax]):
 
         def func(df: DataFrame) -> DataFrame:
-            d = {}
+            d: dict[str, list[Any]] = {}
             if fun_y:
                 kwargs = get_valid_kwargs(fun_y, fun_args)
                 d["y"] = [_call(fun_y, df["y"], kwargs)]
@@ -336,7 +344,7 @@ class stat_summary(stat):
     }
     CREATES = {"ymin", "ymax", "n"}
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         keys = ("fun_data", "fun_y", "fun_ymin", "fun_ymax")
         if not any(self.params[k] for k in keys):
             raise PlotnineError("No summary function")
@@ -352,7 +360,7 @@ class stat_summary(stat):
                 self.params["random_state"]
             )
 
-    def compute_panel(self, data, scales):
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         func = make_summary_fun(
             self.params["fun_data"],
             self.params["fun_y"],
