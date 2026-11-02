@@ -17,11 +17,10 @@ from .contours import (
 from .stat import stat
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray
 
 
@@ -75,17 +74,17 @@ class stat_contour(stat):
     CREATES = {"level", "nlevel", "piece"}
     DROPPED_AES = ["z", "weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         # Use one surface range for the full layer so facet panels share
         # comparable contour heights.
         self.params["z_range"] = min_max(
             frame.to_numpy(data["z"]), na_rm=True, finite=True
         )
 
-    def setup_data(self, data):
+    def setup_data(self, data: DataFrame) -> DataFrame:
         return drop_duplicate_xy(data)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         breaks = contour_breaks(
             params["z_range"],
@@ -121,7 +120,7 @@ class stat_contour(stat):
         y: FloatArray,
         Z: FloatArray,
         breaks: FloatArray,
-        group: Any,
+        group: object,
         *,
         backend: Implementation | None = None,
     ) -> DataFrame:
