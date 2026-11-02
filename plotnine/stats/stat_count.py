@@ -14,6 +14,7 @@ from .stat import stat
 
 if TYPE_CHECKING:
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -57,11 +58,11 @@ class stat_count(stat):
     CREATES = {"count", "prop"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         if self.params["width"] is None:
             self.params["width"] = resolution(data["x"], False) * 0.9
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         if ("y" in data.columns) or ("y" in self.params):
             msg = "stat_count() must not be used with a y aesthetic"
             raise PlotnineError(msg)
