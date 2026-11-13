@@ -577,7 +577,7 @@ def remove_missing(
 
     Parameters
     ----------
-    df : dataframe
+    data : dataframe
     na_rm : bool
         If False remove all non-complete rows with and show warning.
     vars : list-like
