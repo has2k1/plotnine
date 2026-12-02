@@ -19,6 +19,7 @@ from plotnine import (
 from plotnine._utils.yippie import geom as g
 from plotnine._utils.yippie import legend, plot, rotate, tag
 from plotnine.composition import plot_annotation, plot_layout, plot_spacer
+from plotnine.options import get_option
 
 
 def test_basic_horizontal_align_resize():
@@ -490,6 +491,24 @@ def test_save_honours_requested_dpi():
         assert Image.open(buf).size == expected
 
 
+@pytest.mark.parametrize(
+    "annotate", [True, False], ids=["annotation", "broadcast"]
+)
+def test_composition_theme_after_draw(annotate):
+    cmp = (plot.red | plot.green) + plot_annotation(
+        theme=theme(figure_size=(6, 4), dpi=72)
+    )
+    original = cmp.draw()
+
+    resize = theme(figure_size=(10, 5))
+    resized = cmp + plot_annotation(theme=resize) if annotate else cmp & resize
+    figure = resized.draw()
+
+    assert tuple(figure.get_size_inches()) == (10, 5)
+    assert figure.get_dpi() == 72
+    assert tuple(original.get_size_inches()) == (6, 4)
+
+
 def test_broadcast_unseeded_geom_sina():
     # Drawing a composition deep-copies each plot. An unseeded `geom_sina`
     # must defer access to NumPy's global random state.
@@ -508,6 +527,8 @@ def test_draw_can_be_called_more_than_once():
 def test_nested_draw_can_be_called_more_than_once():
     # A repeated draw must replace figures and axes at every nested level.
     inner = (plot.red + g.points) | (plot.green + g.points)
-    c = inner / (plot.blue + g.points)
+    c = (inner / (plot.blue + g.points)) + plot_annotation(
+        theme=theme(figure_size=get_option("figure_size"))
+    )
     c.draw(show=False)
     assert c == "nested_draw_can_be_called_more_than_once"
