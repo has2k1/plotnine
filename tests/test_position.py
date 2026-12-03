@@ -27,6 +27,7 @@ from plotnine import (
 )
 from plotnine.exceptions import PlotnineError
 from plotnine.layer import layer
+from plotnine.positions.position_dodge2 import find_x_overlaps
 
 n = 6
 m = 10
@@ -45,6 +46,7 @@ data3 = pd.DataFrame(
         "c": random_state.choice([False, False, True, False], n * m),
     }
 )
+
 random_state.seed(1234567890)
 
 
@@ -203,6 +205,36 @@ def test_dodge2():
         position="dodge2", size=2
     )
     assert p == "dodge2"
+
+
+def test_find_x_overlaps_nested_intervals():
+    # The 3rd interval starts after the 2nd ends, but still lies
+    # within the 1st one, so all three overlap
+    df = pd.DataFrame({"xmin": [0, 5.1, 5.6], "xmax": [10, 5.5, 6.0]})
+    assert list(find_x_overlaps(df)) == [1, 1, 1]
+
+    df = pd.DataFrame({"xmin": [0, 5.1, 10], "xmax": [10, 5.5, 11]})
+    assert list(find_x_overlaps(df)) == [1, 1, 2]
+
+
+def test_dodge2_nested_rects_do_not_overlap():
+    df = pd.DataFrame(
+        {
+            "xmin": [0, 5.1, 5.6],
+            "xmax": [10, 5.5, 6.0],
+            "ymin": 0,
+            "ymax": 1,
+            "g": ["a", "b", "c"],
+        }
+    )
+    p = ggplot(
+        df, aes(xmin="xmin", xmax="xmax", ymin="ymin", ymax="ymax", fill="g")
+    ) + geom_rect(position=position_dodge2(padding=0))
+    data = p.layer_data(0).sort_values("xmin")
+    assert (
+        data["xmin"].iloc[1:].to_numpy()
+        >= data["xmax"].iloc[:-1].to_numpy() - 1e-9
+    ).all()
 
 
 def test_dodge2_varwidth():

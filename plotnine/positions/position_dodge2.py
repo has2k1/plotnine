@@ -167,12 +167,13 @@ def find_x_overlaps(df: pd.DataFrame) -> IntArray:
     """
     Find overlapping regions along the x axis
     """
-    n = len(df)
-    overlaps = np.zeros(n, dtype=int)
-    overlaps[0] = 1
-    counter = 1
-    for i in range(1, n):
-        if df["xmin"].iloc[i] >= df["xmax"].iloc[i - 1]:
-            counter += 1
-        overlaps[i] = counter
+    xmin = df["xmin"].to_numpy()
+    xmax = df["xmax"].to_numpy()
+    overlaps = np.ones(len(df), dtype=int)
+    # A new region starts only when an element begins after the right
+    # edge of every element before it, not just the one immediately
+    # before it. Otherwise a short element can end a region that a
+    # wider element still spans.
+    region_end = np.fmax.accumulate(xmax)[:-1]
+    overlaps[1:] += np.cumsum(xmin[1:] >= region_end)
     return overlaps
