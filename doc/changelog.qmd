@@ -188,6 +188,10 @@ title: Changelog
 
 ### Bug Fixes
 
+- [](:class:`~plotnine.position_dodge2`) no longer leaves an element inside a
+  wider one. Overlapping regions are now found using the right edge of every
+  earlier element, not just the previous one. ({{< issue 1163 >}})
+
 - plotnine no longer passes `inplace=True` to the pandas `DataFrame`
   methods that pandas 3.2 deprecates it for (PDEP-8), so plots no longer emit
   `Pandas4Warning`.
