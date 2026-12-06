@@ -137,6 +137,11 @@ class position_dodge2(position_dodge):
         # Starting xmin for each group of elements
         starts = group_sizes["newx"] - (group_sizes["size"] / 2)
 
+        # Dodging can produce fractional positions from integer bounds.
+        for bound in ("xmin", "xmax"):
+            if pd.api.types.is_integer_dtype(data[bound]):
+                data[bound] = data[bound].astype(float)
+
         # Set the elements in place
         for i, start in enumerate(starts, start=1):
             bool_idx = data["xid"] == i

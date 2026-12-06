@@ -222,6 +222,24 @@ def test_dodge2_preserve_single_interval():
     assert p == "dodge2_preserve_single_interval"
 
 
+@pytest.mark.parametrize(
+    ("preserve", "expected"),
+    [
+        ("total", [[0.5, 1.5], [1.5, 2.5]]),
+        ("single", [[-0.5, 1.5], [1.5, 3.5]]),
+    ],
+)
+def test_dodge2_integer_bounds(preserve, expected):
+    data = pd.DataFrame({"xmin": [0, 1], "xmax": [2, 3], "group": ["a", "b"]})
+    mapping = aes(xmin="xmin", xmax="xmax", ymin=0, ymax=1, group="group")
+    position = position_dodge2(preserve=preserve, padding=0)
+    plot = ggplot(data, mapping) + geom_rect(position=position)
+
+    bounds = plot.build().layers[0].data[["xmin", "xmax"]]
+
+    np.testing.assert_allclose(bounds, expected)
+
+
 def test_jitterdodge():
     data = pd.DataFrame(
         {
