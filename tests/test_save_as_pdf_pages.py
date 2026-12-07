@@ -1,3 +1,4 @@
+import re
 import warnings
 from pathlib import Path
 
@@ -27,12 +28,47 @@ def assert_exist_and_clean(filename, msg=None):
     filename.unlink()
 
 
+def count_pdf_pages(filename):
+    """
+    Return the number of pages in a PDF file
+    """
+    if isinstance(filename, str):
+        filename = Path(filename)
+    return len(re.findall(rb"/Type\s*/Page(?!s)", filename.read_bytes()))
+
+
 class TestArguments:
     def test_default_filename(self):
         plots = list(p())
         save_as_pdf_pages(plots, verbose=False)
         fn = plots[0]._save_filename("pdf")
         assert_exist_and_clean(fn, "default filename")
+
+    def test_default_filename_composition(self):
+        # A composition has no `ggplot` methods, but it must still be
+        # able to generate a default filename (issue #1164)
+        p1, p2, p3 = p()
+        plots = [p1 | p2, p3]
+        save_as_pdf_pages(plots, verbose=False)
+        fn = plots[0]._save_filename("pdf")
+        assert count_pdf_pages(fn) == 2
+        assert_exist_and_clean(fn, "default filename, composition first")
+
+    def test_mixed_ggplot_and_composition(self):
+        # The first item is a ggplot, the second a composition
+        p1, p2, p3 = p()
+        plots = [p3, p1 / p2]
+        save_as_pdf_pages(plots, verbose=False)
+        fn = plots[0]._save_filename("pdf")
+        assert count_pdf_pages(fn) == 2
+        assert_exist_and_clean(fn, "default filename, ggplot first")
+
+    def test_composition_explicit_filename(self):
+        p1, p2, p3 = p()
+        fn = "composition_explicit_filename.pdf"
+        save_as_pdf_pages([p1 | p2, p3], fn, verbose=False)
+        assert count_pdf_pages(fn) == 2
+        assert_exist_and_clean(fn, "explicit filename")
 
     def test_save_as_pdf_method(self):
         fn = "save_as_pdf_method-01.pdf"
