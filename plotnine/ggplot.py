@@ -953,7 +953,7 @@ class PlotBuild:
 
 
 def save_as_pdf_pages(
-    plots: Iterable[ggplot],
+    plots: Iterable[ggplot | Compose],
     filename: str | Path | None = None,
     path: str | None = None,
     verbose: bool = True,
@@ -965,8 +965,8 @@ def save_as_pdf_pages(
     Parameters
     ----------
     plots :
-        Plot objects to write to file. `plots` may be either a
-        collection such as a [](:class:`list`) or [](:class:`set`)
+            Plot objects ([](`~plotnine.ggplot`) or compositions such as
+            `p1 | p2`) to write to file. `plots` may be either a
 
         ```python
         base_plot = ggplot(…)
