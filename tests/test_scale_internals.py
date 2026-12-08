@@ -5,7 +5,6 @@ import numpy as np
 import numpy.testing as npt
 import pandas as pd
 import pytest
-from packaging.version import Version
 
 import plotnine as p9
 from plotnine import (
@@ -58,8 +57,6 @@ from plotnine.scales.scale_xy import (
     scale_y_log10,
 )
 from plotnine.scales.scales import Scales, make_scale
-
-PANDAS_LT_3 = Version(pd.__version__) < Version("3.0")
 
 
 # test palettes
@@ -676,7 +673,6 @@ def test_missing_data_discrete_scale():
     assert p == "missing_data_discrete_scale"
 
 
-@pytest.mark.skipif(PANDAS_LT_3, reason="Fails on pandas<3")
 def test_missing_data_discrete_position_scale():
     data = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", None]})
 
@@ -685,6 +681,15 @@ def test_missing_data_discrete_position_scale():
         aes(fill="b"), stroke=0, size=10
     )
     assert p == "missing_data_discrete_position_scale"
+
+
+@pytest.mark.parametrize("dtype", [None, object, "string", "category"])
+def test_missing_data_discrete_position_scale_dtypes(dtype):
+    # None, NaN and pd.NA all map to the position of the missing value
+    x = pd.Series(["a", "b", None, "b"], dtype=dtype)
+    sc = scale_x_discrete()
+    sc.train(x)
+    assert sc.map(x) == [1, 2, 3, 2]
 
 
 data = pd.DataFrame(
