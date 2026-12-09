@@ -125,6 +125,12 @@ class scale_position_discrete(scale_position, scale_discrete[None]):
             idx = np.asarray(match(x, limits, nomatch=len(x)))
             if not len(idx):
                 return []
+            # match() finds a missing value only if the limits hold the
+            # same object, e.g. a None is not found when the limits hold
+            # NaN. Missing values go to the missing value in the limits.
+            na_limits = np.flatnonzero(pd.isna(list(limits)))
+            if len(na_limits):
+                idx[np.asarray(pd.isna(x))] = na_limits[0]
             try:
                 seq = seq[idx]
             except IndexError:
