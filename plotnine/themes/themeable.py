@@ -1241,6 +1241,14 @@ class axis_text_x(axis_text_x_top, axis_text_x_bottom, axis_text_theta):
     Parameters
     ----------
     theme_element : element_text
+
+    Notes
+    -----
+    For the top and bottom axes, `element_text(va=...)` aligns labels
+    within the space reserved for the tick-label row. It does not set
+    the vertical alignment of each underlying Matplotlib text artist.
+    With `rotation_mode="anchor"`, changing `va` therefore changes the
+    label layout, not the vertical anchor used to rotate each label.
     """
 
 
