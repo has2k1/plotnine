@@ -90,7 +90,9 @@ class stat_function(stat):
         n = self.params["n"]
         args = self.params["args"]
         xlim = self.params["xlim"]
-        range_x = xlim or scales.x.dimension((0, 0))
+        range_x = scales.x.dimension((0, 0)) if xlim is None else xlim
+        if xlim is not None and isinstance(scales.x, scale_continuous):
+            range_x = scales.x.transform(xlim)
 
         if isinstance(args, (list, tuple)):
 
@@ -114,15 +116,16 @@ class stat_function(stat):
 
         x = np.linspace(range_x[0], range_x[1], n)
 
-        # continuous scale
+        # Evaluate in data space but return positions in scale space.
+        x_data = x
         if isinstance(scales.x, scale_continuous):
-            x = scales.x.inverse(x)
+            x_data = scales.x.inverse(x)
 
         # We know these can handle array_likes
         if isinstance(old_fun, (np.ufunc, np.vectorize)):
-            fx = fun(x)
+            fx = fun(x_data)
         else:
-            fx = [fun(val) for val in x]
+            fx = [fun(val) for val in x_data]
 
         new_data = pd.DataFrame({"x": x, "fx": fx})
         return new_data
