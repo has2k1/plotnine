@@ -13,22 +13,22 @@ import pytest
 
 pytest.importorskip("polars")
 
-BLOCK_PANDAS = textwrap.dedent(
+BLOCK_IMPORTS = textwrap.dedent(
     """
     import sys
 
-    class BlockPandas:
+    class BlockImports:
         def find_spec(self, name, path=None, target=None):
-            if name == "pandas" or name.startswith("pandas."):
-                raise ModuleNotFoundError("pandas is blocked")
+            if name.partition(".")[0] in {"pandas", "statsmodels", "skmisc"}:
+                raise ModuleNotFoundError(f"{name} is blocked")
 
-    sys.meta_path.insert(0, BlockPandas())
+    sys.meta_path.insert(0, BlockImports())
     """
 )
 
 
 def run_without_pandas(code: str) -> subprocess.CompletedProcess:
-    code = BLOCK_PANDAS + textwrap.dedent(code)
+    code = BLOCK_IMPORTS + textwrap.dedent(code)
     return subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True
     )
@@ -185,16 +185,43 @@ def test_plot(name):
     assert result.returncode == 0, result.stderr
 
 
-def test_statsmodels_method_has_a_helpful_error():
+def test_small_smooth_defaults_to_glm() -> None:
     result = run_without_pandas(
         """
+        from io import BytesIO
+        import numpy as np
+        from plotnine import aes, ggplot, geom_smooth
+        from plotnine.data import mpg
+
+        base = ggplot(mpg, aes("displ", "hwy"))
+        plot = base + geom_smooth()
+        plot.save(BytesIO(), format="png", verbose=False)
+        actual = plot.layer_data()
+        expected = (base + geom_smooth(method="glm")).layer_data()
+        for col in ("x", "y", "ymin", "ymax"):
+            np.testing.assert_allclose(actual[col], expected[col], rtol=1e-12)
+        """
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "layer",
+    [
+        'geom_smooth(method="rlm")',
+        'geom_smooth(method="lowess")',
+    ],
+)
+def test_statsmodels_method_has_a_helpful_error(layer: str) -> None:
+    result = run_without_pandas(
+        f"""
         from io import BytesIO
 
         from plotnine import *
         from plotnine.data import mpg
         from plotnine.exceptions import PlotnineError
 
-        p = ggplot(mpg, aes("displ", "hwy")) + geom_smooth(method="rlm")
+        p = ggplot(mpg, aes("displ", "hwy")) + {layer}
         try:
             p.save(BytesIO(), format="png", verbose=False)
         except PlotnineError as err:

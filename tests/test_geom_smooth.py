@@ -1,3 +1,5 @@
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -45,6 +47,29 @@ x = np.arange(1, 1 + n)
 y = x + 11
 y_noisy = y + random_state.rand(n)
 linear_data_gtz = pd.DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
+
+
+@pytest.mark.parametrize("se", [False, True])
+@pytest.mark.parametrize("local", ["loess", "lowess"])
+@pytest.mark.parametrize("largest", [1999, 2000])
+def test_auto_method(
+    largest: int, local: str, se: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if local == "lowess":
+        monkeypatch.setitem(sys.modules, "skmisc.loess", None)
+
+    x = np.linspace(0, 6, largest + 150)
+    data = pd.DataFrame(
+        {"x": x, "y": np.sin(x), "g": np.arange(len(x)) < largest}
+    )
+    plot = ggplot(data, aes("x", "y", group="g")) + geom_smooth(se=se)
+    expected = local if largest == 1999 else "glm"
+    if expected == "lowess" and se:
+        with pytest.warns(PlotnineWarning, match="Confidence intervals"):
+            layer = plot.build().layers[0]
+    else:
+        layer = plot.build().layers[0]
+    assert layer.stat.params["method"] == expected
 
 
 def test_linear_smooth():

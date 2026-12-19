@@ -1,13 +1,14 @@
 """
-The ports of statsmodels give the same results as statsmodels
+Numerical comparisons of density estimates and smooths with statsmodels
 """
 
 import numpy as np
+import pandas as pd
 import pytest
 
+from plotnine import aes, geom_smooth, ggplot
 from plotnine.stats._kde import KDEUnivariate, kde_multivariate
 from plotnine.stats._ols import add_constant, fit_least_squares
-from plotnine.stats.smoothers import wls_prediction_std
 
 sm = pytest.importorskip("statsmodels.api")
 
@@ -108,17 +109,48 @@ def test_kde_multivariate():
         kde_multivariate(data, grid, bw="cv_ml")
 
 
+@pytest.mark.parametrize("method", ["ols", "wls", "glm"])
+def test_smooth_predictions(method: str) -> None:
+    rng = np.random.default_rng(456)
+    xs = np.linspace(0, 10, 100)
+    ys = 2 + 0.5 * xs + rng.normal(size=len(xs))
+    weights = rng.uniform(0.5, 2, len(xs))
+    data = pd.DataFrame({"x": xs, "y": ys, "w": weights})
+    mapping = aes("x", "y", weight="w") if method == "wls" else aes("x", "y")
+    level = 0.9
+    plot = ggplot(data, mapping) + geom_smooth(method=method, level=level)
+    layer = plot.layer_data()
+
+    X = sm.add_constant(xs)
+    if method == "wls":
+        model = sm.WLS(ys, X, weights=weights)
+    elif method == "glm":
+        model = sm.GLM(ys, X)
+    else:
+        model = sm.OLS(ys, X)
+    Xseq = sm.add_constant(np.asarray(layer["x"]))
+    prediction = model.fit().get_prediction(Xseq)
+    lower, upper = prediction.conf_int(alpha=1 - level).T
+    np.testing.assert_allclose(
+        layer["y"], prediction.predicted_mean, rtol=1e-12
+    )
+    np.testing.assert_allclose(layer["ymin"], lower, rtol=1e-12)
+    np.testing.assert_allclose(layer["ymax"], upper, rtol=1e-12)
+    if method != "glm":
+        np.testing.assert_allclose(layer["se"], prediction.se_mean, rtol=1e-12)
+
+
 @pytest.mark.parametrize("weighted", [False, True])
-def test_least_squares(weighted):
+def test_least_squares(weighted: bool) -> None:
     xs = rng.uniform(0, 10, 100)
     ys = 2 + 0.5 * xs + rng.normal(size=100)
     weights = rng.uniform(0.5, 2, 100) if weighted else None
-    xseq = add_constant(np.linspace(0, 10, 20))
 
     X = add_constant(xs)
     np.testing.assert_array_equal(X, sm.add_constant(xs))
 
     if weighted:
+        X = np.column_stack([X, xs])
         expected = sm.WLS(ys, X, weights=weights).fit()
     else:
         expected = sm.OLS(ys, X).fit()
@@ -126,10 +158,14 @@ def test_least_squares(weighted):
 
     np.testing.assert_allclose(result.params, expected.params, rtol=1e-12)
     np.testing.assert_allclose(
-        result.cov_params(), expected.cov_params(), rtol=1e-12
+        result.covariance, expected.cov_params(), rtol=1e-12
     )
     assert result.df_resid == expected.df_resid
-    for a, b in zip(
-        wls_prediction_std(result, xseq), wls_prediction_std(expected, xseq)
-    ):
-        np.testing.assert_allclose(a, b, rtol=1e-12)
+
+
+def test_two_point_fit() -> None:
+    X = add_constant([1.0, 2.0])
+    fit = fit_least_squares([3.0, 5.0], X)
+    np.testing.assert_allclose(fit.predict(X), [3.0, 5.0], rtol=1e-12)
+    assert fit.df_resid == 0
+    assert np.isnan(fit.covariance).all()

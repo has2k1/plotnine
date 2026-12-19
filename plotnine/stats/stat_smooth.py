@@ -22,7 +22,7 @@ class stat_smooth(stat):
     method : str | callable, default="auto"
         The available methods are:
         ```python
-        "auto"       # Use loess if (n<1000), glm otherwise
+        "auto"       # Choose one method for the whole layer
         "lm", "ols"  # Linear Model
         "wls"        # Weighted Linear Model
         "rlm"        # Robust Linear Model
@@ -33,6 +33,13 @@ class stat_smooth(stat):
         "mavg"       # Moving Average
         "gpr"        # Gaussian Process Regressor
         ```
+
+        With `method="auto"`, plotnine uses a Gaussian GLM if the
+        largest group has at least 2,000 observations. For smaller
+        groups it uses LOESS if scikit-misc is installed, then LOWESS
+        if statsmodels and pandas are installed. If neither smoother
+        is available, it uses a Gaussian GLM. LOWESS does not provide
+        a confidence band. Changing `se` does not change the method.
 
         If a `callable` is passed, it must have the signature:
 
@@ -167,19 +174,19 @@ class stat_smooth(stat):
 
     def setup_params(self, data):
         params = self.params
-        # Use loess/lowess for small datasets
-        # and glm for large
         if params["method"] == "auto":
             max_group = data["group"].value_counts()["count"].max()
-            if max_group < 1000:
+            params["method"] = "glm"
+            if max_group < 2000:
                 try:
                     from skmisc.loess import loess  # noqa: F401
-
-                    params["method"] = "loess"
                 except ImportError:
-                    params["method"] = "lowess"
-            else:
-                params["method"] = "glm"
+                    if frame.is_installed("pandas") and frame.is_installed(
+                        "statsmodels"
+                    ):
+                        params["method"] = "lowess"
+                else:
+                    params["method"] = "loess"
 
         if (
             params["method"] == "mavg"

@@ -33,7 +33,15 @@ title: Changelog
   datasets in [](:mod:`plotnine.data`) are polars dataframes.
 
 - The default kernel density estimates and linear smooths no longer
-  require statsmodels.
+  require statsmodels. If neither LOESS nor LOWESS is available,
+  `geom_smooth()` fits a Gaussian GLM at any group size.
+
+  The cutoff for automatic smoothing has increased from 1,000 to 2,000
+  observations in the largest group. If that group has 1,000 to 1,999
+  observations, all groups in the layer may now show curves instead of
+  straight lines. LOWESS does not provide a confidence band. Set
+  `method="glm"` to keep the previous fit or to use a GLM formula or
+  model arguments.
 
 - Added binned scales for position, alpha, linetype, shape, size, colour,
   and fill. Use `scale_x_binned`, `scale_y_binned`, or the corresponding

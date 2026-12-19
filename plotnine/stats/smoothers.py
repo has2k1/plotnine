@@ -9,7 +9,7 @@ import numpy as np
 
 from .._utils import frame, get_valid_kwargs
 from ..exceptions import PlotnineError, PlotnineWarning
-from ._ols import add_constant, fit_least_squares
+from ._ols import LeastSquaresResults, add_constant, fit_least_squares
 from .stat import as_frame_of
 
 if TYPE_CHECKING:
@@ -95,7 +95,6 @@ def lm(data, xseq, params) -> DataFrame:
         raise ValueError("All weights must be greater than zero.")
 
     X = add_constant(x)
-    Xseq = add_constant(xseq)
 
     if params["method_args"]:
         # Arguments for the statsmodels model
@@ -110,16 +109,7 @@ def lm(data, xseq, params) -> DataFrame:
     else:
         results = fit_least_squares(y, X, weights)
 
-    res = {"x": xseq, "y": results.predict(Xseq)}
-
-    if params["se"]:
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(results, Xseq, alpha=alpha)
-        res["se"] = prstd
-        res["ymin"] = iv_l
-        res["ymax"] = iv_u
-
-    return frame.frame_like(data, res)
+    return _predict_linear(data, xseq, results, params)
 
 
 def lm_formula(data, xseq, params) -> DataFrame:
@@ -150,20 +140,33 @@ def lm_formula(data, xseq, params) -> DataFrame:
         )
 
     results = model.fit(**fit_kwargs)
-    res = {"x": xseq}
-    res["y"] = np.asarray(results.predict(res))
+    return _predict_linear(data, xseq, results, params)
 
+
+def _predict_linear(
+    data: DataFrame, xseq: FloatArray, results: Any, params: dict[str, Any]
+) -> DataFrame:
+    """Predict the mean and optional confidence band for a linear fit"""
+    predictors = {"x": xseq} if params["formula"] else add_constant(xseq)
+    y = np.asarray(results.predict(predictors))
+    res = {"x": xseq, "y": y}
     if params["se"]:
-        from patsy import dmatrices  # pyright: ignore
+        if params["formula"]:
+            from patsy import build_design_matrices  # pyright: ignore
 
-        _, predictors = dmatrices(formula, res, eval_env=eval_env)
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(
-            results, predictors, alpha=alpha
+            # Reuse fitted transformations, such as the knots of a spline.
+            design = results.model.data.design_info
+            (predictors,) = build_design_matrices([design], predictors)
+
+        covariance = (
+            results.covariance
+            if isinstance(results, LeastSquaresResults)
+            else results.cov_params()
         )
-        res["se"] = prstd
-        res["ymin"] = iv_l
-        res["ymax"] = iv_u
+        res["se"] = _mean_se(np.asarray(predictors), covariance)
+        res["ymin"], res["ymax"] = tdist_ci(
+            y, results.df_resid, res["se"], params["level"]
+        )
     return frame.frame_like(data, res)
 
 
@@ -231,28 +234,18 @@ def gls(data, xseq, params) -> DataFrame:
 
     x, y, _ = _xyw(data)
     X = sm.add_constant(x)
-    Xseq = sm.add_constant(xseq)
 
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.OLS, sm.OLS.fit
     )
     model = sm.GLS(y, X, **init_kwargs)
     results = model.fit(**fit_kwargs)
-    res = {"x": xseq, "y": results.predict(Xseq)}
-
-    if params["se"]:
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(results, Xseq, alpha=alpha)
-        res["se"] = prstd
-        res["ymin"] = iv_l
-        res["ymax"] = iv_u
-
-    return frame.frame_like(data, res)
+    return _predict_linear(data, xseq, results, params)
 
 
-def gls_formula(data, xseq, params):
+def gls_formula(data, xseq, params) -> DataFrame:
     """
-    Fit GLL using a formula
+    Fit GLS using a formula
     """
     sm = _import_statsmodels("gls")
     import statsmodels.formula.api as smf
@@ -264,21 +257,7 @@ def gls_formula(data, xseq, params):
     )
     model = smf.gls(formula, _values(data), eval_env=eval_env, **init_kwargs)
     results = model.fit(**fit_kwargs)
-    res = {"x": xseq}
-    res["y"] = np.asarray(results.predict(res))
-
-    if params["se"]:
-        from patsy import dmatrices  # pyright: ignore
-
-        _, predictors = dmatrices(formula, res, eval_env=eval_env)
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(
-            results, predictors, alpha=alpha
-        )
-        res["se"] = prstd
-        res["ymin"] = iv_l
-        res["ymax"] = iv_u
-    return frame.frame_like(data, res)
+    return _predict_linear(data, xseq, results, params)
 
 
 def glm(data, xseq, params) -> DataFrame:
@@ -293,19 +272,14 @@ def glm(data, xseq, params) -> DataFrame:
     Xseq = add_constant(xseq)
 
     if not params["method_args"]:
-        # With the default gaussian family and identity link, the
-        # GLM is a linear model, but the confidence interval uses the
-        # normal distribution.
-        import scipy.stats as stats
-
+        # The default Gaussian GLM has an identity link and normal intervals.
         results = fit_least_squares(y, X)
         res = {"x": xseq, "y": results.predict(Xseq)}
         if params["se"]:
-            cov = results.cov_params()
-            se = np.sqrt(np.sum(Xseq * np.dot(cov, Xseq.T).T, axis=1))
-            q = stats.norm.ppf(1 - (1 - params["level"]) / 2)
-            res["ymin"] = res["y"] - q * se
-            res["ymax"] = res["y"] + q * se
+            se = _mean_se(Xseq, results.covariance)
+            res["ymin"], res["ymax"] = tdist_ci(
+                res["y"], None, se, params["level"]
+            )
         return frame.frame_like(data, res)
 
     sm = _import_statsmodels("glm", "with method_args")
@@ -545,94 +519,9 @@ def tdist_ci(x, dof, stderr, level):
     return x - delta, x + delta
 
 
-# Override wls_prediction_std from statsmodels to calculate the confidence
-# interval instead of only the prediction interval
-def wls_prediction_std(
-    res, exog=None, weights=None, alpha=0.05, interval="confidence"
-):
-    """
-    Calculate standard deviation and confidence interval
-
-    Applies to WLS and OLS, not to general GLS,
-    that is independently but not identically distributed observations
-
-    Parameters
-    ----------
-    res : regression-result
-        results of WLS or OLS regression required attributes see notes
-    exog : array_like
-        exogenous variables for points to predict
-    weights : scalar | array_like
-        weights as defined for WLS (inverse of variance of observation)
-    alpha : float
-        confidence level for two-sided hypothesis
-    interval : str
-        Type of interval to compute. One of "confidence" or "prediction"
-
-    Returns
-    -------
-    predstd : array_like
-        Standard error of prediction. It must be the same length as rows
-        of exog.
-    interval_l, interval_u : array_like
-        Lower und upper confidence bounds
-
-    Notes
-    -----
-    The result instance needs to have at least the following
-    res.model.predict() : predicted values or
-    res.fittedvalues : values used in estimation
-    res.cov_params() : covariance matrix of parameter estimates
-
-    If exog is 1d, then it is interpreted as one observation,
-    i.e. a row vector.
-
-    testing status: not compared with other packages
-
-    References
-    ----------
-    Greene p.111 for OLS, extended to WLS by analogy
-    """
-    import scipy.stats as stats
-
-    # work around current bug:
-    #    fit doesn't attach results to model, predict broken
-    # res.model.results
-
-    covb = res.cov_params()
-    if exog is None:
-        exog = res.model.exog
-        predicted = res.fittedvalues
-        if weights is None:
-            weights = res.model.weights
-    else:
-        exog = np.atleast_2d(exog)
-        if covb.shape[1] != exog.shape[1]:
-            raise ValueError("wrong shape of exog")
-        predicted = res.model.predict(res.params, exog)
-        if weights is None:
-            weights = 1.0
-        else:
-            weights = np.asarray(weights)
-            if weights.size > 1 and len(weights) != exog.shape[0]:
-                raise ValueError("weights and exog do not have matching shape")
-
-    # full covariance:
-    # predvar = res3.mse_resid + np.diag(np.dot(X2,np.dot(covb,X2.T)))
-    # predication variance only
-    predvar = res.mse_resid / weights
-    ip = (exog * np.dot(covb, exog.T).T).sum(1)
-    if interval == "confidence":
-        predstd = np.sqrt(ip)
-    elif interval == "prediction":
-        predstd = np.sqrt(ip + predvar)
-    else:
-        raise ValueError(f"Unknown value for {interval=}")
-
-    tppf = stats.t.isf(alpha / 2.0, res.df_resid)
-    interval_u = predicted + tppf * predstd
-    interval_l = predicted - tppf * predstd
-    return predstd, interval_l, interval_u
+def _mean_se(X: FloatArray, covariance: FloatArray) -> FloatArray:
+    """Calculate the standard error of the fitted mean at each design point"""
+    return np.sqrt(np.sum((X @ covariance) * X, axis=1))
 
 
 def separate_method_kwargs(method_args, init_method, fit_method):
