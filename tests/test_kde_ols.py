@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from plotnine import aes, geom_smooth, ggplot
+from plotnine import aes, geom_pointdensity, geom_smooth, ggplot
 from plotnine.stats._kde import KDEUnivariate, kde_multivariate
 from plotnine.stats._ols import add_constant, fit_least_squares
 
@@ -40,24 +40,22 @@ def statsmodels_evaluate(kde, points):
     "bw", ["normal_reference", "scott", "silverman", 0.3, lambda x, k: 0.4]
 )
 @pytest.mark.parametrize("weighted", [False, True])
-def test_kde_univariate(kernel, bw, weighted):
-    if kernel == "gau" and not weighted:
-        fft, weights = True, None
-    else:
-        fft = False
-        weights = rng.uniform(0.5, 2, len(x)) if weighted else None
+def test_kde_univariate(kernel, bw, weighted: bool) -> None:
+    weights = rng.uniform(0.5, 2, len(x)) if weighted else None
 
     kwargs = {
         "kernel": kernel,
         "bw": bw,
-        "fft": fft,
-        "weights": weights,
         "adjust": 1.2,
         "cut": 2,
         "clip": (-1.5, np.inf),
     }
-    expected = sm.nonparametric.KDEUnivariate(x).fit(**kwargs)
-    result = KDEUnivariate(x).fit(**kwargs)
+    expected = sm.nonparametric.KDEUnivariate(x).fit(
+        fft=kernel == "gau" and not weighted,
+        weights=weights.copy() if weights is not None else None,
+        **kwargs,
+    )
+    result = KDEUnivariate(x).fit(weights=weights, **kwargs)
 
     assert result.bw == expected.bw
     assert result.support[0] == pytest.approx(expected.support[0])
@@ -72,12 +70,6 @@ def test_kde_univariate(kernel, bw, weighted):
 def test_kde_univariate_errors():
     with pytest.raises(ValueError, match="Unknown kernel"):
         KDEUnivariate(x).fit(kernel="xyz")
-
-    with pytest.raises(NotImplementedError):
-        KDEUnivariate(x).fit(kernel="epa", fft=True)
-
-    with pytest.raises(NotImplementedError):
-        KDEUnivariate(x).fit(weights=np.ones(len(x)), fft=True)
 
     with pytest.raises(ValueError, match="not understood"):
         KDEUnivariate(x).fit(bw="xyz")
@@ -107,6 +99,17 @@ def test_kde_multivariate():
 
     with pytest.raises(ValueError):
         kde_multivariate(data, grid, bw="cv_ml")
+
+
+def test_mixed_pointdensity() -> None:
+    data = pd.DataFrame({"x": x, "y": np.arange(len(x)) % 3})
+    plot = ggplot(data, aes("x", "y")) + geom_pointdensity(
+        kde_params={"var_type": "cu"}
+    )
+    expected = sm.nonparametric.KDEMultivariate(data.to_numpy(), var_type="cu")
+    np.testing.assert_allclose(
+        plot.layer_data()["density"], expected.pdf(), rtol=1e-14
+    )
 
 
 @pytest.mark.parametrize("method", ["ols", "wls", "glm"])

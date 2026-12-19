@@ -15,6 +15,7 @@ import typing
 import numpy as np
 
 from .._utils import array_kind
+from ..exceptions import PlotnineError
 
 if typing.TYPE_CHECKING:
     from typing import Any, Literal
@@ -51,27 +52,12 @@ def kde_scipy(data: FloatArray, grid: FloatArray, **kwargs: Any) -> FloatArray:
 def kde_statsmodels_u(
     data: FloatArray, grid: FloatArray, **kwargs: Any
 ) -> FloatArray:
-    """
-    Univariate Kernel Density Estimation with Statsmodels
-
-    Parameters
-    ----------
-    data :
-        Data points used to compute a density estimator. It
-        has `n x 1` dimensions, representing n points and p
-        variables.
-    grid :
-        Data points at which the desity will be estimated. It
-        has `m x 1` dimensions, representing m points and p
-        variables.
-
-    Returns
-    -------
-    out : numpy.array
-        Density estimate. Has `m x 1` dimensions
-    """
+    """Evaluate a univariate density directly at the supplied grid points"""
     from ._kde import KDEUnivariate
 
+    # Older callers may still supply grid settings for FFT evaluation.
+    kwargs.pop("fft", None)
+    kwargs.pop("gridsize", None)
     kde = KDEUnivariate(data)
     kde.fit(**kwargs)
     return kde.evaluate(grid)
@@ -80,31 +66,20 @@ def kde_statsmodels_u(
 def kde_statsmodels_m(
     data: FloatArray, grid: FloatArray, **kwargs: Any
 ) -> FloatArray:
-    """
-    Multivariate Kernel Density Estimation with Statsmodels
-
-    Parameters
-    ----------
-    data :
-        Data points used to compute a density estimator. It
-        has `n x p` dimensions, representing n points and p
-        variables.
-    grid :
-        Data points at which the desity will be estimated. It
-        has `m x p` dimensions, representing m points and p
-        variables.
-
-    Returns
-    -------
-    out :
-        Density estimate. Has `m x 1` dimensions
-    """
+    """Estimate multivariate density with optional statsmodels support"""
     from ._kde import can_use_multivariate, kde_multivariate
 
     if can_use_multivariate(kwargs):
         return kde_multivariate(data, grid, **kwargs)
 
-    from statsmodels.nonparametric.kernel_density import KDEMultivariate
+    try:
+        from statsmodels.nonparametric.kernel_density import KDEMultivariate
+    except ImportError as err:
+        raise PlotnineError(
+            "This kernel density estimate requires statsmodels. "
+            "Install statsmodels and pandas or use continuous variables "
+            "with the default bandwidth."
+        ) from err
 
     kde = KDEMultivariate(data, **kwargs)
     return kde.pdf(grid)

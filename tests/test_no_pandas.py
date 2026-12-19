@@ -210,6 +210,7 @@ def test_small_smooth_defaults_to_glm() -> None:
     [
         'geom_smooth(method="rlm")',
         'geom_smooth(method="lowess")',
+        'geom_pointdensity(kde_params={"var_type": "cu"})',
     ],
 )
 def test_statsmodels_method_has_a_helpful_error(layer: str) -> None:

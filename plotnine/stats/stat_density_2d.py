@@ -40,9 +40,8 @@ class stat_density_2d(stat):
         Computed variable that sets contour heights. Use `density`,
         `ndensity` or `count`.
     n :
-        Number of equally spaced points at which the density is to
-        be estimated. For efficient computation, it should be a power
-        of two.
+        Number of equally spaced points along each axis of the
+        `n` by `n` evaluation grid.
     bins :
         Number of contour bands. Takes precedence over `binwidth`.
     binwidth :
@@ -58,9 +57,15 @@ class stat_density_2d(stat):
         to set the number of bands or `breaks` to set contour values
         directly. Explicit `bins` or `breaks` takes precedence.
     package :
-        Package whose kernel density estimation to use.
+        Density estimator to use. With the default `"statsmodels"`,
+        plotnine evaluates a Gaussian kernel directly for continuous
+        variables, using one bandwidth per variable. Categorical variables,
+        cross-validated bandwidths and other specialised options require
+        statsmodels.
     kde_params :
-        Keyword arguments to pass on to the kde class.
+        Keyword arguments for the density estimator. For the default
+        estimator, `bw` can be `"normal_reference"` or a bandwidth
+        for each variable.
 
     See Also
     --------

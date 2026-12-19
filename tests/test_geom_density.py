@@ -24,6 +24,14 @@ def test_gaussian():
     assert p1 == "gaussian"
 
 
+def test_gridsize_does_not_affect_density() -> None:
+    base = ggplot(data, aes("x"))
+    expected = (base + geom_density(n=125)).layer_data()
+    actual = (base + geom_density(n=125, gridsize=32)).layer_data()
+    assert len(actual) == 125
+    assert actual.equals(expected)
+
+
 def test_gaussian_weighted():
     p1 = p + geom_density(aes(weight="x"), kernel="gaussian", alpha=0.3)
     assert p1 == "gaussian_weighted"

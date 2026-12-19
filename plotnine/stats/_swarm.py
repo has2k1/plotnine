@@ -98,7 +98,6 @@ def setup_swarm_params(params: dict[str, Any], data: DataFrame):
     # extension or clipping.
     params["kernel"] = "gau"
     params["cut"] = 0
-    params["gridsize"] = None
     params["clip"] = (-np.inf, np.inf)
     params["bounds"] = (-np.inf, np.inf)
     params["n"] = 512

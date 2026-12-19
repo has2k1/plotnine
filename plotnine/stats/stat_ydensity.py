@@ -45,9 +45,8 @@ class stat_ydensity(stat):
         group; this typically means the estimated x values will not
         line-up, and hence you won't be able to stack density values.
     n : int, default=1024
-        Number of equally spaced points at which the density is to
-        be estimated. For efficient computation, it should be a power
-        of two.
+        Number of equally spaced points at which plotnine evaluates
+        the kernel density directly. This does not require statsmodels.
     bw : str | float, default="nrd0"
         The bandwidth to use, If a float is given, it is the bandwidth.
         The `str` choices are:
@@ -59,8 +58,10 @@ class stat_ydensity(stat):
         "silverman"
         ```
 
-        `nrd0` is a port of `stats::bw.nrd0` in R; it is eqiuvalent
-        to `silverman` when there is more than 1 value in a group.
+        `nrd0` and `silverman` use the same rule when the interquartile
+        range is positive. If it is zero, `nrd0` uses the magnitude of
+        the first observation (or 1 if it is zero) to estimate spread,
+        while `silverman` uses the standard deviation.
     scale : Literal["area", "count", "width"], default="area"
         How to scale the violins. The options are:
         If `area` all violins have the same area, before trimming the tails.
@@ -71,8 +72,6 @@ class stat_ydensity(stat):
     See Also
     --------
     plotnine.geom_violin : The default `geom` for this `stat`.
-    statsmodels.nonparametric.kde.KDEUnivariate
-    statsmodels.nonparametric.kde.KDEUnivariate.fit
     """
 
     _aesthetics_doc = """

@@ -1,13 +1,4 @@
-"""
-Kernel density estimation
-
-These are ports of the kernel density estimators in statsmodels that
-plotnine uses by default, so that they do not require statsmodels
-(which requires pandas). They give the same results as
-`statsmodels.nonparametric.kde.KDEUnivariate` and
-`statsmodels.nonparametric.kernel_density.KDEMultivariate` (for
-continuous variables and the normal reference bandwidth).
-"""
+"""Direct kernel density estimates for one or more continuous variables"""
 
 from __future__ import annotations
 
@@ -87,19 +78,12 @@ KERNELS: dict[str, Kernel] = {
 
 
 def _select_sigma(x: FloatArray) -> float:
-    """
-    Robust estimate of the spread of x
-    """
-    from scipy.stats import scoreatpercentile
+    """Estimate spread from the standard deviation and interquartile range"""
+    from scipy.stats import iqr
 
-    normalize = 1.349
-    iqr = scoreatpercentile(x, 75) - scoreatpercentile(x, 25)
-    IQR = iqr / normalize
-    std_dev = np.std(x, axis=0, ddof=1)
-    if IQR > 0:
-        return float(np.minimum(std_dev, IQR))
-    else:
-        return float(std_dev)
+    std = float(np.std(x, ddof=1))
+    robust = float(iqr(x)) / 1.349
+    return min(std, robust) if robust > 0 else std
 
 
 def _select_bandwidth(x: FloatArray, bw: str, kernel: Kernel) -> float:
@@ -150,32 +134,16 @@ class KDEUnivariate:
         self,
         kernel: str = "gau",
         bw: str | float | Callable[..., float] = "normal_reference",
-        fft: bool = True,
         weights: FloatArrayLike | None = None,
-        gridsize: int | None = None,
         adjust: float = 1,
         cut: float = 3,
         clip: tuple[float, float] = (-np.inf, np.inf),
     ) -> KDEUnivariate:
-        """
-        Fit the density estimate
-
-        The parameters are those of
-        `statsmodels.nonparametric.kde.KDEUnivariate.fit`. The density
-        is evaluated directly (with the kernel), so `fft` and
-        `gridsize` do not affect the estimate.
-        """
+        """Set the kernel, bandwidth and support for direct evaluation"""
         try:
             self.kernel = KERNELS[kernel]
         except KeyError as err:
             raise ValueError(f"Unknown kernel {kernel!r}") from err
-
-        if fft and kernel != "gau":
-            msg = "Only gaussian kernel is available for fft"
-            raise NotImplementedError(msg)
-        if fft and weights is not None:
-            msg = "Weights are not implemented for fft"
-            raise NotImplementedError(msg)
 
         x = self.endog
         x = x[np.logical_and(x > clip[0], x < clip[1])]

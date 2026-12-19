@@ -16,8 +16,6 @@ if TYPE_CHECKING:
     from plotnine.typing import FloatArray, FloatArrayLike
 
 
-# NOTE: Parameter descriptions are in
-# statsmodels/nonparametric/kde.py
 @document
 class stat_density(stat):
     """
@@ -52,11 +50,11 @@ class stat_density(stat):
         group; this typically means the estimated x values will not
         line-up, and hence you won't be able to stack density values.
     n : int, default=1024
-        Number of equally spaced points at which the density is to
-        be estimated. For efficient computation, it should be a power
-        of two.
+        Number of equally spaced points at which plotnine evaluates
+        the kernel density directly. This does not require statsmodels.
     gridsize : int, default=None
-        If gridsize is `None`{.py}, `max(len(x), 50)`{.py} is used.
+        Accepted for compatibility and ignored. Use `n` to set the
+        number of evaluation points.
     bw : str | float, default="nrd0"
         The bandwidth to use, If a float is given, it is the bandwidth.
         The options are:
@@ -68,15 +66,17 @@ class stat_density(stat):
         "silverman"
         ```
 
-        `nrd0` is a port of `stats::bw.nrd0` in R; it is eqiuvalent
-        to `silverman` when there is more than 1 value in a group.
+        `nrd0` and `silverman` use the same rule when the interquartile
+        range is positive. If it is zero, `nrd0` uses the magnitude of
+        the first observation (or 1 if it is zero) to estimate spread,
+        while `silverman` uses the standard deviation.
     cut : float, default=3
-        Defines the length of the grid past the lowest and highest
-        values of `x` so that the kernel goes to zero. The end points
-        are `-/+ cut*bw*{min(x) or max(x)}`.
+        When correcting for finite bounds, extend the evaluation grid
+        by `cut` bandwidths beyond each end of the data range.
     clip : tuple[float, float], default=(-inf, inf)
-        Values in `x` that are outside of the range given by clip are
-        dropped. The number of values in `x` is then shortened.
+        Use observations strictly inside this range to determine the
+        kernel support and estimate the bandwidth for `normal_reference`,
+        `scott` and `silverman`. All observations contribute to the density.
     bounds: tuple[float, float], default=(-inf, inf)
         The domain boundaries of the data. When the domain is finite the
         estimated density will be corrected to remove asymptotic boundary
@@ -86,8 +86,6 @@ class stat_density(stat):
     See Also
     --------
     plotnine.geom_density : The default `geom` for this `stat`.
-    statsmodels.nonparametric.kde.KDEUnivariate
-    statsmodels.nonparametric.kde.KDEUnivariate.fit
     """
 
     _aesthetics_doc = """
@@ -193,17 +191,8 @@ def compute_density(x, weight, range, params, *, backend=None):
         )
         return frame.frame(backend=backend)
 
-    # kde is computed efficiently using fft. But the fft does
-    # not support weights and is only available with the
-    # gaussian kernel. When weights are relevant we
-    # turn off the fft.
-    if weight is None:
-        if kernel != "gau":
-            weight = np.ones(n) / n
-    else:
+    if weight is not None:
         weight = np.asarray(frame.as_numpy(weight), dtype=float)
-
-    fft = kernel == "gau" and weight is None
 
     if bw == "nrd0":
         bw = nrd0(x)
@@ -212,24 +201,14 @@ def compute_density(x, weight, range, params, *, backend=None):
     kde.fit(
         kernel=kernel,
         bw=bw,
-        fft=fft,
         weights=weight,
         adjust=params["adjust"],
         cut=params["cut"],
-        gridsize=params["gridsize"],
         clip=params["clip"],
     )
 
     if has_bounds:
-        # kde.support is the grid over which the kernel function is
-        # defined and the first and last values of this grid are:
-        #
-        #     [min(x)-cut*bw, max(x)+cut*bw]
-        #
-        # i.e. the grid is wider than the ptp range of x.
-        # Evaluating values beyond the ptp range helps us calculate a
-        # boundary corrections. So we widen the range over which we will
-        # evaluate, so that it contains all points supported by the grid.
+        # Boundary correction reflects the tails back into the domain.
         x2 = np.linspace(kde.support[0], kde.support[-1], params["n"])
     else:
         x2 = np.linspace(range[0], range[1], params["n"])
@@ -262,10 +241,10 @@ def compute_density(x, weight, range, params, *, backend=None):
 
 def nrd0(x: FloatArrayLike) -> float:
     """
-    Port of R stats::bw.nrd0
+    Estimate the bandwidth using the `nrd0` rule
 
-    This is equivalent to statsmodels silverman when x has more than
-    1 unique value. It can never give a zero bandwidth.
+    If the estimated spread is zero, use the absolute value of the
+    first observation, or 1 if that observation is zero.
 
     Parameters
     ----------

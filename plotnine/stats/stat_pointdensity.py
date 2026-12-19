@@ -23,14 +23,20 @@ class stat_pointdensity(stat):
     ----------
     {common_parameters}
     package : Literal["statsmodels", "scipy", "sklearn"], default="statsmodels"
-        Package whose kernel density estimation to use.
+        Density estimator to use. With the default `"statsmodels"`,
+        plotnine evaluates a Gaussian kernel directly for continuous
+        variables, using one bandwidth per variable. Categorical variables,
+        cross-validated bandwidths and other specialised options require
+        statsmodels.
     kde_params : dict, default=None
-        Keyword arguments to pass on to the kde class.
+        Keyword arguments for the density estimator. For the default
+        estimator, `bw` can be `"normal_reference"` or a bandwidth
+        for each variable.
 
     See Also
     --------
     plotnine.geom_density_2d : The default `geom` for this `stat`.
-    statsmodels.nonparametric.kde.KDEMultivariate
+    statsmodels.nonparametric.kernel_density.KDEMultivariate
     scipy.stats.gaussian_kde
     sklearn.neighbors.KernelDensity
     """
