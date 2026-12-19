@@ -231,7 +231,15 @@ def make_quantile_df(
     from scipy.interpolate import interp1d
 
     dens = data["density"].cumsum() / data["density"].sum()
-    ecdf = interp1d(dens, data["y"], assume_sorted=True)
+    # The first cumulative weight can exceed a requested quantile,
+    # and rounding can leave the final weight just below one.
+    ecdf = interp1d(
+        dens,
+        data["y"],
+        assume_sorted=True,
+        bounds_error=False,
+        fill_value=(data["y"].iloc[0], data["y"].iloc[-1]),
+    )
     ys = ecdf(draw_quantiles)
 
     # Get the violin bounds for the requested quantiles
