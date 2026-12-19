@@ -20,6 +20,7 @@ from .facet import (
     combine_vars,
     eval_facet_vars,
     facet,
+    facet_ranks,
     layout_null,
 )
 from .strips import Strips, strip
@@ -32,6 +33,7 @@ if typing.TYPE_CHECKING:
 
     from plotnine._utils.frame import DataFrame
     from plotnine.iapi import layout_details
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FacetSpaceRatios
 
     from ..scales.scales import Scales
@@ -189,15 +191,24 @@ class facet_grid(facet):
             self.nrow, self.ncol = 1, 1
             return layout_null(data[0].implementation)
 
+        categories: dict[str, Categories] = {}
         base_rows = combine_vars(
-            data, self.environment, self.rows, drop=self.drop
+            data,
+            self.environment,
+            self.rows,
+            drop=self.drop,
+            categories=categories,
         )
 
         if not self.as_table:
             # Reverse the order of the rows
             base_rows = frame.take(base_rows, np.arange(len(base_rows))[::-1])
         base_cols = combine_vars(
-            data, self.environment, self.cols, drop=self.drop
+            data,
+            self.environment,
+            self.cols,
+            drop=self.drop,
+            categories=categories,
         )
 
         base = cross_join(base_rows, base_cols)
@@ -207,12 +218,17 @@ class facet_grid(facet):
             base = base.unique(maintain_order=True)
 
         n = len(base)
-        panel = ninteraction(base, drop=True)
+        ranks = facet_ranks(base, categories)
+        panel = ninteraction(ranks, drop=True)
         rows = (
-            ninteraction(base.select(self.rows), drop=True) if self.rows else 1
+            ninteraction(ranks.select(self.rows), drop=True)
+            if self.rows
+            else 1
         )
         cols = (
-            ninteraction(base.select(self.cols), drop=True) if self.cols else 1
+            ninteraction(ranks.select(self.cols), drop=True)
+            if self.cols
+            else 1
         )
 
         layout = frame.frame(

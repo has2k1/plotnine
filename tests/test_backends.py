@@ -79,3 +79,72 @@ def test_timedelta_column(library):
 
     p = ggplot(df, aes("x", "y")) + geom_line()
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+
+
+@pytest.mark.parametrize("library", ["pandas", "polars", "pyarrow"])
+def test_numeric_factor_palette(library: str) -> None:
+    import pandas as pd
+    import polars as pl
+
+    from plotnine import scale_color_manual
+
+    make_frame = {
+        "pandas": pd.DataFrame,
+        "polars": pl.DataFrame,
+        "pyarrow": pa.table,
+    }
+    df = make_frame[library]({"y": [1, 2, 3]})
+    palette = {1: "red", 2: "blue", 3: "green", "1": "black"}
+    built = (
+        ggplot(df, aes("y", "y", color="factor(y)"))
+        + geom_point()
+        + scale_color_manual(palette)
+    ).build()
+    scale = built.scales.get_scales("color")
+    assert scale is not None
+    assert list(scale.final_limits) == [1, 2, 3]
+    assert built.layers[0].data["color"].to_list() == ["red", "blue", "green"]
+
+
+def test_pyarrow_ordered_dictionary() -> None:
+    from plotnine import scale_color_ordinal
+
+    g = pa.DictionaryArray.from_arrays(
+        [1, 0, 1], ["b", "a", "c"], ordered=True
+    )
+    df = pa.table({"g": g, "y": [1, 2, 3]})
+    built = (ggplot(df, aes("g", "y", color="g")) + geom_point()).build()
+    scale = built.scales.get_scales("color")
+    assert isinstance(scale, scale_color_ordinal)
+    assert list(scale.final_limits) == ["b", "a", "c"]
+    assert built.layers[0].data["x"].to_list() == [2, 1, 2]
+
+
+def test_pyarrow_ordered_factor() -> None:
+    from plotnine import scale_color_ordinal
+
+    df = pa.table({"g": ["a", "b", "c"], "y": [1, 2, 3]})
+    expr = "factor(g, categories=['b', 'a', 'c'], ordered=True)"
+    built = (ggplot(df, aes(expr, "y", color=expr)) + geom_point()).build()
+    assert built.layers[0].data["x"].to_list() == [2, 1, 3]
+    assert list(built.layout.panel_params[0].x.labels) == ["b", "a", "c"]
+    assert isinstance(built.scales.get_scales("color"), scale_color_ordinal)
+
+
+@pytest.mark.parametrize("drop", [True, False])
+@pytest.mark.parametrize("grid", [True, False])
+def test_pyarrow_factor_panels(grid: bool, drop: bool) -> None:
+    from plotnine import facet_wrap
+    from plotnine.mapping._eval_environment import factor  # noqa: F401
+
+    df = pa.table({"g": ["a", "b", "c"], "x": [1, 2, 3]})
+    expr = "factor(g, categories=['b', 'a', 'c', 'd'], ordered=True)"
+    facet = (
+        facet_grid(cols=expr, drop=drop)
+        if grid
+        else facet_wrap(expr, drop=drop)
+    )
+    built = (ggplot(df, aes("x", "x")) + geom_point() + facet).build()
+    levels = ["b", "a", "c"] if drop else ["b", "a", "c", "d"]
+    assert built.layout.layout[expr].to_list() == levels
+    assert built.layers[0].data.sort("x")["PANEL"].to_list() == [2, 1, 3]

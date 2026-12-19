@@ -12,6 +12,7 @@ from .._mpl.axes import p9Axes
 from .._utils import cross_join, frame, match
 from .._utils.frame import native_io
 from ..exceptions import PlotnineError
+from ..mapping._eval_environment import Categorical, Categories
 from ..mapping.evaluation import eval_string
 from ..scales.scales import Scales
 from .strips import Strips
@@ -293,14 +294,14 @@ class facet:
                 x_vars = list((x_aes & columns) - asis)
                 # the scale index for each data point
                 SCALE_X = layout_scale_x[match_id].tolist()
-                panel_scales_x.train(data, x_vars, SCALE_X)
+                panel_scales_x.train(data, x_vars, SCALE_X, layer.categories)
 
             if panel_scales_y:
                 y_aes = set(panel_scales_y[0].aesthetics)
                 y_vars = list((y_aes & columns) - asis)
                 # the scale index for each data point
                 SCALE_Y = layout_scale_y[match_id].tolist()
-                panel_scales_y.train(data, y_vars, SCALE_Y)
+                panel_scales_y.train(data, y_vars, SCALE_Y, layer.categories)
 
         return self
 
@@ -414,6 +415,7 @@ def combine_vars(
     environment: Environment,
     vars: Sequence[str],
     drop: bool = True,
+    categories: dict[str, Categories] | None = None,
 ) -> DataFrame:
     """
     Generate all combinations of data needed for facetting
@@ -427,9 +429,12 @@ def combine_vars(
     if len(vars) == 0:
         return frame.frame(backend=backend)
 
-    # For each layer, compute the facet values
+    if categories is None:
+        categories = {}
     values = [
-        frame.convert(eval_facet_vars(df, vars, environment), backend)
+        frame.convert(
+            eval_facet_vars(df, vars, environment, categories), backend
+        )
         for df in data
     ]
 
@@ -446,10 +451,7 @@ def combine_vars(
     base = base.unique(maintain_order=True)
 
     if not drop:
-        base = unique_combs(base)
-
-    # sorts according to order of factor levels
-    base = frame.sort(base, base.columns)
+        base = unique_combs(base, categories)
 
     # Systematically add on missing combinations
     for i, value in enumerate(values):
@@ -461,51 +463,65 @@ def combine_vars(
         ).unique(maintain_order=True)
 
         if not drop:
-            new = unique_combs(new)
+            new = unique_combs(new, categories)
 
         base = frame.concat([base, cross_join(old, new)])
 
     if len(base) == 0:
         raise PlotnineError("Faceting variables must have at least one value")
 
-    return base
+    if not categories:
+        return frame.sort(base, base.columns)
+
+    ranks = facet_ranks(base, categories).with_row_index("__row__")
+    order = frame.sort(ranks, base.columns)["__row__"]
+    return frame.take(base, order.to_numpy())
 
 
-def unique_combs(df: DataFrame) -> DataFrame:
+def _facet_levels(s: nw.Series[Any], categories: Categories) -> list[Any]:
+    """Include values contributed by layers without declared categories"""
+    observed = s.drop_nulls().to_list()
+    return list(dict.fromkeys([*categories.levels, *observed]))
+
+
+def facet_ranks(df: DataFrame, categories: dict[str, Categories]) -> DataFrame:
+    """Rank categorical facets for sorting and panel IDs"""
+    ranks = {}
+    for name in df.columns:
+        if name in categories:
+            levels = _facet_levels(df[name], categories[name])
+            ranks[name] = match(
+                df[name].to_list(), levels, nomatch=len(levels)
+            )
+    return frame.assign(df, **ranks)
+
+
+def unique_combs(
+    df: DataFrame, categories: dict[str, Categories]
+) -> DataFrame:
     """
     Generate all possible combinations of the values in the columns
     """
 
     def _unique(s: nw.Series[Any]) -> list[Any]:
-        if frame.is_categorical(s):
-            return frame.levels(s)
+        if s.name in categories:
+            return _facet_levels(s, categories[s.name])
         return s.unique(maintain_order=True).to_list()
 
-    # List of unique values from every column
-    lst = [_unique(df[col]) for col in df.columns]
-    rows = list(itertools.product(*lst))
-    impl = df.implementation
-
-    # preserve the column dtypes
-    columns = []
-    for i, col in enumerate(df.columns):
-        s = df[col]
-        values = [row[i] for row in rows]
-        if frame.is_categorical(s):
-            columns.append(
-                frame.categorical(
-                    values,
-                    frame.levels(s),
-                    ordered=frame.is_ordinal(s),
-                    name=col,
-                    backend=impl,
-                )
+    levels = [_unique(df[col]) for col in df.columns]
+    rows = list(itertools.product(*levels))
+    return frame.frame_like(
+        df,
+        {
+            col: frame.series(
+                [row[i] for row in rows],
+                col,
+                backend=df.implementation,
+                dtype=df[col].dtype,
             )
-        else:
-            columns.append(
-                frame.series(values, col, backend=impl, dtype=s.dtype)
-            )
-    return frame.frame({s.name: s for s in columns}, backend=impl)
+            for i, col in enumerate(df.columns)
+        },
+    )
 
 
 def layout_null(backend: frame.Implementation) -> DataFrame:
@@ -566,7 +582,10 @@ def add_missing_facets(
 
 
 def eval_facet_vars(
-    data: DataFrame, vars: Sequence[str], env: Environment
+    data: DataFrame,
+    vars: Sequence[str],
+    env: Environment,
+    categories: dict[str, Categories] | None = None,
 ) -> DataFrame:
     """
     Evaluate facet variables
@@ -574,11 +593,13 @@ def eval_facet_vars(
     Parameters
     ----------
     data :
-        Factet dataframe
+        Facet dataframe
     vars :
         Facet variables
     env :
         Plot environment
+    categories :
+        Collect the levels of each facet variable across layers.
 
     Returns
     -------
@@ -611,6 +632,17 @@ def eval_facet_vars(
                 if isinstance(e.__cause__, NameError):
                     continue
                 raise
+        if (cat := Categorical.make(res)) is not None:
+            res = cat.values()
+            if categories is not None:
+                cats = cat.categories
+                if name in categories:
+                    previous = categories[name]
+                    levels = tuple(
+                        dict.fromkeys(previous.levels + cats.levels)
+                    )
+                    cats = Categories(levels, previous.ordered)
+                categories[name] = cats
         facet_vals[name] = res
 
     if not facet_vals:

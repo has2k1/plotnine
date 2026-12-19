@@ -14,8 +14,7 @@ from __future__ import annotations
 import datetime
 import numbers
 from collections.abc import Iterable, Mapping, Sequence
-from contextlib import contextmanager, suppress
-from contextvars import ContextVar
+from contextlib import suppress
 from functools import cache
 from importlib.util import find_spec
 from typing import TYPE_CHECKING
@@ -734,16 +733,23 @@ def levels(s: Series) -> list[Any]:
     """
     Return the levels of a discrete series in their order
 
-    For an Enum, the levels are its categories. For a pandas
-    categorical, the levels are the categories that the user
-    defined. Otherwise, they are the sorted unique values.
+    Use the declared order of Enums, pandas categoricals and Arrow
+    dictionaries. Otherwise sort the distinct values.
     """
     dtype = s.dtype
     if isinstance(dtype, nw.Enum):
         return list(dtype.categories)
 
-    if s.implementation.is_pandas_like() and dtype == nw.Categorical:
-        return list(s.to_native().cat.categories)
+    if dtype == nw.Categorical:
+        if s.implementation.is_pandas_like():
+            return list(s.to_native().cat.categories)
+        if s.implementation == Implementation.PYARROW:
+            chunks = s.to_native().chunks
+            return list(
+                dict.fromkeys(
+                    v for chunk in chunks for v in chunk.dictionary.to_pylist()
+                )
+            )
 
     from . import multitype_sort
 
@@ -761,47 +767,34 @@ def is_categorical(s: Series) -> bool:
     return isinstance(s.dtype, nw.Enum) or s.dtype == nw.Categorical
 
 
-# Libraries other than pandas cannot have a categorical with
-# a custom order of the categories that is not ordinal (ordered).
-# When plotnine creates such a categorical it uses an Enum, and it
-# records the categories of the Enum so that it is not taken to be
-# ordinal. The records are scoped to the building of a plot.
-_NOMINAL_ENUMS: ContextVar[set[tuple[Any, ...]] | None] = ContextVar(
-    "nominal_enums", default=None
-)
-
-
-@contextmanager
-def nominal_enums_scope() -> Iterator[None]:
-    """
-    Context in which created nominal Enums are recorded
-    """
-    token = _NOMINAL_ENUMS.set(set())
-    try:
-        yield
-    finally:
-        _NOMINAL_ENUMS.reset(token)
-
-
 def is_ordinal(s: Series) -> bool:
-    """
-    Return True if the series is an ordered categorical
+    """Return whether the native dtype declares an order"""
+    if (
+        s.implementation == Implementation.PYARROW
+        and s.dtype == nw.Categorical
+    ):
+        return s.to_native().type.ordered
+    return isinstance(s.dtype, nw.Enum)
 
-    For pandas, it is a categorical with `ordered=True`, which
-    narwhals represents as an Enum. Other libraries do not have
-    the concept of an ordered categorical, so an Enum, whose
-    categories are fixed and in a meaningful order, is taken to be
-    ordinal unless plotnine created it as a nominal categorical.
 
-    The nominal Enums are identified by their categories, so within
-    a plot, an ordinal Enum with the same categories as a nominal Enum
-    is also taken to be nominal.
-    """
-    dtype = s.dtype
-    if not isinstance(dtype, nw.Enum):
-        return False
-    nominal = _NOMINAL_ENUMS.get()
-    return nominal is None or tuple(dtype.categories) not in nominal
+def _category_labels(categories: Sequence[Any]) -> list[str]:
+    """Give each level a distinct label for string storage"""
+    labels = [str(c) for c in categories]
+    if len(set(labels)) != len(labels):
+        # Distinct keys such as 1 and "1" can have the same spelling.
+        return [str(i) for i in range(len(categories))]
+    return labels
+
+
+def category_values(s: Series, categories: Sequence[Any]) -> list[Any]:
+    """Recover the original keys for the current rows"""
+    values = s.to_list()
+    if s.implementation.is_pandas_like() or all(
+        isinstance(c, str) for c in categories
+    ):
+        return values
+    lookup = dict(zip(_category_labels(categories), categories))
+    return [lookup.get(v, v) for v in values]
 
 
 def categorical(
@@ -860,8 +853,8 @@ def categorical(
     elif isinstance(values, np.ndarray):
         values = values.tolist()
 
-    str_categories = [str(c) for c in categories]
-    lookup = {c: str(c) for c in categories}
+    str_categories = _category_labels(categories)
+    lookup = dict(zip(categories, str_categories))
     str_values = [
         lookup.get(v) if v is not None and v == v else None  # noqa: PLR0124
         for v in values
@@ -874,8 +867,6 @@ def categorical(
         # keep the order of the categories
         return s.cast(nw.Categorical)
 
-    if not ordered and (nominal := _NOMINAL_ENUMS.get()) is not None:
-        nominal.add(tuple(str_categories))
     return s
 
 

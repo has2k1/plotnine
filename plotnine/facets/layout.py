@@ -129,14 +129,22 @@ class Layout:
                     (set(self.panel_scales_x[0].aesthetics) & columns) - asis
                 )
                 SCALE_X = _layout["SCALE_X"].to_numpy()[match_id].tolist()
-                data = self.panel_scales_x.map(data, x_vars, SCALE_X)
+                data = self.panel_scales_x.map(
+                    data, x_vars, SCALE_X, layer.categories
+                )
+                for ae in x_vars:
+                    layer.categories.pop(ae, None)
 
             if self.panel_scales_y:
                 y_vars = list(
                     (set(self.panel_scales_y[0].aesthetics) & columns) - asis
                 )
                 SCALE_Y = _layout["SCALE_Y"].to_numpy()[match_id].tolist()
-                data = self.panel_scales_y.map(data, y_vars, SCALE_Y)
+                data = self.panel_scales_y.map(
+                    data, y_vars, SCALE_Y, layer.categories
+                )
+                for ae in y_vars:
+                    layer.categories.pop(ae, None)
 
             layer.data = data
 

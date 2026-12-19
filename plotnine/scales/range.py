@@ -6,6 +6,7 @@ import numpy as np
 from mizani.scale import scale_continuous
 
 from .._utils import frame, multitype_sort
+from ..mapping._eval_environment import Categorical
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
@@ -103,13 +104,11 @@ def train_discrete(
         return old
 
     old_set = set(old)
-    s = frame.as_series(new_data)
-
-    if s is not None and frame.is_categorical(s):
-        categories = frame.levels(s)
-        has_na = bool(frame.is_missing(s).any())
+    if (cat := Categorical.make(new_data)) is not None:
+        categories = list(cat.categories.levels)
+        has_na = bool(frame.is_missing(cat.series).any())
         if drop:
-            present = set(s.drop_nulls().to_list())
+            present = set(cat.values())
             new = [c for c in categories if c in present]
         else:
             new = categories
@@ -119,6 +118,7 @@ def train_discrete(
         ordered_cats = categories + [c for c in old if c not in cat_set]
         limits = [c for c in ordered_cats if c in all_set]
     else:
+        s = frame.as_series(new_data)
         values = frame.to_numpy(s) if s is not None else new_data
         if not isinstance(values, np.ndarray):
             arr = np.empty(len(values), dtype=object)

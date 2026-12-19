@@ -13,14 +13,16 @@ from .._utils import array_kind, frame
 from .._utils.frame import native_io
 from .._utils.registry import Registry
 from ..exceptions import PlotnineError, PlotnineWarning
+from ..mapping._eval_environment import Categorical
 from ..mapping.aes import aes_to_scale
-from .scale import scale
+from .scale import scale, scale_values
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
     from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.scales.scale_xy import ScaleX, ScaleY
     from plotnine.typing import ScaledAestheticsName
 
@@ -132,7 +134,13 @@ class Scales(list[scale]):
         return Scales(l)
 
     @native_io
-    def train(self, data: DataFrame, vars: Sequence[str], idx: Any):
+    def train(
+        self,
+        data: DataFrame,
+        vars: Sequence[str],
+        idx: Any,
+        categories: dict[str, Categories] | None = None,
+    ) -> None:
         """
         Train the scales on the data.
 
@@ -155,13 +163,19 @@ class Scales(list[scale]):
         """
         idx = np.asarray(idx)
         for col in vars:
-            values = frame.scale_values(data[col])
+            values = data[col]
             for i, sc in enumerate(self, start=1):
-                bool_idx = i == idx
-                sc.train(_subset(values, bool_idx))
+                subset = _subset(values, i == idx)
+                sc.train(scale_values(subset, categories, train=True))
 
     @native_io
-    def map(self, data: DataFrame, vars: Sequence[str], idx: Any) -> DataFrame:
+    def map(
+        self,
+        data: DataFrame,
+        vars: Sequence[str],
+        idx: Any,
+        categories: dict[str, Categories] | None = None,
+    ) -> DataFrame:
         """
         Map the data onto the scales
 
@@ -188,7 +202,7 @@ class Scales(list[scale]):
         n = len(data)
         mapped = {}
         for col in vars:
-            values = frame.scale_values(data[col])
+            values = scale_values(data[col], categories)
             parts = []
             for i, sc in enumerate(self, start=1):
                 bool_idx = i == idx
@@ -213,7 +227,13 @@ class Scales(list[scale]):
             sc.reset()
 
     @native_io
-    def train_df(self, data: DataFrame, drop: bool = False):
+    def train_df(
+        self,
+        data: DataFrame,
+        drop: bool = False,
+        *,
+        categories: dict[str, Categories] | None = None,
+    ) -> None:
         """
         Train scales from a dataframe
         """
@@ -222,10 +242,12 @@ class Scales(list[scale]):
 
         # Each scale trains the columns it understands
         for sc in self:
-            sc.train_df(data)
+            sc.train_df(data, categories)
 
     @native_io
-    def map_df(self, data: DataFrame) -> DataFrame:
+    def map_df(
+        self, data: DataFrame, categories: dict[str, Categories] | None = None
+    ) -> DataFrame:
         """
         Map values from a dataframe.
 
@@ -236,7 +258,7 @@ class Scales(list[scale]):
 
         # Each scale maps the columns it understands
         for sc in self:
-            data = sc.map_df(data)
+            data = sc.map_df(data, categories)
         return data
 
     @native_io
@@ -269,7 +291,12 @@ class Scales(list[scale]):
         return data
 
     @native_io
-    def add_defaults(self, data: DataFrame, aesthetics):
+    def add_defaults(
+        self,
+        data: DataFrame,
+        aesthetics: Any,
+        categories: dict[str, Categories] | None = None,
+    ) -> None:
         """
         Add default scales for the aesthetics if there is none
 
@@ -308,7 +335,10 @@ class Scales(list[scale]):
                 continue
 
             try:
-                sc = make_scale(scale_var, data[col])
+                values = data[col]
+                if categories and ae in categories:
+                    values = Categorical(values, categories[ae])
+                sc = make_scale(scale_var, values)
             except PlotnineError:
                 # Skip aesthetics with no scales (e.g. group, order, etc)
                 continue
@@ -332,10 +362,12 @@ class Scales(list[scale]):
             self.append(scale_f())
 
 
-def scale_type(series):
+def scale_type(series: Any) -> str:
     """
     Get a suitable scale for the series
     """
+    if isinstance(series, Categorical):
+        return "ordinal" if series.categories.ordered else "discrete"
     if array_kind.continuous(series):
         stype = "continuous"
     elif array_kind.ordinal(series):

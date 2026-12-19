@@ -95,25 +95,19 @@ def test_bad_expression(data):
         ev({"y": [1, 2]}, data)
 
 
-def test_factor(data):
-    with F.nominal_enums_scope():
-        res = ev({"c": "factor(g)"}, data)
-        assert F.is_categorical(res["c"])
-        assert F.levels(res["c"]) == ["a", "b", "c"]
-        assert not F.is_ordinal(res["c"])
+def test_factor(data: nw.DataFrame) -> None:
+    res = ev({"c": "factor(g)"}, data)
+    assert F.is_categorical(res["c"])
+    assert F.levels(res["c"]) == ["a", "b", "c"]
 
-    with F.nominal_enums_scope():
-        res = ev({"o": "factor(g, ordered=True)"}, data)
-        assert F.is_ordinal(res["o"])
+    res = ev({"c": "factor(x, categories=[4.0, 3.0, 2.0, 1.0])"}, data)
+    assert [str(v) for v in F.levels(res["c"])] == ["4.0", "3.0", "2.0", "1.0"]
 
-        res = ev({"c": "factor(x, categories=[4.0, 3.0, 2.0, 1.0])"}, data)
-        assert [str(v) for v in F.levels(res["c"])] == [
-            "4.0",
-            "3.0",
-            "2.0",
-            "1.0",
-        ]
-        assert not F.is_ordinal(res["c"])
+
+def test_nested_factor(data: nw.DataFrame) -> None:
+    res = ev({"y": "factor(g) == 'b'", "z": "reorder(factor(g), -x)"}, data)
+    assert res["y"].to_list() == [True, False, True, False]
+    assert F.levels(res["z"]) == ["c", "a", "b"]
 
 
 def test_reorder(data):
@@ -122,3 +116,56 @@ def test_reorder(data):
     assert F.levels(res["c"]) == ["a", "b", "c"]
     res = ev({"c": "reorder(g, -x)"}, data)
     assert F.levels(res["c"]) == ["c", "a", "b"]
+
+
+def test_independent_categorical_mappings() -> None:
+    from plotnine import (
+        aes,
+        after_stat,
+        facet_wrap,
+        geom_point,
+        ggplot,
+        scale_color_discrete,
+        scale_color_ordinal,
+        scale_fill_discrete,
+    )
+    from plotnine.mapping._eval_environment import factor  # noqa: F401
+
+    df = pl.DataFrame(
+        {
+            "x": [1, 2, 3],
+            "z": pl.Series(["a", "b", "a"], dtype=pl.Enum(["b", "a"])),
+        }
+    )
+    p = ggplot(df, aes("x", "x"))
+    nominal = "factor(z, ordered=False)"
+    colour = geom_point(aes(color="z"))
+    control = (p + colour).build()
+    assert isinstance(control.scales.get_scales("color"), scale_color_ordinal)
+    expected = control.layers[0].data["color"].to_list()
+
+    same_layer = (p + geom_point(aes(color="z", fill=nominal))).build()
+    fill = same_layer.scales.get_scales("fill")
+    assert isinstance(fill, scale_fill_discrete)
+    assert list(fill.final_limits) == ["b", "a"]
+    copy = after_stat("fill")
+    earlier_fill = p + geom_point(aes(fill=nominal)) + colour
+    later_shape = (
+        p
+        + geom_point(aes(fill="z", color=copy))
+        + geom_point(aes(shape=nominal))
+    )
+    faceted = p + colour + facet_wrap(nominal)
+    for built, i in [
+        (same_layer, 0),
+        (earlier_fill.build(), 1),
+        (later_shape.build(), 0),
+        (faceted.build(), 0),
+    ]:
+        assert isinstance(
+            built.scales.get_scales("color"), scale_color_ordinal
+        )
+        assert built.layers[i].data.sort("x")["color"].to_list() == expected
+
+    copied = (p + geom_point(aes(fill=nominal, color=copy))).build()
+    assert isinstance(copied.scales.get_scales("color"), scale_color_discrete)

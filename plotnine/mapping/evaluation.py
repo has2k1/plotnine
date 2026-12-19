@@ -13,7 +13,7 @@ from .._utils import frame
 from .._utils.frame import is_native_series, native_io
 from ..exceptions import PlotnineError
 from ._asis import I, is_asis
-from ._eval_environment import factor, reorder
+from ._eval_environment import Categorical, Categories, factor, reorder
 
 if TYPE_CHECKING:
     from plotnine._utils.frame import DataFrame
@@ -130,8 +130,11 @@ def evaluate(
 
 
 def evaluate_aesthetics(
-    aesthetics: aes | dict[str, Any], data: DataFrame, env: Environment
-) -> tuple[DataFrame, set[str]]:
+    aesthetics: aes | dict[str, Any],
+    data: DataFrame,
+    env: Environment,
+    sources: Mapping[str, Categories] | None = None,
+) -> tuple[DataFrame, set[str], dict[str, Categories]]:
     """
     Evaluate aesthetics
 
@@ -146,7 +149,9 @@ def evaluate_aesthetics(
         Dataframe whose columns are/may-be variables in the aesthetic
         expressions i.e. it is a namespace with variables.
     env :
-        Environment in which the aesthetics are evaluated
+        Environment in which the aesthetics are evaluated.
+    sources :
+        Categories of columns available to direct references after statistics.
 
     Returns
     -------
@@ -156,6 +161,8 @@ def evaluate_aesthetics(
     asis :
         The aesthetics whose values are literal, i.e. they were
         marked with `I()`.
+    categories :
+        Levels and ordinal status by output aesthetic.
 
     Notes
     -----
@@ -186,8 +193,8 @@ def evaluate_aesthetics(
     """
     env = env.with_outer_namespace(EVAL_ENVIRONMENT)
 
-    # Store evaluation results in a dict column in a dict
     evaled = {}
+    categories: dict[str, Categories] = {}
 
     # If a column name is not in the data, it is evaluated/transformed
     # in the environment of the call to ggplot
@@ -197,6 +204,8 @@ def evaluate_aesthetics(
         elif isinstance(col, str):
             if col in data.columns:
                 evaled[ae] = data[col]
+                if sources and col in sources:
+                    categories[ae] = sources[col]
             else:
                 evaled[ae] = eval_string(col, data, env, ae)
         elif is_list_like(col) or is_asis(col):
@@ -221,6 +230,13 @@ def evaluate_aesthetics(
     for ae in asis:
         evaled[ae] = evaled[ae].to_numpy()
 
+    for ae, value in evaled.items():
+        if ae in categories or ae in asis:
+            continue
+        if (cat := Categorical.make(value)) is not None:
+            evaled[ae] = cat.to_series(data.implementation)
+            categories[ae] = cat.categories
+
     n = len(data) if len(data) and evaled else None
     try:
         result = frame.frame(evaled, backend=data.implementation, n=n)
@@ -229,7 +245,7 @@ def evaluate_aesthetics(
             "Aesthetics must either be length one, "
             f"or the same length as the data. {e}"
         ) from e
-    return result, asis
+    return result, asis, categories
 
 
 def _eval_expr(expr: nw.Expr, data: DataFrame, ae: str) -> Any:
@@ -318,7 +334,8 @@ class _NativeColumns(Mapping[str, Any]):
             if self._numpy:
                 return frame.to_numpy(s)
             native = s.to_native()
-            if getattr(native.dtype, "name", None) == "geometry":
+            dtype = getattr(native, "dtype", None)
+            if getattr(dtype, "name", None) == "geometry":
                 # A geometry column of a geopandas dataframe
                 import geopandas as gpd
 
@@ -353,7 +370,9 @@ def is_list_like(obj: Any) -> bool:
     """
     Return True if *obj* is a list, tuple, series or array
     """
-    if isinstance(obj, (list, tuple, range, np.ndarray, nw.Series)):
+    if isinstance(
+        obj, (list, tuple, range, np.ndarray, nw.Series, Categorical)
+    ):
         return True
     return is_native_series(obj) or (
         hasattr(obj, "__len__")

@@ -5,6 +5,7 @@ import typing
 from collections.abc import Iterable
 from contextlib import suppress
 from copy import deepcopy
+from functools import partial
 from typing import cast, overload
 
 import narwhals as nw
@@ -37,6 +38,7 @@ if typing.TYPE_CHECKING:
     from plotnine.iapi import labels_view
     from plotnine.layer import layer
     from plotnine.mapping import Environment
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.positions.position import position
     from plotnine.scales.scales import Scales
     from plotnine.stats.stat import stat
@@ -97,6 +99,7 @@ class layer:
     # The aesthetics whose values are literal i.e. they bypass
     # the scales
     asis: set[str]
+    categories: dict[str, Categories]
 
     def __init__(
         self,
@@ -161,6 +164,7 @@ class layer:
         self.position = _pos
         self.zorder = 0
         self.asis = set()
+        self.categories = {}
 
     @staticmethod
     def _verify_arguments(geom: geom, stat: stat) -> None:
@@ -329,7 +333,7 @@ class layer:
         expression evaluation are  made in here
         """
         data = frame.to_frame(self.data)
-        evaled, asis = evaluate_aesthetics(
+        evaled, asis, self.categories = evaluate_aesthetics(
             self.mapping._starting, data, plot.environment
         )
         self.asis = asis | {
@@ -338,7 +342,9 @@ class layer:
         evaled_aes = aes(
             **{col: col for col in evaled.columns if col not in asis}
         )
-        plot.scales.add_defaults(evaled.drop(*asis), evaled_aes)
+        plot.scales.add_defaults(
+            evaled.drop(*asis), evaled_aes, self.categories
+        )
 
         # With no data and vectors suppled to aesthetics, there is
         # only one panel
@@ -347,6 +353,7 @@ class layer:
 
         evaled = frame.assign(evaled, PANEL=panel)
         data = add_group(evaled)
+        self.categories.pop("group", None)
         self.data = frame.sort(data, "PANEL")
 
     def compute_statistic(self, layout: Layout):
@@ -380,9 +387,12 @@ class layer:
         # NOTE: If the inverse-retransform turn out to be slow
         # we can try applying them to only the required columns.
         data = self._apply_scales(plot.scales.inverse_df)
-        stat_data, asis = evaluate_aesthetics(
-            calculated, data, plot.environment
+        stat_data, asis, categories = evaluate_aesthetics(
+            calculated, data, plot.environment, self.categories
         )
+        for ae in stat_data.columns:
+            self.categories.pop(ae, None)
+        self.categories.update(categories)
         self.asis = (self.asis - set(stat_data.columns)) | asis
 
         # If there are duplicate columns, we use the computed
@@ -395,7 +405,7 @@ class layer:
 
         # Add any new scales, if needed
         new = {ae: ae for ae in stat_data.columns if ae not in self.asis}
-        plot.scales.add_defaults(data.select(list(new)), new)
+        plot.scales.add_defaults(data.select(list(new)), new, self.categories)
 
     def setup_data(self):
         """
@@ -676,11 +686,16 @@ class Layers(list[layer]):
     def train(self, scales: Scales):
         for l in self:
             data = frame.to_frame(l.data)
-            scales.train_df(data.drop(*(l.asis & set(data.columns))))
+            scales.train_df(
+                data.drop(*(l.asis & set(data.columns))),
+                categories=l.categories,
+            )
 
     def map(self, scales: Scales):
         for l in self:
-            l.data = l._apply_scales(scales.map_df)
+            l.data = l._apply_scales(
+                partial(scales.map_df, categories=l.categories)
+            )
 
     def finish_statistics(self):
         for l in self:
