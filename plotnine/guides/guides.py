@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from plotnine._mpl.offsetbox import FlexibleAnchoredOffsetbox
     from plotnine.composition import Compose
     from plotnine.iapi import labels_view
-    from plotnine.scales.scale import scale
+    from plotnine.scales.scale import scale as Scale
     from plotnine.scales.scales import Scales
     from plotnine.themes.theme import theme as Theme
     from plotnine.typing import (
@@ -143,7 +143,7 @@ class guides:
         self.elements: GuidesElements
         self._owner: LegendOwner | None = None
         self._lookup: dict[
-            tuple[str, ScaledAestheticsName], tuple[scale, guide]
+            tuple[str, ScaledAestheticsName], tuple[Scale, guide]
         ] = {}
         if self.colour is not None and self.color is not None:
             raise ValueError("Got a guide for color and colour, choose one.")
