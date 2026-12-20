@@ -108,6 +108,20 @@ def test_quantiles_below_first_density_weight():
     np.testing.assert_allclose(segments["x"], [-1, 1, -1, 1])
 
 
+def test_quantiles_on_unordered_density_grid():
+    df = pd.DataFrame(
+        {
+            "y": [1, 0, 2],
+            "density": [1, 1, 1],
+            "xminv": [-2, -1, -3],
+            "xmaxv": [2, 1, 3],
+        }
+    )
+    segments = make_quantile_df(df, np.array([0.01, 0.5]))
+    np.testing.assert_allclose(segments["y"], [0, 0, 0.5, 0.5])
+    np.testing.assert_allclose(segments["x"], [-1, 1, -1.5, 1.5])
+
+
 def test_no_trim():
     p = ggplot(data, aes("x")) + geom_violin(aes(y="y"), trim=False, size=2)
     assert p == "no_trim"

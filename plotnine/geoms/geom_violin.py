@@ -230,6 +230,10 @@ def make_quantile_df(
     """
     from scipy.interpolate import interp1d
 
+    # Precomputed densities can arrive in a different order than the outline.
+    if not data["y"].is_monotonic_increasing:
+        data = data.sort_values("y", kind="stable")
+
     dens = data["density"].cumsum() / data["density"].sum()
     # The first cumulative weight can exceed a requested quantile,
     # and rounding can leave the final weight just below one.
