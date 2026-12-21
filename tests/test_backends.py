@@ -112,6 +112,42 @@ def make_frame(request: pytest.FixtureRequest) -> Callable:
     }[request.param]
 
 
+def test_datetime_breaks(make_frame: Callable) -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from mizani.transforms import datetime_trans
+
+    from plotnine import scale_x_datetime
+
+    tz = ZoneInfo("Africa/Kampala")
+    dates = [datetime(2025, 1, 1, h, tzinfo=tz) for h in (0, 6, 12, 18)]
+    df = make_frame({"x": [None, *dates], "y": [0, 1, 2, 3, 4]})
+    p = ggplot(df, aes("x", "y")) + geom_point()
+    local = scale_x_datetime(date_breaks="6 hours", date_labels="%H:%M %Z")
+    built = (p + local).build()
+    x = built.layout.panel_params[0].x
+    assert list(x.labels) == [
+        "00:00 EAT",
+        "06:00 EAT",
+        "12:00 EAT",
+        "18:00 EAT",
+    ]
+    assert list(x.breaks) == [20088.875, 20089.125, 20089.375, 20089.625]
+    assert built.layers[0].data["x"].to_list() == pytest.approx(
+        [nan, *x.breaks], nan_ok=True
+    )
+
+    utc = scale_x_datetime(
+        date_breaks="6 hours",
+        date_labels="%H:%M %Z",
+        trans=datetime_trans(tz="UTC"),
+    )
+    x = (p + utc).build().layout.panel_params[0].x
+    assert list(x.labels) == ["00:00 UTC", "06:00 UTC", "12:00 UTC"]
+    assert list(x.breaks) == [20089, 20089.25, 20089.5]
+
+
 @pytest.mark.parametrize("geom", ["bar", "count"])
 def test_missing_weights(make_frame: Callable, geom: str) -> None:
     df = make_frame(

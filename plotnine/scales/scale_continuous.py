@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
 from mizani.bounds import censor, expand_range_distinct, rescale, zero_range
 from mizani.palettes import identity_pal
+from mizani.transforms import datetime_trans
 
 from .._utils import frame, match
 from .._utils.frame import native_io
@@ -220,8 +222,20 @@ class scale_continuous(
 
         transformed = {}
         for ae in sorted(set(self.aesthetics) & set(df.columns)):
+            s = df[ae]
+            # NumPy drops the time zone needed to place the breaks.
+            if (
+                isinstance(self._trans, datetime_trans)
+                and self._trans.tz is None
+                and isinstance(s.dtype, nw.Datetime)
+                and s.dtype.time_zone is not None
+            ):
+                values = s.drop_nulls()
+                if len(values):
+                    self._trans.tz = values.item(0).tzinfo
+
             with suppress(TypeError):
-                transformed[ae] = self.transform(frame.scale_values(df[ae]))
+                transformed[ae] = self.transform(frame.scale_values(s))
         return frame.assign(df, **transformed)
 
     def transform(self, x: TFloatArrayLike) -> TFloatArrayLike:
