@@ -419,14 +419,13 @@ def mavg(data, xseq, params) -> DataFrame:
     x, y, _ = _xyw(data)
     n = len(data)
 
-    # The first average comes after the full window size
-    # has been swept over
-    mean, std = _rolling_mean_std(y, method_args)
+    mean, std = _rolling_mean_std(y, method_args, params["se"])
+    # The plotted line starts one row after the first full window.
     res = {"x": x[window:], "y": mean[window:]}
-    stderr = std[window:]
 
-    if params["se"]:
-        dof = n - window  # Original - Used
+    if std is not None:
+        stderr = std[window:]
+        dof = n - window
         res["ymin"], res["ymax"] = tdist_ci(
             res["y"], dof, stderr, params["level"]
         )
@@ -436,30 +435,39 @@ def mavg(data, xseq, params) -> DataFrame:
 
 
 def _rolling_mean_std(
-    y: FloatArray, method_args: dict[str, Any]
-) -> tuple[FloatArray, FloatArray]:
+    y: FloatArray, method_args: dict[str, Any], se: bool
+) -> tuple[FloatArray, FloatArray | None]:
     """
-    Rolling mean and standard deviation
+    Compute rolling means and optional sample standard deviations
 
-    For each value, it is the statistic of the window that ends at
-    the value. The values before the first full window are NaN.
-    Arguments other than the `window` require pandas, whose `rolling`
-    method gets all the arguments.
+    By default, each window ends at the current observation and
+    incomplete windows give NaN. Options beyond `window` require
+    pandas. With `se=False`, the second result is `None`.
     """
     if set(method_args) - {"window"}:
         import pandas as pd
 
         rolling = pd.Series(y).rolling(**method_args)
-        return rolling.mean().to_numpy(), rolling.std().to_numpy()
+        mean = rolling.mean().to_numpy()
+        std = rolling.std().to_numpy() if se else None
+        return mean, std
 
     window = method_args["window"]
     mean = np.full(len(y), np.nan)
-    std = np.full(len(y), np.nan)
-    if 0 < window <= len(y):
-        windows = np.lib.stride_tricks.sliding_window_view(y, window)
-        mean[window - 1 :] = windows.mean(axis=1)
-        if window > 1:
-            std[window - 1 :] = windows.std(axis=1, ddof=1)
+    std = np.full(len(y), np.nan) if se else None
+    if not 0 < window <= len(y):
+        return mean, std
+
+    windows = np.lib.stride_tricks.sliding_window_view(y, window)
+    mean[window - 1 :] = windows.mean(axis=1)
+    if std is not None and window > 1:
+        # NumPy stores a deviation for every element in every window.
+        # Limit that buffer to 2 MiB for float64 or one full window.
+        batch_size = max(1, 2**18 // window)
+        window_std = std[window - 1 :]
+        for start in range(0, len(windows), batch_size):
+            batch = slice(start, start + batch_size)
+            window_std[batch] = windows[batch].std(axis=1, ddof=1)
     return mean, std
 
 

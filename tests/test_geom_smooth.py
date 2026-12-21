@@ -1,5 +1,6 @@
 import sys
 
+import narwhals as nw
 import numpy as np
 import pandas as pd
 import pytest
@@ -221,6 +222,36 @@ class TestOther:
         p = self.p + geom_smooth(aes(y="y_noisy"), method="gpr")
         with pytest.warns(UserWarning):
             p.draw_test()
+
+
+@pytest.mark.parametrize("pyarrow", [False, True])
+@pytest.mark.parametrize("se", [False, True])
+def test_mavg_large_offset(pyarrow: bool, se: bool) -> None:
+    x = np.arange(7)
+    offset = 1e10
+    values = {"x": x, "y": offset + x}
+    if pyarrow:
+        df = pytest.importorskip("pyarrow").table(values)
+    else:
+        df = pd.DataFrame(values)
+    p = ggplot(df, aes("x", "y")) + geom_smooth(
+        method="mavg", method_args={"window": 3}, se=se
+    )
+    out = nw.from_native(p.layer_data())
+
+    np.testing.assert_array_equal(out["x"], x[3:])
+    means = np.arange(2, 6)
+    np.testing.assert_allclose(out["y"] - offset, means, atol=2e-6, rtol=0)
+    if not se:
+        assert {"se", "ymin", "ymax"}.isdisjoint(out.columns)
+        return
+
+    np.testing.assert_allclose(out["se"], 1)
+    # The 95% interval uses four degrees of freedom.
+    for column, delta in (("ymin", -2.776445), ("ymax", 2.776445)):
+        np.testing.assert_allclose(
+            out[column] - offset, means + delta, atol=2e-6, rtol=0
+        )
 
 
 def test_sorts_by_x():
