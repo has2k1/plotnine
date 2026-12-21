@@ -222,6 +222,29 @@ def test_facetting_with_unused_categories():
     p.draw_test()  # pyright: ignore
 
 
+@pytest.mark.pandas_only
+@pytest.mark.parametrize(
+    "key",
+    [
+        pd.Series(["a", pd.NA, "b"], dtype="string"),
+        pd.Series([False, pd.NA, True], dtype="boolean"),
+    ],
+    ids=["string", "boolean"],
+)
+def test_nullable_facet_and_colour(key: pd.Series) -> None:
+    df = pd.DataFrame({"x": [1, 2, 3], "g": key})
+    p = ggplot(df, aes("x", "x", color="g")) + geom_point() + facet_wrap("g")
+    built = p.build()
+    data = built.layers[0].data.sort("x")
+    assert data["group"].to_list() == [1, 3, 2]
+    assert data["PANEL"].to_list() == [1, 3, 2]
+    scale = built.scales.get_scales("color")
+    assert scale is not None
+    colours = data["color"].to_list()
+    assert colours[1] == scale.na_value
+    assert len(set(colours)) == 3
+
+
 def test_facet_grid_with_missing_categorical_values():
     data = pd.DataFrame(
         {

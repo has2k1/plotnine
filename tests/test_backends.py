@@ -14,6 +14,7 @@ import pytest
 from plotnine import (
     aes,
     facet_grid,
+    facet_wrap,
     geom_bar,
     geom_boxplot,
     geom_count,
@@ -210,13 +211,48 @@ def test_pyarrow_ordered_factor() -> None:
     assert isinstance(built.scales.get_scales("color"), scale_color_ordinal)
 
 
+@pytest.mark.parametrize("facet", [facet_wrap, facet_grid])
+def test_missing_group_and_panel_keys(
+    make_frame: Callable, facet: type[facet_wrap | facet_grid]
+) -> None:
+    df = make_frame({"x": [1, 2, 3, 4], "g": [None, 2.0, nan, 1.0]})
+    p = ggplot(df, aes("x", "x", group="g")) + geom_point() + facet("g")
+    built = p.build()
+    layout = built.layout.layout
+    assert layout["g"].to_numpy() == pytest.approx([1, 2, nan], nan_ok=True)
+    assert layout["PANEL"].to_list() == [1, 2, 3]
+    data = built.layers[0].data.sort("x")
+    assert data["group"].to_list() == [3, 2, 3, 1]
+    assert data["PANEL"].to_list() == [3, 2, 3, 1]
+
+
+def test_missing_panel_shared_across_layers(make_frame: Callable) -> None:
+    df = make_frame({"x": [1, 2], "a": ["A", "B"], "g": [1.0, nan]})
+    other = make_frame({"x": [3, 4], "g": [None, 2.0]})
+    p = (
+        ggplot(df, aes("x", "x"))
+        + geom_point()
+        + geom_point(data=other)
+        + facet_wrap(["a", "g"])
+    )
+    built = p.build()
+    assert len(built.layout.layout) == 5
+    first, second = built.layers
+    assert first.data.sort("x")["PANEL"].to_list() == [1, 5]
+    assert sorted(second.data.select("x", "PANEL").rows()) == [
+        (3, 3),
+        (3, 5),
+        (4, 2),
+        (4, 4),
+    ]
+
+
 @pytest.mark.parametrize("drop", [True, False])
 @pytest.mark.parametrize("grid", [True, False])
 def test_pyarrow_factor_panels(grid: bool, drop: bool) -> None:
-    from plotnine import facet_wrap
     from plotnine.mapping._eval_environment import factor  # noqa: F401
 
-    df = pa.table({"g": ["a", "b", "c"], "x": [1, 2, 3]})
+    df = pa.table({"g": ["a", "b", "c", None], "x": [1, 2, 3, 4]})
     expr = "factor(g, categories=['b', 'a', 'c', 'd'], ordered=True)"
     facet = (
         facet_grid(cols=expr, drop=drop)
@@ -225,5 +261,6 @@ def test_pyarrow_factor_panels(grid: bool, drop: bool) -> None:
     )
     built = (ggplot(df, aes("x", "x")) + geom_point() + facet).build()
     levels = ["b", "a", "c"] if drop else ["b", "a", "c", "d"]
-    assert built.layout.layout[expr].to_list() == levels
-    assert built.layers[0].data.sort("x")["PANEL"].to_list() == [2, 1, 3]
+    assert built.layout.layout[expr].to_list() == [*levels, None]
+    panels = built.layers[0].data.sort("x")["PANEL"].to_list()
+    assert panels == [2, 1, 3, 4 if drop else 5]

@@ -162,56 +162,41 @@ def identity(*args: Any) -> Any:
 
 
 def match(
-    v1, v2, nomatch=-1, incomparables=None, start=0
+    v1: Iterable[Any],
+    v2: Iterable[Any],
+    nomatch: int = -1,
+    incomparables: Iterable[Any] | None = None,
+    start: int = 0,
 ) -> npt.NDArray[np.int64]:
     """
-    Return a vector of the positions of (first)
-    matches of its first argument in its second.
+    Find the first position in `v2` of each value in `v1`
+
+    All missing values match one another.
 
     Parameters
     ----------
-    v1: array_like
-        the values to be matched
-
-    v2: array_like
-        the values to be matched against
-
-    nomatch: int
-        the value to be returned in the case when
-        no match is found.
-
-    incomparables: array_like
-        a list of values that cannot be matched.
-        Any value in v1 matching a value in this list
-        is assigned the nomatch value.
-    start: int
-        type of indexing to use. Most likely 0 or 1
+    v1 :
+        Values to match.
+    v2 :
+        Values to search.
+    nomatch :
+        Result for a value with no match.
+    incomparables :
+        Values that always receive `nomatch`.
+    start :
+        Index of the first position in `v2`.
     """
-    # NOTE: This function gets called a lot. If it can
-    # be optimised, it should.
 
-    # Missing values (None & NaN) match each other
+    def key(x: Any) -> Any:
+        return None if frame.is_na_scalar(x) else x
+
     lookup = {}
-    for i, x in enumerate(v2):
-        if x is None or x != x:
-            x = _MISSING
-        if x not in lookup:
-            lookup[x] = i
-
-    v1 = [_MISSING if x is None or x != x else x for x in v1]
-    if incomparables:
-        skip = set(incomparables) if incomparables else set()
-        lst = [
-            lookup[x] + start if x not in skip and x in lookup else nomatch
-            for x in v1
-        ]
-    else:
-        lst = [lookup[x] + start if x in lookup else nomatch for x in v1]
-    return np.array(lst, dtype=np.int64)
-
-
-# A key for the missing values
-_MISSING = object()
+    for i, x in enumerate(v2, start):
+        lookup.setdefault(key(x), i)
+    if incomparables is not None:
+        for x in incomparables:
+            lookup.pop(key(x), None)
+    return np.array([lookup.get(key(x), nomatch) for x in v1], dtype=np.int64)
 
 
 def multitype_sort(arr: AnyArrayLike) -> list[Any]:
@@ -407,23 +392,10 @@ def ninteraction(df: DataFrame, drop: bool = False) -> list[int]:
 
 def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
     """
-    Assign ids to items in x
+    Assign equal values the same ID, starting at 1
 
-    If two items are the same, they get the same id.
-    The ids start at 1 and, for categorical data, NaNs
-    get the highest id.
-
-    Parameters
-    ----------
-    x : array_like
-        items to associate ids with
-    drop : bool
-        Whether to drop unused factor levels
-
-    Returns
-    -------
-    ids:
-        List of ids
+    Missing values share the highest ID. Categorical IDs follow the
+    declared order and skip unused levels when `drop` is true.
     """
     if len(x) == 0:
         return []
@@ -432,32 +404,27 @@ def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
         x = nw.from_native(x, series_only=True)
 
     if isinstance(x, nw.Series) and frame.is_categorical(x):
-        # The ids are a "re-coding" of the categorical levels
-        # to meet the output requirements.
         levels = frame.levels(x)
         if drop:
             present = set(x.drop_nulls().unique().to_list())
             levels = [lvl for lvl in levels if lvl in present]
-        lookup = {lvl: i for i, lvl in enumerate(levels, start=1)}
-
-        # We want our list to start at 1. Missing values get the
-        # highest id, i.e. they are ordered last.
-        highest_id = len(levels) + 1
-        return [lookup.get(v, highest_id) for v in x.to_list()]
-
-    if isinstance(x, nw.Series):
-        if x.dtype.is_numeric() and not frame.is_missing(x).any():
-            _, inverse = np.unique(x.to_numpy(), return_inverse=True)
-            return (inverse + 1).tolist()
         x = x.to_list()
+    else:
+        if isinstance(x, nw.Series):
+            if x.dtype.is_numeric() and not frame.is_missing(x).any():
+                _, inverse = np.unique(x.to_numpy(), return_inverse=True)
+                return (inverse + 1).tolist()
+            x = x.to_list()
 
-    try:
-        levels = sorted(set(x))
-    except TypeError:
-        # x probably has NANs
-        levels = multitype_sort(list(set(x)))
+        distinct = {v for v in x if not frame.is_na_scalar(v)}
+        try:
+            levels = sorted(distinct)
+        except TypeError:
+            levels = multitype_sort(list(distinct))
 
-    return list(match(x, levels, start=1))
+    lookup = {level: i for i, level in enumerate(levels, start=1)}
+    missing_id = len(levels) + 1
+    return [lookup.get(v, missing_id) for v in x]
 
 
 @native_io

@@ -431,12 +431,10 @@ def combine_vars(
 
     if categories is None:
         categories = {}
-    values = [
-        frame.convert(
-            eval_facet_vars(df, vars, environment, categories), backend
-        )
-        for df in data
-    ]
+    values = []
+    for df in data:
+        facets = eval_facet_vars(df, vars, environment, categories)
+        values.append(frame.normalise_keys(frame.convert(facets, backend)))
 
     # Form the base data frame which contains all combinations
     # of facetting variables that appear in the data
@@ -465,7 +463,9 @@ def combine_vars(
         if not drop:
             new = unique_combs(new, categories)
 
-        base = frame.concat([base, cross_join(old, new)])
+        base = frame.concat([base, cross_join(old, new)]).unique(
+            maintain_order=True
+        )
 
     if len(base) == 0:
         raise PlotnineError("Faceting variables must have at least one value")
@@ -505,7 +505,10 @@ def unique_combs(
 
     def _unique(s: nw.Series[Any]) -> list[Any]:
         if s.name in categories:
-            return _facet_levels(s, categories[s.name])
+            levels = _facet_levels(s, categories[s.name])
+            if s.null_count():
+                levels.append(None)
+            return levels
         return s.unique(maintain_order=True).to_list()
 
     levels = [_unique(df[col]) for col in df.columns]

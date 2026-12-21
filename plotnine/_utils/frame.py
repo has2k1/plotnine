@@ -678,6 +678,21 @@ def group_apply(
     return concat(results)
 
 
+def normalise_keys(df: DataFrame) -> DataFrame:
+    """Give missing keys a single representation before deduplication"""
+    replacements = []
+    for name, dtype in df.schema.items():
+        if dtype.is_float():
+            replacements.append(nw.col(name).fill_nan(None))
+        elif df.implementation.is_pandas_like():
+            # Narwhals can report a pandas object column as String.
+            s = df[name].to_native()
+            if s.dtype == object:
+                values = s.where(s.notna(), None)
+                replacements.append(nw.from_native(values, series_only=True))
+    return df.with_columns(*replacements) if replacements else df
+
+
 def is_missing(s: Series) -> Series:
     """
     Return a boolean series that is True where values are missing
@@ -1096,13 +1111,14 @@ def isna(values: Any) -> np.ndarray:
         if arr.ndim > 1:
             # e.g. tuples that numpy turned into a 2d array
             return np.array(
-                [all(_is_na_scalar(v) for v in row) for row in arr], dtype=bool
+                [all(is_na_scalar(v) for v in row) for row in arr], dtype=bool
             )
-        return np.array([_is_na_scalar(v) for v in arr.ravel()], dtype=bool)
+        return np.array([is_na_scalar(v) for v in arr.ravel()], dtype=bool)
     return np.zeros(arr.shape, dtype=bool)
 
 
-def _is_na_scalar(v: Any) -> bool:
+def is_na_scalar(v: Any) -> bool:
+    """Recognise missing scalars without testing their truth value"""
     if v is None:
         return True
     if isinstance(v, (float, np.floating)):

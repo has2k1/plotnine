@@ -216,6 +216,10 @@ def test_match():
     assert list(match(v1, v2, incomparables=c)) == [-1, -1, 1, 1, 2, 2]
     assert list(match(v1, v3)) == [1, 1, 2, 2, -1, -1]
 
+    missing = [None, np.nan, pd.NA]
+    assert list(match(missing, [pd.NA, None], start=1)) == [1, 1, 1]
+    assert list(match(missing, [np.nan], incomparables=[None])) == [-1] * 3
+
 
 def test_uniquecols():
     data = pd.DataFrame(
