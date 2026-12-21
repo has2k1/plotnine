@@ -13,7 +13,7 @@ from .._utils import cross_join, frame, match
 from .._utils.frame import native_io
 from ..exceptions import PlotnineError
 from ..mapping._eval_environment import Categorical, Categories
-from ..mapping.evaluation import eval_string
+from ..mapping._expression import eval_string
 from ..scales.scales import Scales
 from .strips import Strips
 

@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import datetime
 import numbers
-from collections.abc import Mapping, Sequence
-from contextlib import suppress
 from typing import TYPE_CHECKING, Any
 
 import narwhals as nw
@@ -14,8 +12,11 @@ from .._utils.frame import is_native_series, native_io
 from ..exceptions import PlotnineError
 from ._asis import I, is_asis
 from ._eval_environment import Categorical, Categories, factor, reorder
+from ._expression import eval_narwhals, eval_string
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from plotnine._utils.frame import DataFrame
 
     from . import aes
@@ -26,15 +27,6 @@ __all__ = ("after_stat", "after_scale", "stage")
 
 
 EVAL_ENVIRONMENT = {"factor": factor, "reorder": reorder, "I": I}
-
-_TPL_EVAL_FAIL = """\
-Could not evaluate the '{}' mapping: '{}' \
-(original error: {})"""
-
-_TPL_BAD_EVAL_TYPE = """\
-The '{}' mapping: '{}' produced a value of type '{}',\
-but only single items and lists/arrays can be used. \
-(original error: {})"""
 
 
 class stage:
@@ -166,14 +158,13 @@ def evaluate_aesthetics(
 
     Notes
     -----
-    A string expression is first evaluated with the column names
-    standing in for narwhals expressions, e.g. `"np.log(x) + 1"`
-    becomes `np.log(nw.col("x")) + 1`, which works for every
-    dataframe library. If that does not produce an expression, the
-    string is evaluated with the column names standing in for the
-    columns, e.g. pandas or polars series. This approach allows
-    expressions that use the API of the dataframe library. Lastly, the
-    column names stand in for numpy arrays.
+    Each string mapping runs once per evaluation. In `"f(x + 1)"`,
+    `f` receives the resulting column in the dataframe's native
+    format. In `"f(x.mean())"`, it receives a scalar. If `f` raises
+    an exception, evaluation stops and the exception propagates.
+
+    Use `"f(np.asarray(x))"` to pass a NumPy array. To evaluate a
+    Narwhals expression, pass it directly, as in `{"y": nw.col("x") + 1}`.
 
     Examples
     --------
@@ -200,7 +191,7 @@ def evaluate_aesthetics(
     # in the environment of the call to ggplot
     for ae, col in aesthetics.items():
         if isinstance(col, nw.Expr):
-            evaled[ae] = _eval_expr(col, data, ae)
+            evaled[ae] = eval_narwhals(col, data, ae)
         elif isinstance(col, str):
             if col in data.columns:
                 evaled[ae] = data[col]
@@ -246,108 +237,6 @@ def evaluate_aesthetics(
             f"or the same length as the data. {e}"
         ) from e
     return result, asis, categories
-
-
-def _eval_expr(expr: nw.Expr, data: DataFrame, ae: str) -> Any:
-    """
-    Evaluate a narwhals expression on the data
-    """
-    try:
-        return data.select(expr.alias(ae))[ae]
-    except Exception as e:
-        msg = _TPL_EVAL_FAIL.format(ae, expr, str(e))
-        raise PlotnineError(msg) from e
-
-
-def eval_string(expr: str, data: DataFrame, env: Environment, ae: str) -> Any:
-    """
-    Evaluate a string expression
-
-    The column names in the expression are first taken to be
-    narwhals expressions, and if that does not work, they are taken
-    to be the native series of the dataframe.
-    """
-    columns = _ColumnExpressions(data.columns)
-    try:
-        value = env.eval(expr, inner_namespace=columns)
-    except Exception:
-        pass
-    else:
-        if isinstance(value, nw.Expr):
-            with suppress(Exception):
-                return data.select(value.alias(ae))[ae]
-        elif not columns.accessed:
-            # The expression does not depend on the data
-            return value
-
-    try:
-        return env.eval(expr, inner_namespace=_NativeColumns(data))
-    except Exception as e:
-        error = e
-
-    # Finally, numpy arrays work with numpy functions for all libraries
-    try:
-        return env.eval(expr, inner_namespace=_NativeColumns(data, numpy=True))
-    except Exception:
-        msg = _TPL_EVAL_FAIL.format(ae, expr, str(error))
-        raise PlotnineError(msg) from error
-
-
-class _ColumnExpressions(Mapping[str, nw.Expr]):
-    """
-    Namespace with the column names as narwhals expressions
-    """
-
-    def __init__(self, columns: Sequence[str]):
-        self._columns = list(columns)
-        self._lookup = set(self._columns)
-        self.accessed = False
-
-    def __getitem__(self, key: str) -> nw.Expr:
-        if key in self._lookup:
-            self.accessed = True
-            return nw.col(key)
-        raise KeyError(key)
-
-    def __iter__(self):
-        return iter(self._columns)
-
-    def __len__(self) -> int:
-        return len(self._columns)
-
-
-class _NativeColumns(Mapping[str, Any]):
-    """
-    Namespace with the column names as the native series
-
-    Or as numpy arrays.
-    """
-
-    def __init__(self, data: DataFrame, numpy: bool = False):
-        self._data = data
-        self._lookup = set(data.columns)
-        self._numpy = numpy
-
-    def __getitem__(self, key: str) -> Any:
-        if key in self._lookup:
-            s = self._data[key]
-            if self._numpy:
-                return frame.to_numpy(s)
-            native = s.to_native()
-            dtype = getattr(native, "dtype", None)
-            if getattr(dtype, "name", None) == "geometry":
-                # A geometry column of a geopandas dataframe
-                import geopandas as gpd
-
-                native = gpd.GeoSeries(native)
-            return native
-        raise KeyError(key)
-
-    def __iter__(self):
-        return iter(self._data.columns)
-
-    def __len__(self) -> int:
-        return len(self._data.columns)
 
 
 def is_known_scalar(value):

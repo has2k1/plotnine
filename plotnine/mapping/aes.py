@@ -184,12 +184,16 @@ class aes(dict[str, Any]):
       For expressions, columns in the dataframe that are mapped to
       must have names that would be valid python variable names.
 
-      A string expression is first evaluated with the columns as
-      narwhals expressions (e.g. `"np.sin(beta)"` becomes
-      `np.sin(nw.col("beta"))`), so it works the same for every
-      dataframe library. If that is not possible, the columns are
-      series of the dataframe library, e.g. `"beta.str.upper()"` for
-      pandas, and lastly numpy arrays.
+      In `aes(y="f(x + 1)")`, plotnine adds one to each value of
+      `x` and calls `f` once each time it evaluates the mapping.
+      With pandas or Polars data, `f` receives a `Series` from that
+      library. With a PyArrow table, it receives a `ChunkedArray`.
+      If `f` raises an exception, plotnine passes it on without
+      retrying the call.
+
+      Use `aes(y="f(np.asarray(x))")` if `f` needs a NumPy array.
+      You can also use native column methods, such as
+      `aes(label="name.str.upper()")` with pandas.
 
       This is okay:
 

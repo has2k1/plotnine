@@ -24,9 +24,11 @@ title: Changelog
   `factor(x, categories=[...])` in the aesthetic mapping.
 
 - Aesthetics can be [narwhals expressions](https://narwhals-dev.github.io/narwhals/api-reference/expr/),
-  e.g. `aes(y=nw.col("y") * 2)`. String expressions remain supported and
-  where possible they are evaluated as narwhals expressions, e.g.
-  `aes(y="np.log(y)")` works the same for pandas and polars data.
+  e.g. `aes(y=nw.col("y") * 2)`. In a string mapping such as
+  `aes(y="f(x + 1)")`, plotnine calls `f` once per evaluation with the
+  resulting pandas or Polars `Series` or PyArrow `ChunkedArray`. If `f`
+  raises an exception, plotnine propagates it without retrying the call.
+  Use `aes(y="f(np.asarray(x))")` if `f` needs a NumPy array.
 
 - Added [](:func:`~plotnine.data.load_dataset`), which loads the included
   datasets with pandas or polars. When pandas is not installed, the

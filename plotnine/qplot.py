@@ -14,8 +14,9 @@ from .facets.facet_grid import parse_grid_facets_old
 from .facets.facet_wrap import parse_wrap_facets_old
 from .ggplot import ggplot
 from .labels import labs
+from .mapping._expression import eval_string
 from .mapping.aes import ALL_AESTHETICS, SCALED_AESTHETICS, aes
-from .mapping.evaluation import EVAL_ENVIRONMENT, eval_string
+from .mapping.evaluation import EVAL_ENVIRONMENT
 from .scales import lims, scale_x_log10, scale_y_log10
 from .themes import theme
 
@@ -143,13 +144,9 @@ def qplot(
             env = environment.with_outer_namespace(EVAL_ENVIRONMENT)
 
             if isinstance(aesthetics["x"], str):
-                try:
-                    x = eval_string(
-                        aesthetics["x"], frame.to_frame(data), env, "x"
-                    )
-                except Exception as e:
-                    msg = f"Could not evaluate aesthetic 'x={aesthetics['x']}'"
-                    raise PlotnineError(msg) from e
+                x = eval_string(
+                    aesthetics["x"], frame.to_frame(data), env, "x"
+                )
             elif not hasattr(aesthetics["x"], "dtype"):
                 x = np.asarray(aesthetics["x"])
 

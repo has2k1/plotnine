@@ -1,9 +1,13 @@
+from types import SimpleNamespace
+from typing import Any
+
 import narwhals as nw
 import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
 
+from plotnine import aes, geom_point, ggplot
 from plotnine._utils import frame as F
 from plotnine.exceptions import PlotnineError
 from plotnine.mapping import Environment
@@ -40,7 +44,74 @@ def test_narwhals_expression(data):
     assert res["z"].to_list() == [2.5] * 4
 
 
-def test_string_expression_is_symbolic(data):
+@pytest.fixture(params=["pandas", "polars", "pyarrow"])
+def native_data(request: pytest.FixtureRequest) -> Any:
+    values = {"x": [1, 2, 3]}
+    if request.param == "pyarrow":
+        return pytest.importorskip("pyarrow").table(values)
+    if request.param == "polars":
+        return pl.DataFrame(values)
+    return pd.DataFrame(values)
+
+
+def test_callback_error(native_data: Any) -> None:
+    error = ValueError("invalid input")
+    calls = []
+
+    def f(x: Any) -> np.ndarray:
+        calls.append(x)
+        if not isinstance(x, np.ndarray):
+            raise error
+        return x
+
+    p = ggplot(native_data, aes("x", "f(x)")) + geom_point()
+    with pytest.raises(ValueError) as exc:
+        p.layer_data()
+    assert exc.value is error
+    assert len(calls) == 1
+    assert F.is_native_series(calls[0])
+
+
+@pytest.mark.parametrize(
+    ("expr", "expected"),
+    [("f(x + 1)", [2, 3, 4]), ("f(np.log(x))", np.log([1, 2, 3]))],
+)
+def test_callback_argument(native_data: Any, expr: str, expected: Any) -> None:
+    calls = []
+
+    def f(x: Any) -> int:
+        calls.append(x)
+        return len(x)
+
+    p = ggplot(native_data, aes("x", expr)) + geom_point()
+    layer = p.layer_data()
+    assert layer["y"].to_numpy().tolist() == [3, 3, 3]
+    assert len(calls) == 1
+    assert type(calls[0]) is type(layer["x"])
+    np.testing.assert_allclose(calls[0], expected)
+
+
+def test_callback_lookup(data: nw.DataFrame) -> None:
+    calls = []
+
+    def log(x: Any) -> Any:
+        calls.append(type(x))
+        return x
+
+    def evaluate_with(np: Any) -> nw.DataFrame:
+        def f(x: Any) -> Any:
+            return x
+
+        return ev({"y": "f(np.log(x))"}, data)
+
+    first = evaluate_with(np)
+    second = evaluate_with(SimpleNamespace(log=log))
+    assert first["y"][0] == 0
+    assert second["y"][0] == 1
+    assert calls == [type(data["x"].to_native())]
+
+
+def test_string_arithmetic(data: nw.DataFrame) -> None:
     multiplier = 10  # noqa: F841
     res = ev({"y": "np.log(x) + x * multiplier", "z": "x - x.mean()"}, data)
     assert np.allclose(
@@ -51,13 +122,10 @@ def test_string_expression_is_symbolic(data):
     assert res.implementation == data.implementation
 
 
-def test_string_expression_native_fallback(data):
-    # np.sum does not work with narwhals expressions, it is evaluated
-    # with the native series
+def test_string_reductions(data: nw.DataFrame) -> None:
     res = ev({"y": "x / np.sum(x)"}, data)
-    assert res["y"].to_list() == [0.1, 0.2, 0.3, 0.4]
+    assert res["y"].to_list() == pytest.approx([0.1, 0.2, 0.3, 0.4])
 
-    # str() of an expression must not be mistaken for a value
     res = ev({"y": "len(x)"}, data)
     assert res["y"].to_list() == [4] * 4
 

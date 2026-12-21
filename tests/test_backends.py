@@ -48,6 +48,21 @@ def test_pyarrow_table(name):
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
 
 
+def test_pyarrow_callback_arithmetic() -> None:
+    from pyarrow import ChunkedArray
+
+    calls = []
+
+    def f(x: ChunkedArray) -> ChunkedArray:
+        calls.append(type(x))
+        return x
+
+    df = pa.table({"x": [1, 2, 3]})
+    p = ggplot(df, aes("x", "f(x) + f(x)")) + geom_point()
+    assert p.layer_data()["y"].to_pylist() == [2, 4, 6]
+    assert calls == [ChunkedArray, ChunkedArray]
+
+
 def test_empty_polars_dataframe():
     # The columns of an empty polars dataframe have no type
     import polars as pl
