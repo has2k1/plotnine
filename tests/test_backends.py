@@ -226,6 +226,22 @@ def test_missing_weights(make_frame: Callable, geom: str) -> None:
     assert data["prop"].to_list() == pytest.approx([1 / 6, 5 / 6, 0])
 
 
+@pytest.mark.parametrize(
+    ("x", "y", "expected"),
+    [("factor(x)", "y", "uc"), ("y", "factor(x, ordered=True)", "co")],
+)
+def test_kde_factor_order(
+    make_frame: Callable, x: str, y: str, expected: str
+) -> None:
+    from plotnine import geom_pointdensity
+
+    pytest.importorskip("statsmodels")
+    df = make_frame({"x": [1, 2] * 6, "y": list(range(12))})
+    plot = ggplot(df, aes(x, y, group=1)) + geom_pointdensity()
+    params = plot.build().layers[0].stat.params
+    assert params["kde_params"]["var_type"] == expected
+
+
 def test_numeric_factor_palette(make_frame: Callable) -> None:
     from plotnine import scale_color_manual
 

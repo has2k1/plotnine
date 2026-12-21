@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -5,10 +7,12 @@ import numpy as np
 from .._utils import frame
 from ..doctools import document
 from ..mapping.evaluation import after_stat
-from .density import get_var_type, kde
+from .density import kde, setup_kde_params
 from .stat import stat
 
 if TYPE_CHECKING:
+    from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 
 
@@ -60,18 +64,10 @@ class stat_pointdensity(stat):
     }
     CREATES = {"density"}
 
-    def setup_params(self, data):
-        params = self.params
-        if params["kde_params"] is None:
-            params["kde_params"] = {}
-
-        kde_params = params["kde_params"]
-        if params["package"] == "statsmodels":
-            params["package"] = "statsmodels-m"
-            if "var_type" not in kde_params:
-                x_type = get_var_type(data["x"])
-                y_type = get_var_type(data["y"])
-                kde_params["var_type"] = f"{x_type}{y_type}"
+    def _setup_aesthetics(
+        self, data: DataFrame, categories: dict[str, Categories]
+    ) -> None:
+        setup_kde_params(self.params, data, categories)
 
     def compute_group(self, data, scales):
         package = self.params["package"]

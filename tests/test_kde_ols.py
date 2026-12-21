@@ -6,7 +6,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from plotnine import aes, geom_pointdensity, geom_smooth, ggplot
+from plotnine import (
+    aes,
+    geom_density_2d,
+    geom_pointdensity,
+    geom_smooth,
+    ggplot,
+)
 from plotnine.stats._kde import KDEUnivariate, kde_multivariate
 from plotnine.stats._ols import add_constant, fit_least_squares
 
@@ -99,6 +105,29 @@ def test_kde_multivariate():
 
     with pytest.raises(ValueError):
         kde_multivariate(data, grid, bw="cv_ml")
+
+
+@pytest.mark.parametrize("geom", [geom_density_2d, geom_pointdensity])
+@pytest.mark.parametrize(
+    ("ordered", "override", "expected"),
+    [(False, None, "uc"), (True, None, "oc"), (True, "cc", "cc")],
+)
+def test_categorical_kde(
+    geom: type[geom_density_2d] | type[geom_pointdensity],
+    ordered: bool,
+    override: str | None,
+    expected: str,
+) -> None:
+    data = pd.DataFrame(
+        {
+            "x": pd.Categorical(["a", "b"] * 6, ordered=ordered),
+            "y": range(12),
+        }
+    )
+    options = {"var_type": override} if override else None
+    plot = ggplot(data, aes("x", "y", group=1)) + geom(kde_params=options)
+    params = plot.build().layers[0].stat.params
+    assert params["kde_params"]["var_type"] == expected
 
 
 def test_mixed_pointdensity() -> None:

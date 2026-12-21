@@ -18,8 +18,10 @@ from .._utils import array_kind
 from ..exceptions import PlotnineError
 
 if typing.TYPE_CHECKING:
-    from typing import Any, Literal
+    from typing import Any
 
+    from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 
 
@@ -193,31 +195,28 @@ def kde(
     return func(data, grid, **kwargs)
 
 
-def get_var_type(col: Any) -> Literal["c", "o", "u"]:
+def setup_kde_params(
+    params: dict[str, Any],
+    data: DataFrame,
+    categories: dict[str, Categories],
+) -> None:
     """
-    Return var_type (for KDEMultivariate) of the column
+    Infer the KDE variable types unless the layer specifies `var_type`
 
-    Parameters
-    ----------
-    col :
-        A dataframe column.
-
-    Returns
-    -------
-    out :
-        Character that denotes the type of column.
-        `c` for continuous, `o` for ordered categorical and
-        `u` for unordered categorical or if not sure.
-
-    See Also
-    --------
-    statsmodels.nonparametric.kernel_density.KDEMultivariate : For the origin
-        of the character codes.
+    A factor's declared order takes precedence over its storage dtype.
     """
-    if array_kind.continuous(col):
-        return "c"
-    elif array_kind.discrete(col):
-        return "o" if array_kind.ordinal(col) else "u"
-    else:
-        # unordered if unsure
-        return "u"
+    kde_params = dict(params["kde_params"] or {})
+    params["kde_params"] = kde_params
+    if params["package"] != "statsmodels":
+        return
+
+    params["package"] = "statsmodels-m"
+    if "var_type" in kde_params:
+        return
+
+    def var_type(ae: str) -> str:
+        if ae in categories:
+            return "o" if categories[ae].ordered else "u"
+        return "u" if array_kind.discrete(data[ae]) else "c"
+
+    kde_params["var_type"] = var_type("x") + var_type("y")

@@ -11,11 +11,12 @@ from .._utils import frame, groupby_apply, is_scalar
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .contours import contour_breaks, contour_lines, xyz_to_grid
-from .density import get_var_type, kde
+from .density import kde, setup_kde_params
 from .stat import restore_constant_columns, stat
 
 if TYPE_CHECKING:
     from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray, FloatArrayLike
 
 # Do not restore columns created during density estimation after
@@ -109,7 +110,12 @@ class stat_density_2d(stat):
     CREATES = {"y", "density", "ndensity", "count", "n"}
     DROPPED_AES = ["density", "ndensity", "count"]
 
-    def setup_params(self, data):
+    def _setup_aesthetics(
+        self, data: DataFrame, categories: dict[str, Categories]
+    ) -> None:
+        setup_kde_params(self.params, data, categories)
+
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
 
         if params["levels"] is not None:
@@ -139,17 +145,6 @@ class stat_density_2d(stat):
                 "`contour_var` must be one of 'density', 'ndensity' or "
                 f"'count'; got {params['contour_var']!r}."
             )
-
-        if params["kde_params"] is None:
-            params["kde_params"] = {}
-
-        kde_params = params["kde_params"]
-        if params["package"] == "statsmodels":
-            params["package"] = "statsmodels-m"
-            if "var_type" not in kde_params:
-                x_type = get_var_type(data["x"])
-                y_type = get_var_type(data["y"])
-                kde_params["var_type"] = f"{x_type}{y_type}"
 
     def compute_group(self, data, scales):
         params = self.params

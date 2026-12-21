@@ -25,6 +25,7 @@ if typing.TYPE_CHECKING:
     from plotnine.facets.layout import Layout
     from plotnine.iapi import pos_scales
     from plotnine.mapping import Environment
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import DataLike
 
 from abc import ABC
@@ -202,6 +203,19 @@ class stat(ABC, metaclass=Register):
             if self.DEFAULT_AES[ae] is not None
         }
         return frame.assign(data, **defaults, **self.aes_params)
+
+    def _setup_aesthetics(
+        self, data: DataFrame, categories: dict[str, Categories]
+    ) -> None:
+        """
+        Infer parameters from evaluated aesthetics before scales map them
+
+        Override this method when a stat needs information that scale
+        mapping discards. For example, kernel density estimation needs
+        to distinguish unordered categories, ordered categories and
+        continuous values. By the time `setup_params` runs, position
+        scales have mapped all three to numbers.
+        """
 
     def setup_params(self, data: DataFrame):
         """

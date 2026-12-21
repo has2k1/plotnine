@@ -333,6 +333,9 @@ class layer:
         evaled, asis, self.categories = evaluate_aesthetics(
             self.mapping._starting, data, plot.environment
         )
+        if len(evaled):
+            self.stat._setup_aesthetics(evaled, self.categories)
+
         self.asis = asis | {
             ae for ae, value in self.geom.aes_params.items() if is_asis(value)
         }
