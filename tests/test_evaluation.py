@@ -173,9 +173,40 @@ def test_factor(data: nw.DataFrame) -> None:
 
 
 def test_nested_factor(data: nw.DataFrame) -> None:
-    res = ev({"y": "factor(g) == 'b'", "z": "reorder(factor(g), -x)"}, data)
+    expr = "factor(g, categories=['b', 'a', 'c', 'd'])"
+    res = ev(
+        {"y": "factor(g) == 'b'", "z": f"reorder({expr}, x, ascending=False)"},
+        data,
+    )
     assert res["y"].to_list() == [True, False, True, False]
-    assert F.levels(res["z"]) == ["c", "a", "b"]
+    assert F.levels(res["z"]) == ["c", "b", "a"]
+
+
+def test_ordered_categorical_colour() -> None:
+    from plotnine import scale_color_discrete, scale_color_ordinal
+
+    g = pd.Categorical(["a", "b", "a"], categories=["b", "a"], ordered=True)
+    df = pd.DataFrame({"x": [1, 2, 3], "y": [1, 1, 1], "g": g})
+    p = ggplot(df, aes("x", "y"))
+    direct = (p + geom_point(aes(color="g"))).build()
+    assert isinstance(direct.scales.get_scales("color"), scale_color_ordinal)
+    expected = direct.layers[0].data["color"].to_list()
+
+    for expr in (
+        "factor(g)",
+        "factor(factor(g, ordered=True))",
+        "reorder(g, y)",
+    ):
+        built = (p + geom_point(aes(color=expr))).build()
+        assert isinstance(
+            built.scales.get_scales("color"), scale_color_ordinal
+        )
+        assert built.layers[0].data["color"].to_list() == expected
+
+    nominal = (p + geom_point(aes(color="factor(g, ordered=False)"))).build()
+    scale = nominal.scales.get_scales("color")
+    assert isinstance(scale, scale_color_discrete)
+    assert list(scale.final_limits) == ["b", "a"]
 
 
 def test_reorder(data):

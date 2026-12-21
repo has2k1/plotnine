@@ -114,7 +114,9 @@ def factor(
         Levels in display order. By default, keep the levels of a
         categorical input or sort the distinct values of other inputs.
     ordered :
-        Use an ordinal scale by default when true.
+        Set to `True` for an ordinal scale or `False` for a nominal
+        scale. By default, keep the ordinal status of a categorical
+        input and treat other inputs as nominal.
     """
     if isinstance(values, nw.Expr):
         raise TypeError("factor() needs the values, not an expression")
@@ -126,6 +128,8 @@ def factor(
         backend = values.series.implementation
         if categories is None:
             categories = values.categories.levels
+        if ordered is None:
+            ordered = values.categories.ordered
         values = values.values()
     else:
         if (s := frame.as_series(values)) is not None:
@@ -133,8 +137,10 @@ def factor(
         backend = frame.backend_of(values)
         if categories is None:
             categories = frame.levels(frame.series(values, backend=backend))
+        if ordered is None:
+            ordered = s is not None and frame.is_ordinal(s)
 
-    cats = Categories(tuple(categories), bool(ordered))
+    cats = Categories(tuple(categories), ordered)
     series = frame.categorical(
         values, cats.levels, ordered=cats.ordered, backend=backend
     )
@@ -158,7 +164,8 @@ def reorder(
     fun :
         Summary function for each group.
     ascending :
-        Sort the summaries in ascending order when true.
+        Sort the summaries in ascending order when true. In either
+        direction, tied groups keep their original level order.
     """
     if isinstance(x, nw.Expr) or isinstance(y, nw.Expr):
         raise TypeError("reorder() needs the values, not expressions")
@@ -166,13 +173,12 @@ def reorder(
     if len(x) != len(y):
         raise ValueError(f"Lengths are not equal. {len(x)=}, {len(x)=}")
 
-    if isinstance(x, Categorical):
-        xs = x.values()
-        ordered = x.categories.ordered
+    categorical = Categorical.make(x)
+    if categorical is not None:
+        xs = categorical.values()
     else:
         s = frame.as_series(x)
         xs = s.to_list() if s is not None else list(x)
-        ordered = s is not None and frame.is_ordinal(s)
     ys = frame.as_numpy(y)
 
     groups: dict[Any, list[int]] = defaultdict(list)
@@ -181,7 +187,9 @@ def reorder(
             groups[value].append(i)
 
     summary = {key: fun(ys[idx]) for key, idx in groups.items()}
-    # Sort by the categories first so that ties are resolved by them
-    keys = sorted(summary, key=frame._sort_key)
+    if categorical is not None:
+        keys = [k for k in categorical.categories.levels if k in summary]
+    else:
+        keys = sorted(summary, key=frame._sort_key)
     cats = sorted(keys, key=lambda k: summary[k], reverse=not ascending)
-    return factor(x, cats, ordered=ordered)
+    return factor(x, cats)
