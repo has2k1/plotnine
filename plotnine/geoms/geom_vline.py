@@ -8,6 +8,7 @@ import numpy as np
 from .._utils import SIZE_FACTOR, frame, order_as_data_mapping, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
+from ..layer import GeneratedData
 from ..mapping import aes
 from .geom import geom
 from .geom_segment import geom_segment
@@ -63,10 +64,7 @@ class geom_vline(geom):
                     "the aes() mapping.",
                     PlotnineWarning,
                 )
-            data = frame.frame(
-                {"xintercept": np.repeat(xintercept, 1)},
-                backend=frame.default_backend(),
-            ).to_native()
+            data = GeneratedData({"xintercept": np.repeat(xintercept, 1)})
             mapping = aes(xintercept="xintercept")
             kwargs["show_legend"] = False
 

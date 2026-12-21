@@ -8,6 +8,7 @@ import numpy as np
 from .._utils import frame, order_as_data_mapping
 from ..doctools import document
 from ..exceptions import PlotnineWarning
+from ..layer import GeneratedData
 from ..mapping import aes
 from .geom import geom
 from .geom_path import geom_path
@@ -63,10 +64,7 @@ class geom_hline(geom):
                     "the aes() mapping.",
                     PlotnineWarning,
                 )
-            data = frame.frame(
-                {"yintercept": np.repeat(yintercept, 1)},
-                backend=frame.default_backend(),
-            ).to_native()
+            data = GeneratedData({"yintercept": np.repeat(yintercept, 1)})
             mapping = aes(yintercept="yintercept")
             kwargs["show_legend"] = False
 

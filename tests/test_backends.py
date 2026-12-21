@@ -113,6 +113,62 @@ def make_frame(request: pytest.FixtureRequest) -> Callable:
     }[request.param]
 
 
+def test_generated_line_before_layer_data() -> None:
+    import numpy as np
+
+    from plotnine import geom_hline
+
+    df = pa.table({"x": [0, 1], "y": [0, 1]})
+    p = (
+        ggplot()
+        + geom_hline(yintercept=np.array(1))
+        + geom_point(aes("x", "y"), data=df)
+    )
+    assert isinstance(p.layer_data(0), pa.Table)
+
+
+def test_generated_layers(make_frame: Callable) -> None:
+    from plotnine import annotate, expand_limits, geom_abline, geom_vline
+
+    df = make_frame({"x": [0, 1, 2], "y": [0, 1, 2]})
+    p = (
+        ggplot(df, aes("x", "y"))
+        + geom_point()
+        + geom_vline(xintercept=1)
+        + geom_abline()
+        + annotate("point", x=[0, 1.5], y=1)
+        + expand_limits(y=[-1, 2.5])
+    )
+    points = p.layer_data(0)
+    built = p.build()
+    for layer in built.layers[1:]:
+        assert isinstance(layer.data.to_native(), type(points))
+    assert built.layers[3].data.select("x", "y").rows() == [(0, 1), (1.5, 1)]
+    assert built.layout.panel_params[0].y.limits == (-1, 2.5)
+
+
+def test_mixed_numeric_limits(make_frame: Callable) -> None:
+    from plotnine import xlim
+
+    df = make_frame({"x": [0, 1, 2]})
+    p = ggplot(df, aes("x", "x")) + geom_point() + xlim(0, 1.5)
+    assert p.build().layout.panel_params[0].x.limits == (0, 1.5)
+
+
+def test_date_limits(make_frame: Callable) -> None:
+    from datetime import date, datetime
+
+    from plotnine import xlim
+
+    df = make_frame({"x": [datetime(2025, 1, 2)], "y": [1]})
+    p = (
+        ggplot(df, aes("x", "y"))
+        + geom_point()
+        + xlim(date(2025, 1, 1), date(2025, 1, 4))
+    )
+    assert p.build().layout.panel_params[0].x.limits == (20089, 20092)
+
+
 def test_datetime_breaks(make_frame: Callable) -> None:
     from datetime import datetime
     from zoneinfo import ZoneInfo

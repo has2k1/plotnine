@@ -181,7 +181,9 @@ def _is_scalar(value: Any) -> bool:
     )
 
 
-def _infer_object_values(values: Any) -> IntoDType | None:
+def _infer_object_values(
+    values: Any, backend: Implementation
+) -> IntoDType | None:
     """
     Infer the narwhals dtype for values held in a python sequence
 
@@ -191,6 +193,9 @@ def _infer_object_values(values: Any) -> IntoDType | None:
     types.discard(type(None))
     if not types:
         return _ALL_MISSING if len(values) else None
+    if types == {datetime.date} and backend.is_pandas_like():
+        # pandas stores plain dates as objects, which train a discrete scale.
+        return nw.Datetime("us")
 
     strings = {t for t in types if issubclass(t, str)}
     others = types - strings
@@ -210,9 +215,15 @@ def _infer_object_values(values: Any) -> IntoDType | None:
         datetime.date,
         datetime.timedelta,
     )
-    if all(issubclass(t, scalar_types) for t in others):
-        return None
-    return nw.Object
+    if not all(issubclass(t, scalar_types) for t in others):
+        return nw.Object
+
+    if len(others) > 1:
+        # Polars can infer an integer dtype from the first value.
+        kinds = {np.dtype(t).kind for t in others}
+        if {"f"} < kinds <= {"i", "u", "f"}:
+            return nw.Float64
+    return None
 
 
 # Values that are all None. They are kept as object values in pandas
@@ -289,17 +300,14 @@ def series(
         if values.ndim != 1:
             values = values.ravel()
         if values.dtype.kind == "O" and dtype is None:
-            dtype = _infer_object_values(values)
             values = list(values)
-            if dtype == nw.String:
-                values = _clean_strings(values)
         elif values.dtype.kind == "U" and dtype is None:
             dtype = nw.String
     elif not isinstance(values, Sequence):
         values = list(values)
 
     if not isinstance(values, np.ndarray) and dtype is None:
-        dtype = _infer_object_values(values)
+        dtype = _infer_object_values(values, backend)
         if dtype == nw.String:
             values = _clean_strings(values)
 

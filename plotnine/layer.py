@@ -5,6 +5,7 @@ import typing
 from collections.abc import Iterable
 from contextlib import suppress
 from copy import deepcopy
+from dataclasses import dataclass
 from functools import partial
 from typing import cast, overload
 
@@ -27,8 +28,10 @@ from .mapping.aes import (
 from .mapping.evaluation import evaluate_aesthetics, stage
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
     from typing import Any, Literal, SupportsIndex
+
+    from narwhals.typing import IntoDataFrame
 
     from plotnine import ggplot
     from plotnine._utils.frame import DataFrame, Implementation
@@ -706,6 +709,18 @@ class Layers(list[layer]):
         """
         for l in self:
             l.update_labels(labels)
+
+
+@dataclass
+class GeneratedData:
+    """Layer columns with their own row count and the plot's backend"""
+
+    columns: Mapping[str, Any]
+
+    # A layer calls its `data` function during setup. Making this object
+    # callable defers dataframe creation until the plot's backend is known.
+    def __call__(self, data: IntoDataFrame) -> IntoDataFrame:
+        return frame.frame_like(frame.wrap(data), self.columns).to_native()
 
 
 @native_io

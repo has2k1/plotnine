@@ -147,12 +147,12 @@ def _use_polars_data():
     """
     Convert pandas dataframes to polars as they enter a plot
     """
-    from plotnine.layer import layer
+    from plotnine.layer import GeneratedData, layer
 
     original = layer._make_layer_data
 
     def _make_layer_data(self, plot_data):
-        if callable(self._data):
+        if callable(self._data) and not isinstance(self._data, GeneratedData):
             if not getattr(self._data, "_polars_wrapped", False):
                 # The test functions are written for pandas
                 func = self._data

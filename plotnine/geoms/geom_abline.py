@@ -10,6 +10,7 @@ import numpy as np
 from .._utils import frame, order_as_data_mapping
 from ..doctools import document
 from ..exceptions import PlotnineWarning
+from ..layer import GeneratedData
 from ..mapping import aes
 from .geom import geom
 from .geom_path import geom_path
@@ -82,10 +83,9 @@ class geom_abline(geom):
             if intercept is None:
                 intercept = 0
 
-            data = frame.frame(
-                {"intercept": np.repeat(intercept, 1), "slope": slope},
-                backend=frame.default_backend(),
-            ).to_native()
+            data = GeneratedData(
+                {"intercept": np.repeat(intercept, 1), "slope": slope}
+            )
             mapping = aes(intercept="intercept", slope="slope")
             kwargs["show_legend"] = False
 

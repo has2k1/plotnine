@@ -4,10 +4,11 @@ import typing
 
 import numpy as np
 
-from .._utils import frame, is_scalar
+from .._utils import is_scalar
 from .._utils.registry import Registry
 from ..exceptions import PlotnineError
 from ..geoms.geom import geom as geom_base_class
+from ..layer import GeneratedData
 from ..mapping import aes
 from ..mapping._asis import is_asis
 from ..mapping.aes import POSITION_AESTHETICS
@@ -120,7 +121,6 @@ class annotate:
                 if not is_scalar(val) and len(val) == 1:
                     pos_aesthetics[ae] = np.repeat(val, max_length)
 
-        data = frame.frame(pos_aesthetics, backend=frame.default_backend())
         if isinstance(geom, str):
             geom_klass: type[geom_base_class] = Registry[f"geom_{geom}"]
         elif isinstance(geom, type) and issubclass(geom, geom_base_class):
@@ -136,14 +136,14 @@ class annotate:
         mappings = aes(
             **{
                 str(ae): f"I({ae})" if ae in asis_aes else str(ae)
-                for ae in data.columns
+                for ae in pos_aesthetics
             }
         )
 
         # Map positions and pass the remaining arguments as manual settings.
         self._annotation_geom = geom_klass(
             mappings,
-            data,
+            GeneratedData(pos_aesthetics),
             stat="identity",
             inherit_aes=False,
             show_legend=False,
