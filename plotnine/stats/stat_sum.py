@@ -5,6 +5,7 @@ from ..doctools import document
 from ..mapping.aes import ALL_AESTHETICS
 from ..mapping.evaluation import after_stat
 from .stat import stat
+from .stat_count import ensure_weights
 
 
 @document
@@ -42,9 +43,7 @@ class stat_sum(stat):
     CREATES = {"n", "prop"}
 
     def compute_panel(self, data, scales):
-        if "weight" not in data.columns:
-            data = data.with_columns(weight=nw.lit(1))
-
+        data = ensure_weights(data)
         s: set[str] = set(data.columns) & ALL_AESTHETICS
         by = [c for c in data.columns if c in s and c != "weight"]
 

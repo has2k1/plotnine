@@ -6,6 +6,9 @@ The whole test suite runs with pandas and polars data. These tests
 check that plots with the data of other libraries can be drawn.
 """
 
+from collections.abc import Callable
+from math import nan
+
 import pytest
 
 from plotnine import (
@@ -13,6 +16,7 @@ from plotnine import (
     facet_grid,
     geom_bar,
     geom_boxplot,
+    geom_count,
     geom_histogram,
     geom_point,
     geom_smooth,
@@ -96,19 +100,43 @@ def test_timedelta_column(library):
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
 
 
-@pytest.mark.parametrize("library", ["pandas", "polars", "pyarrow"])
-def test_numeric_factor_palette(library: str) -> None:
+@pytest.fixture(params=["pandas", "polars", "pyarrow"])
+def make_frame(request: pytest.FixtureRequest) -> Callable:
     import pandas as pd
     import polars as pl
 
-    from plotnine import scale_color_manual
-
-    make_frame = {
+    return {
         "pandas": pd.DataFrame,
         "polars": pl.DataFrame,
         "pyarrow": pa.table,
-    }
-    df = make_frame[library]({"y": [1, 2, 3]})
+    }[request.param]
+
+
+@pytest.mark.parametrize("geom", ["bar", "count"])
+def test_missing_weights(make_frame: Callable, geom: str) -> None:
+    df = make_frame(
+        {
+            "x": [1, 1, 2, 2, 2, 3],
+            "y": [1] * 6,
+            "w": [1.0, nan, 2.0, 3.0, None, nan],
+        }
+    )
+    if geom == "bar":
+        p = ggplot(df, aes("x", weight="w")) + geom_bar()
+        column = "count"
+    else:
+        p = ggplot(df, aes("x", "y", weight="w")) + geom_count()
+        column = "n"
+
+    data = p.build().layers[0].data.sort("x")
+    assert data.select("x", column).rows() == [(1, 1), (2, 5), (3, 0)]
+    assert data["prop"].to_list() == pytest.approx([1 / 6, 5 / 6, 0])
+
+
+def test_numeric_factor_palette(make_frame: Callable) -> None:
+    from plotnine import scale_color_manual
+
+    df = make_frame({"y": [1, 2, 3]})
     palette = {1: "red", 2: "blue", 3: "green", "1": "black"}
     built = (
         ggplot(df, aes("y", "y", color="factor(y)"))

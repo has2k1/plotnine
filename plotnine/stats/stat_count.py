@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import narwhals as nw
 import numpy as np
 
@@ -6,6 +10,9 @@ from ..doctools import document
 from ..exceptions import PlotnineError
 from ..mapping.evaluation import after_stat
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._utils.frame import DataFrame
 
 
 @document
@@ -58,9 +65,7 @@ class stat_count(stat):
             msg = "stat_count() must not be used with a y aesthetic"
             raise PlotnineError(msg)
 
-        if "weight" not in data.columns:
-            data = data.with_columns(weight=nw.lit(1))
-
+        data = ensure_weights(data)
         width = self.params["width"]
         count = frame.sort(
             data.group_by("x").agg(nw.col("weight").sum().alias("count")), "x"
@@ -71,3 +76,20 @@ class stat_count(stat):
             prop=counts / np.abs(counts).sum(),
             width=width,
         ).select("count", "prop", "x", "width")
+
+
+def ensure_weights(data: DataFrame) -> DataFrame:
+    """
+    Give each observation a weight of one when the weight column is absent
+
+    In a numeric `weight` column, nulls and NaNs contribute zero.
+    """
+    if "weight" not in data.columns:
+        return data.with_columns(weight=nw.lit(1))
+
+    weight = data["weight"]
+    if not weight.dtype.is_numeric():
+        return data
+    if weight.dtype.is_float():
+        weight = weight.fill_nan(0)
+    return data.with_columns(weight=weight.fill_null(0))
