@@ -397,6 +397,21 @@ def test_callable_as_data():
     p.draw_test()
 
 
+@pytest.mark.pandas_only
+def test_layer_data_function_preserves_pandas_labels() -> None:
+    df = pd.DataFrame(
+        {0: [1, 2, 3], "0": [4, 5, 6], "y": [11, 12, 13]},
+        index=[10, 20, 30],
+    )
+    p = ggplot(df, aes("0", "y")) + geom_point(
+        data=lambda d: d.loc[d.index > 10, [0, "y"]]
+    )
+
+    points = p.layer_data()
+    assert points["x"].tolist() == [2, 3]
+    assert points["y"].tolist() == [12, 13]
+
+
 def test_plotnine_all_imports():
     import plotnine as p9
 

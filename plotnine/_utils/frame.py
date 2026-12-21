@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 import narwhals as nw
 import numpy as np
-from narwhals.dependencies import get_pandas, is_pandas_like_dataframe
+from narwhals.dependencies import get_pandas
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -37,6 +37,7 @@ Implementation = nw.Implementation
 __all__ = (
     "Implementation",
     "is_frame",
+    "wrap",
     "to_frame",
     "backend",
     "default_backend",
@@ -67,37 +68,36 @@ def is_frame(obj: Any) -> bool:
     return True
 
 
-def to_frame(data: Any) -> DataFrame:
+def wrap(data: Any) -> DataFrame:
     """
-    Convert the user's data to an eager narwhals dataframe
+    Wrap the data in Narwhals without changing labels or dtypes
 
-    Parameters
-    ----------
-    data :
-        A dataframe of any library supported by narwhals, a narwhals
-        dataframe or a grouped pandas dataframe.
+    Use the underlying dataframe for grouped pandas data. For objects
+    that Narwhals cannot wrap directly, fall back to `to_pandas()`.
     """
-    if isinstance(data, nw.DataFrame):
-        return data
-
-    # A grouped pandas dataframe is accepted as its ungrouped
-    # dataframe. Grouping is done through the aesthetics.
     if (pd := get_pandas()) is not None and isinstance(
         data, pd.core.groupby.DataFrameGroupBy
     ):
         data = data.obj
 
     try:
-        df = nw.from_native(data, eager_only=True)
+        return nw.from_native(data, eager_only=True)
     except TypeError:
-        # Objects that are not dataframes but can be turned into
-        # a pandas dataframe
         if hasattr(data, "to_pandas"):
-            return to_frame(data.to_pandas())
+            return wrap(data.to_pandas())
         raise
 
-    if is_pandas_like_dataframe(data):
-        df = _normalise_pandas(data)
+
+def to_frame(data: Any) -> DataFrame:
+    """
+    Normalise native data for plotting and pass Narwhals dataframes through
+    """
+    if isinstance(data, nw.DataFrame):
+        return data
+
+    df = wrap(data)
+    if df.implementation.is_pandas_like():
+        df = _normalise_pandas(df.to_native())
     return _null_columns_to_float(df)
 
 

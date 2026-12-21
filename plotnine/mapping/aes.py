@@ -138,6 +138,16 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=[4, 5, 6]))
       ```
 
+      When you pass a pandas `Series` directly to `aes()`, plotnine
+      matches its values to rows by position. To match by index label,
+      align the Series with the dataframe first.
+
+      ```python
+      series = pd.Series([5, 6, 7], index=[1, 2, 0])
+      ggplot(df, aes(x="alpha", y=series))                    # 5, 6, 7
+      ggplot(df, aes(x="alpha", y=series.reindex(df.index)))  # 7, 5, 6
+      ```
+
     - **scalar**
 
       ```python

@@ -180,6 +180,11 @@ title: Changelog
 
 ### API Changes
 
+- When you pass a pandas `Series` directly to [](:class:`~plotnine.aes`),
+  plotnine now matches its values to rows by position. To retain the
+  previous alignment by index label, use `series.reindex(df.index)`
+  before mapping.
+
 - The methods of stats, geoms, positions, facets and coordinate systems
   that get data now get [narwhals dataframes](https://narwhals-dev.github.io/narwhals/api-reference/dataframe/),
   and they should return narwhals dataframes. If you have written an

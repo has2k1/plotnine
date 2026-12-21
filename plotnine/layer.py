@@ -238,7 +238,7 @@ class layer:
         self._make_layer_environments(plot.environment)
         self._share_layer_params()
 
-    def _make_layer_data(self, plot_data: DataLike | None):
+    def _make_layer_data(self, plot_data: DataLike | None) -> None:
         """
         Generate data to be used by this layer
 
@@ -248,25 +248,19 @@ class layer:
             ggplot object data
         """
         if plot_data is None:
-            data = frame.frame(backend=self._backend)
-        else:
-            data = frame.to_frame(plot_data)
+            plot_data = frame.frame(backend=self._backend)
 
-        # Each layer that does not have data gets the ggplot.data.
-        # Since narwhals dataframes cannot be modified in place, the
-        # users data cannot be altered.
         if self._data is None:
-            self.data = data
+            data = plot_data
         elif callable(self._data):
-            result = self._data(data.to_native())
-            if not frame.is_frame(result):
+            data = self._data(frame.wrap(plot_data).to_native())
+            if not frame.is_frame(data):
                 raise PlotnineError(
                     "Data function must return a dataframe, "
-                    f"but it returned a {type(result).__name__}."
+                    f"but it returned a {type(data).__name__}."
                 )
-            self.data = frame.to_frame(result)
         elif frame.is_frame(self._data) or hasattr(self._data, "to_pandas"):
-            self.data = frame.to_frame(self._data)
+            data = self._data
         else:
             _geom_name = self.geom.__class__.__name__
             _data_name = self._data.__class__.__name__
@@ -276,7 +270,7 @@ class layer:
             )
             raise PlotnineError(msg)
 
-        self.data = _decimal_columns_to_float(self.data)
+        self.data = _decimal_columns_to_float(frame.to_frame(data))
 
     def _make_layer_mapping(self, plot_mapping: aes):
         """
@@ -973,5 +967,5 @@ def _plot_backend(plot: ggplot) -> Implementation:
     for data in candidates:
         if data is not None and not callable(data):
             with suppress(TypeError):
-                return frame.to_frame(data).implementation
+                return frame.wrap(data).implementation
     return frame.default_backend()
