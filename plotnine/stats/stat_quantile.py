@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 from warnings import warn
 
 import numpy as np
@@ -5,7 +8,11 @@ import numpy as np
 from .._utils import frame
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
+from . import _formula
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._utils.frame import DataFrame
 
 
 # method_args are any of the keyword args (other than q) for
@@ -58,13 +65,12 @@ class stat_quantile(stat):
     CREATES = {"quantile", "group"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
         if params["formula"] is None:
             params["formula"] = "y ~ x"
             warn("Formula not specified, using '{}'", PlotnineWarning)
-        else:
-            params["eval_env"] = self.environment.to_patsy_env()
+        params["environment"] = self.environment
 
         try:
             iter(params["quantiles"])
@@ -78,10 +84,8 @@ class stat_quantile(stat):
         return frame.concat(res)
 
 
-def quant_pred(q, data, params):
-    """
-    Quantile precitions
-    """
+def quant_pred(q: float, data: DataFrame, params: dict[str, Any]) -> DataFrame:
+    """Predict the quantile at both ends of the group's x range"""
     try:
         import statsmodels.formula.api as smf
     except ImportError as err:
@@ -91,13 +95,11 @@ def quant_pred(q, data, params):
         )
         raise PlotnineError(msg) from err
 
-    # statsmodels formulas can work with a dict of arrays, so the
-    # data does not have to be in a pandas dataframe.
-    values = {c: frame.to_numpy(data[c]) for c in data.columns}
+    values = _formula.data(data)
     mod = smf.quantreg(
         params["formula"],
         values,
-        eval_env=params.get("eval_env"),
+        eval_env=_formula.environment(params["environment"]),
     )
     reg_res = mod.fit(q=q, **params["method_args"])
     x = np.array([values["x"].min(), values["x"].max()])
@@ -107,6 +109,6 @@ def quant_pred(q, data, params):
             "x": x,
             "quantile": q,
             "group": f"{data['group'].item(0)}-{q}",
-            "y": np.asarray(reg_res.predict({"x": x})),
+            "y": np.asarray(reg_res.predict(_formula.predictors(x))),
         },
     )

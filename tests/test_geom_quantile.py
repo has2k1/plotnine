@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from plotnine import aes, geom_point, geom_quantile, ggplot
 
@@ -11,20 +12,25 @@ data = pd.DataFrame(
 )
 
 
-def test_lines():
+@pytest.mark.filterwarnings(
+    "error:Using dict data structures with formula:DeprecationWarning"
+)
+@pytest.mark.filterwarnings(
+    "error:EvalEnvironment is deprecated:FutureWarning"
+)
+def test_lines() -> None:
     p = (
         ggplot(data, aes(x="x", y="y"))
         + geom_point(alpha=0.5)
         + geom_quantile(quantiles=[0.001, 0.5, 0.999], formula="y~x", size=2)
     )
 
-    # np.absolute tests the ability to pickup variables in the
-    # caller environment
+    absolute = np.absolute  # noqa: F841 - Used in the formula
     p2 = (
         ggplot(data, aes(x="x", y="y"))
         + geom_point(alpha=0.5)
         + geom_quantile(
-            quantiles=[0.001, 0.5, 0.999], formula="y~np.absolute(x)", size=2
+            quantiles=[0.001, 0.5, 0.999], formula="y ~ absolute(x)", size=2
         )
     )
 
