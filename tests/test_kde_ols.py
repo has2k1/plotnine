@@ -13,6 +13,7 @@ from plotnine import (
     geom_smooth,
     ggplot,
 )
+from plotnine.data import mtcars
 from plotnine.stats._kde import KDEUnivariate, kde_multivariate
 from plotnine.stats._ols import add_constant, fit_least_squares
 
@@ -170,6 +171,29 @@ def test_smooth_predictions(method: str) -> None:
     np.testing.assert_allclose(layer["ymax"], upper, rtol=1e-12)
     if method != "glm":
         np.testing.assert_allclose(layer["se"], prediction.se_mean, rtol=1e-12)
+
+
+def test_weighted_spline_predictions() -> None:
+    from patsy import dmatrix  # pyright: ignore[reportAttributeAccessIssue]
+
+    level = 0.9
+    plot = ggplot(mtcars, aes("wt", "mpg", weight="hp")) + geom_smooth(
+        method="wls", formula="y ~ bs(x, df=5)", level=level
+    )
+    layer = plot.layer_data()
+
+    # Use the knots from the observations when predicting on the grid.
+    X = dmatrix("bs(x, df=5)", {"x": mtcars["wt"]})
+    Xseq = dmatrix(X.design_info, {"x": layer["x"]})
+    model = sm.WLS(mtcars["mpg"], X, weights=mtcars["hp"])
+    prediction = model.fit().get_prediction(Xseq)
+    lower, upper = prediction.conf_int(alpha=1 - level).T
+    np.testing.assert_allclose(
+        layer["y"], prediction.predicted_mean, rtol=1e-12
+    )
+    np.testing.assert_allclose(layer["se"], prediction.se_mean, rtol=1e-12)
+    np.testing.assert_allclose(layer["ymin"], lower, rtol=1e-12)
+    np.testing.assert_allclose(layer["ymax"], upper, rtol=1e-12)
 
 
 @pytest.mark.parametrize("weighted", [False, True])

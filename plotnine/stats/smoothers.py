@@ -148,24 +148,24 @@ def _predict_linear(
 ) -> DataFrame:
     """Predict the mean and optional confidence band for a linear fit"""
     predictors = {"x": xseq} if params["formula"] else add_constant(xseq)
-    y = np.asarray(results.predict(predictors))
-    res = {"x": xseq, "y": y}
-    if params["se"]:
-        if params["formula"]:
-            from patsy import build_design_matrices  # pyright: ignore
+    res = {"x": xseq}
+    if params["formula"] and params["se"]:
+        prediction = results.get_prediction(predictors)
+        res["y"] = np.asarray(prediction.predicted_mean)
+        res["se"] = np.asarray(prediction.se_mean)
+    else:
+        res["y"] = np.asarray(results.predict(predictors))
+        if params["se"]:
+            covariance = (
+                results.covariance
+                if isinstance(results, LeastSquaresResults)
+                else results.cov_params()
+            )
+            res["se"] = _mean_se(np.asarray(predictors), covariance)
 
-            # Reuse fitted transformations, such as the knots of a spline.
-            design = results.model.data.design_info
-            (predictors,) = build_design_matrices([design], predictors)
-
-        covariance = (
-            results.covariance
-            if isinstance(results, LeastSquaresResults)
-            else results.cov_params()
-        )
-        res["se"] = _mean_se(np.asarray(predictors), covariance)
+    if "se" in res:
         res["ymin"], res["ymax"] = tdist_ci(
-            y, results.df_resid, res["se"], params["level"]
+            res["y"], results.df_resid, res["se"], params["level"]
         )
     return frame.frame_like(data, res)
 
