@@ -388,8 +388,9 @@ def test_decimal_columns():
     p._build()
 
 
-def test_callable_as_data():
-    def _fn(data):
+@pytest.mark.pandas_only
+def test_callable_as_data() -> None:
+    def _fn(data: pd.DataFrame) -> pd.DataFrame:
         return data.rename(columns={"xx": "x", "yy": "y"})
 
     data = pd.DataFrame({"xx": [1, 2, 3], "yy": [1, 2, 3]})

@@ -115,6 +115,25 @@ def make_frame(request: pytest.FixtureRequest) -> Callable:
     }[request.param]
 
 
+@pytest.mark.parametrize("make_frame", ["polars", "pyarrow"], indirect=True)
+def test_layer_data_callback(make_frame: Callable) -> None:
+    from polars import DataFrame
+    from pyarrow import Table
+
+    calls = []
+
+    def subset(data: DataFrame | Table) -> DataFrame | Table:
+        calls.append(type(data))
+        return data[1:]
+
+    df = make_frame({"x": [1, 2, 3]})
+    p = ggplot(df, aes("x", "x")) + geom_point(data=subset)
+    points = p.layer_data()
+    assert calls == [type(df)]
+    assert type(points) is type(df)
+    assert nw.from_native(points, eager_only=True)["x"].to_list() == [2, 3]
+
+
 def test_scale_map_native_index(make_frame: Callable) -> None:
     from plotnine import scale_x_continuous
     from plotnine.scales.scales import Scales

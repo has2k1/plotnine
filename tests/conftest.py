@@ -5,6 +5,7 @@ import shutil
 import types
 import warnings
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -21,6 +22,9 @@ from plotnine.composition import (
 )
 from plotnine.options import set_option
 from plotnine.themes.theme import DEFAULT_RCPARAMS
+
+if TYPE_CHECKING:
+    from plotnine.typing import DataLike
 
 TOLERANCE = 2  # Default tolerance for the tests
 DPI = 72  # Default DPI for the tests
@@ -153,30 +157,17 @@ def pandas_to_polars(data):
     return pl.DataFrame(columns)
 
 
-def _use_polars_data():
+def _use_polars_data() -> None:
     """
     Convert pandas dataframes to polars as they enter a plot
     """
-    from plotnine.layer import GeneratedData, layer
+    from plotnine.layer import layer
 
     original = layer._make_layer_data
 
-    def _make_layer_data(self, plot_data):
-        if callable(self._data) and not isinstance(self._data, GeneratedData):
-            if not getattr(self._data, "_polars_wrapped", False):
-                # The test functions are written for pandas
-                func = self._data
-
-                def wrapped(data):
-                    if hasattr(data, "to_pandas"):
-                        data = data.to_pandas()
-                    return pandas_to_polars(func(data))
-
-                wrapped._polars_wrapped = True
-                self._data = wrapped
-        else:
-            self._data = pandas_to_polars(self._data)
-        return original(self, pandas_to_polars(plot_data))
+    def _make_layer_data(self: layer, plot_data: "DataLike | None") -> None:
+        self._data = pandas_to_polars(self._data)
+        original(self, pandas_to_polars(plot_data))
 
     layer._make_layer_data = _make_layer_data
 
