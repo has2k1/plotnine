@@ -89,7 +89,7 @@ class geom_ribbon(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         _x = "x" if coord.preserves_dimensions else "y"
         data = coord.transform(data, panel_params, munch=True)
         data = frame.sort(data, ["group", _x])
@@ -109,7 +109,7 @@ class geom_ribbon(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         linewidth = data["size"].item(0) * SIZE_FACTOR
         fill = to_rgba(data["fill"], data["alpha"])
 
@@ -167,7 +167,7 @@ class geom_ribbon(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         outline_type = params["outline_type"]
 
         if outline_type == "full":

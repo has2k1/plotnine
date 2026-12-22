@@ -174,26 +174,25 @@ class Scales(list[scale]):
         categories: dict[str, Categories] | None = None,
     ) -> DataFrame:
         """
-        Map the data onto the scales
+        Map each row using its assigned scale
 
-        The scales should be for the same aesthetic
-        e.g. x scales, y scales, color scales, ...
+        All scales must apply to the same aesthetic.
 
         Parameters
         ----------
-        data : dataframe
-            data with columns to map
-        vars : list | tuple
-            columns to map
-        idx : array_like
-            indices that link the data points to the
-            scales. These start at 1, so subtract 1 to
-            get the true index into the scales array
+        data :
+            Data containing the columns to map.
+        vars :
+            Names of the columns to map.
+        idx :
+            Scale number for each row, starting at 1.
+        categories :
+            Category levels and ordering by column name, if available.
 
         Returns
         -------
         :
-            Data with the mapped columns
+            The data with the mapped columns.
         """
         idx = np.asarray(idx)
         n = len(data)

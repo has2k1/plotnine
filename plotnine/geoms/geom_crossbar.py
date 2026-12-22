@@ -82,7 +82,7 @@ class geom_crossbar(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         y = frame.to_numpy(data["y"])
         xmin = frame.to_numpy(data["xmin"])
         xmax = frame.to_numpy(data["xmax"])

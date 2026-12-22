@@ -76,7 +76,7 @@ class geom_hline(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         """
         Plot all groups
         """

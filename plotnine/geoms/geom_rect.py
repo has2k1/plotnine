@@ -49,7 +49,7 @@ class geom_rect(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         """
         Plot all groups
         """
@@ -76,7 +76,7 @@ class geom_rect(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = coord.transform(data, panel_params, munch=True)
         fill_rects(data, ax, params)
 
@@ -129,19 +129,19 @@ def fill_rects(
 
 def _rectangles_to_polygons(df: DataFrame) -> DataFrame:
     """
-    Convert rect data to polygons
+    Convert each rectangle to four polygon vertices
 
-    Paramters
-    ---------
-    df : dataframe
-        Dataframe with *xmin*, *xmax*, *ymin* and *ymax* columns,
-        plus others for aesthetics ...
+    Parameters
+    ----------
+    df :
+        Rectangle bounds in `xmin`, `xmax`, `ymin` and `ymax`, along
+        with any other aesthetics.
 
     Returns
     -------
-    data : dataframe
-        Dataframe with *x* and *y* columns, plus others for
-        aesthetics ...
+    :
+        Vertex coordinates in `x` and `y`, with the other aesthetics
+        repeated for each vertex.
     """
     n = len(df)
 

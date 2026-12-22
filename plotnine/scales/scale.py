@@ -176,7 +176,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def train(self, x: Any):
+    def train(self, x: Any) -> None:
         """
         Train scale
 

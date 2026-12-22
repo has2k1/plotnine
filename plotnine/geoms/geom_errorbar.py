@@ -19,6 +19,7 @@ if typing.TYPE_CHECKING:
     from plotnine._utils.frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
+    from plotnine.typing import AnyArray
 
 
 @document
@@ -67,8 +68,8 @@ class geom_errorbar(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
-        def f(*columns: str):
+    ) -> None:
+        def f(*columns: str) -> AnyArray:
             return np.hstack([frame.to_numpy(data[c]) for c in columns])
 
         # create (two horizontal bars) + vertical bar

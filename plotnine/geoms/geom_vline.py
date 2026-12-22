@@ -76,7 +76,7 @@ class geom_vline(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         """
         Plot all groups
         """
@@ -100,20 +100,21 @@ class geom_vline(geom):
         data: dict[str, Any], da: DrawingArea, lyr: layer
     ) -> DrawingArea:
         """
-        Draw a vertical line in the box
+        Draw a vertical line in the legend key
 
         Parameters
         ----------
-        data : dict
-            Data Row
-        da : DrawingArea
-            Canvas
-        lyr : layer
-            Layer
+        data :
+            Aesthetic values for the key.
+        da :
+            Canvas on which to draw the key.
+        lyr :
+            Layer represented by the key.
 
         Returns
         -------
-        out : DrawingArea
+        :
+            The canvas with the vertical line added.
         """
         from matplotlib.lines import Line2D
 

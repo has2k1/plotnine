@@ -79,7 +79,9 @@ def _xyw(data: DataFrame) -> tuple[FloatArray, FloatArray, FloatArray | None]:
     return x, y, w
 
 
-def lm(data, xseq, params) -> DataFrame:
+def lm(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit OLS / WLS if data has weight
     """
@@ -108,7 +110,9 @@ def lm(data, xseq, params) -> DataFrame:
     return _predict_linear(data, xseq, results, params)
 
 
-def lm_formula(data, xseq, params) -> DataFrame:
+def lm_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit OLS / WLS using a formula
     """
@@ -140,7 +144,7 @@ def lm_formula(data, xseq, params) -> DataFrame:
 
 
 def _predict_linear(
-    data: DataFrame, xseq: FloatArray, results: Any, params: dict[str, Any]
+    data: DataFrame, xseq: FloatArrayLike, results: Any, params: dict[str, Any]
 ) -> DataFrame:
     """Predict the mean and optional confidence band for a linear fit"""
     predictors = (
@@ -168,7 +172,9 @@ def _predict_linear(
     return frame.frame_like(data, res)
 
 
-def rlm(data, xseq, params) -> DataFrame:
+def rlm(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit RLM
     """
@@ -196,7 +202,9 @@ def rlm(data, xseq, params) -> DataFrame:
     return frame.frame_like(data, {"x": xseq, "y": results.predict(Xseq)})
 
 
-def rlm_formula(data, xseq, params) -> DataFrame:
+def rlm_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit RLM using a formula
     """
@@ -223,7 +231,9 @@ def rlm_formula(data, xseq, params) -> DataFrame:
     return frame.frame_like(data, {"x": xseq, "y": y})
 
 
-def gls(data, xseq, params) -> DataFrame:
+def gls(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit GLS
     """
@@ -243,7 +253,9 @@ def gls(data, xseq, params) -> DataFrame:
     return _predict_linear(data, xseq, results, params)
 
 
-def gls_formula(data, xseq, params) -> DataFrame:
+def gls_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit GLS using a formula
     """
@@ -262,7 +274,9 @@ def gls_formula(data, xseq, params) -> DataFrame:
     return _predict_linear(data, xseq, results, params)
 
 
-def glm(data, xseq, params) -> DataFrame:
+def glm(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit GLM
     """
@@ -338,7 +352,9 @@ def glm_formula(data, xseq, params):
     return frame.frame_like(data, res)
 
 
-def lowess(data, xseq, params) -> DataFrame:
+def lowess(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Lowess fitting
     """
@@ -368,7 +384,9 @@ def lowess(data, xseq, params) -> DataFrame:
     return frame.frame_like(data, {"x": result[:, 0], "y": result[:, 1]})
 
 
-def loess(data, xseq, params) -> DataFrame:
+def loess(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Loess smoothing
     """
@@ -415,7 +433,9 @@ def loess(data, xseq, params) -> DataFrame:
     return frame.frame_like(data, res)
 
 
-def mavg(data, xseq, params) -> DataFrame:
+def mavg(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit moving average
     """

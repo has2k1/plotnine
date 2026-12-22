@@ -87,12 +87,20 @@ class coord_flip(coord_cartesian):
 
 def flip_labels(obj: THasLabels) -> THasLabels:
     """
-    Rename fields x to y and y to x
+    Swap the `x` and `y` labels
+
+    For a dataframe, swap the prefixes of all column names that start
+    with `x` or `y`. For a label or panel view, swap the two fields in place.
 
     Parameters
     ----------
-    obj : dataframe | dataclass
-        Object with labels to rename
+    obj :
+        Object whose labels to swap.
+
+    Returns
+    -------
+    :
+        The object with the axes exchanged.
     """
 
     if isinstance(obj, (labels_view, panel_view)):

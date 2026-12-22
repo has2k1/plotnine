@@ -145,7 +145,7 @@ class geom(ABC, metaclass=Register):
 
         return result
 
-    def setup_params(self, data: DataFrame):
+    def setup_params(self, data: DataFrame) -> None:
         """
         Override this method to verify and/or adjust parameters
 
@@ -155,7 +155,7 @@ class geom(ABC, metaclass=Register):
             Data
         """
 
-    def setup_aes_params(self, data: DataFrame):
+    def setup_aes_params(self, data: DataFrame) -> None:
         """
         Override this method to verify and/or adjust aesthetic parameters
 
@@ -279,7 +279,9 @@ class geom(ABC, metaclass=Register):
             )
             raise PlotnineError(msg) from e
 
-    def draw_layer(self, data: DataFrame, layout: Layout, coord: coord):
+    def draw_layer(
+        self, data: DataFrame, layout: Layout, coord: coord
+    ) -> None:
         """
         Draw layer across all panels
 
@@ -313,7 +315,7 @@ class geom(ABC, metaclass=Register):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         """
         Plot all groups
 
@@ -354,7 +356,7 @@ class geom(ABC, metaclass=Register):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         """
         Plot data belonging to a group.
 
@@ -391,7 +393,7 @@ class geom(ABC, metaclass=Register):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         """
         Plot data belonging to a unit.
 

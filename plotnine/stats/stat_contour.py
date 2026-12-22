@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from mizani.utils import min_max
 
 from .._utils import frame
@@ -13,6 +15,12 @@ from .contours import (
     xyz_to_grid,
 )
 from .stat import stat
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine.typing import FloatArray
 
 
 @document
@@ -105,7 +113,16 @@ class stat_contour(stat):
         )
         return frame.assign(res, x=x, y=y)
 
-    def compute_contours(self, x, y, Z, breaks, group, *, backend=None):
+    def compute_contours(
+        self,
+        x: FloatArray,
+        y: FloatArray,
+        Z: FloatArray,
+        breaks: FloatArray,
+        group: Any,
+        *,
+        backend: Implementation | None = None,
+    ) -> DataFrame:
         """
         Trace one contour line at every break on an axis-aligned grid
 

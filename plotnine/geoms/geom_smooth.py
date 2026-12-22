@@ -78,7 +78,7 @@ class geom_smooth(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         has_ribbon = "ymin" in data.columns and "ymax" in data.columns
         if has_ribbon:
             data2 = data.with_columns(color=nw.lit("none"))

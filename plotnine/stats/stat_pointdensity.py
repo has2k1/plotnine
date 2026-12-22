@@ -19,23 +19,23 @@ if TYPE_CHECKING:
 @document
 class stat_pointdensity(stat):
     """
-    Compute density estimation for each point
+    Density estimate at each data point
 
     {usage}
 
     Parameters
     ----------
     {common_parameters}
-    package : Literal["statsmodels", "scipy", "sklearn"], default="statsmodels"
-        Density estimator to use. With the default `"statsmodels"`,
-        plotnine evaluates a Gaussian kernel directly for continuous
+    package :
+        Choose `"statsmodels"` (the default), `"scipy"` or `"sklearn"`.
+        By default, plotnine evaluates a Gaussian kernel for continuous
         variables, using one bandwidth per variable. Categorical variables,
         cross-validated bandwidths and other specialised options require
         statsmodels.
-    kde_params : dict, default=None
-        Keyword arguments for the density estimator. For the default
-        estimator, `bw` can be `"normal_reference"` or a bandwidth
-        for each variable.
+    kde_params :
+        Keyword arguments for the density estimator. The default is
+        `None`. For the default estimator, `bw` can be `"normal_reference"`
+        or a bandwidth for each variable.
 
     See Also
     --------

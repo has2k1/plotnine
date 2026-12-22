@@ -65,7 +65,7 @@ class geom_segment(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         from matplotlib.collections import LineCollection
 
         data = coord.transform(data, panel_params)

@@ -19,7 +19,7 @@ from .facet import (
 from .strips import Strips, strip
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
     from typing import Any, Literal
 
     import numpy.typing as npt
@@ -335,7 +335,9 @@ def n_to_nrow_ncol(n: int) -> tuple[int, int]:
 
 
 def _argext(
-    groups: npt.NDArray[Any], values: npt.NDArray[Any], fn
+    groups: npt.NDArray[Any],
+    values: npt.NDArray[Any],
+    fn: Callable[[npt.NDArray[Any]], Any],
 ) -> list[int]:
     """
     For each group, the position of the first min/max value

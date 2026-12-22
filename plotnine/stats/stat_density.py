@@ -13,21 +13,25 @@ from ..mapping.evaluation import after_stat
 from .stat import stat
 
 if TYPE_CHECKING:
-    from plotnine.typing import FloatArray, FloatArrayLike
+    from typing import Any
+
+    from plotnine._utils.frame import DataFrame, Implementation, Series
+    from plotnine.typing import CoordRange, FloatArray, FloatArrayLike
 
 
 @document
 class stat_density(stat):
     """
-    Compute density estimate
+    Kernel density estimate along the `x` axis
 
     {usage}
 
     Parameters
     ----------
     {common_parameters}
-    kernel : str, default="gaussian"
-        Kernel used for density estimation. One of:
+    kernel :
+        Kernel for density estimation. The default is `"gaussian"`.
+
         ```python
         "biweight"
         "cosine"
@@ -38,26 +42,22 @@ class stat_density(stat):
         "triweight"
         "uniform"
         ```
-    adjust : float, default=1
-        An adjustment factor for the `bw`. Bandwidth becomes
-        `bw * adjust`{.py}.
-        Adjustment of the bandwidth.
-    trim : bool, default=False
-        This parameter only matters if you are displaying multiple
-        densities in one plot. If `False`{.py}, the default, each
-        density is computed on the full range of the data. If
-        `True`{.py}, each density is computed over the range of that
-        group; this typically means the estimated x values will not
-        line-up, and hence you won't be able to stack density values.
-    n : int, default=1024
+    adjust :
+        Multiply the bandwidth by this factor. The default is `1`.
+    trim :
+        By default (`False`), estimate all densities over the full panel
+        range. Set `trim=True` to use each group's range of `x`. The
+        resulting grids may differ, which prevents stacking.
+    n :
         Number of equally spaced points at which plotnine evaluates
-        the kernel density directly. This does not require statsmodels.
-    gridsize : int, default=None
-        Accepted for compatibility and ignored. Use `n` to set the
-        number of evaluation points.
-    bw : str | float, default="nrd0"
-        The bandwidth to use, If a float is given, it is the bandwidth.
-        The options are:
+        the kernel density directly. The default is `1024`. This does
+        not require statsmodels.
+    gridsize :
+        Accepted for compatibility and ignored. The default is `None`.
+        Use `n` to set the number of evaluation points.
+    bw :
+        Supply a bandwidth or choose a rule for estimating it.
+        The default is `"nrd0"`.
 
         ```python
         "nrd0"
@@ -70,18 +70,19 @@ class stat_density(stat):
         range is positive. If it is zero, `nrd0` uses the magnitude of
         the first observation (or 1 if it is zero) to estimate spread,
         while `silverman` uses the standard deviation.
-    cut : float, default=3
+    cut :
         When correcting for finite bounds, extend the evaluation grid
-        by `cut` bandwidths beyond each end of the data range.
-    clip : tuple[float, float], default=(-inf, inf)
+        by this many bandwidths beyond each end of the data range.
+        The default is `3`.
+    clip :
         Use observations strictly inside this range to determine the
         kernel support and estimate the bandwidth for `normal_reference`,
         `scott` and `silverman`. All observations contribute to the density.
-    bounds: tuple[float, float], default=(-inf, inf)
-        The domain boundaries of the data. When the domain is finite the
-        estimated density will be corrected to remove asymptotic boundary
-        effects that are usually biased away from the probability density
-        function being estimated.
+        The default is `(-inf, inf)`.
+    bounds :
+        Domain of the data. At finite boundaries, reflect the density
+        back into the domain to reduce bias near the edges. The default
+        is `(-inf, inf)`.
 
     See Also
     --------
@@ -157,12 +158,19 @@ class stat_density(stat):
         return compute_density(data["x"], weight, range_x, self.params)
 
 
-def compute_density(x, weight, range, params, *, backend=None):
+def compute_density(
+    x: FloatArrayLike | Series,
+    weight: FloatArrayLike | Series | None,
+    range: CoordRange | tuple[np.floating, np.floating],
+    params: dict[str, Any],
+    *,
+    backend: Implementation | None = None,
+) -> DataFrame:
     """
-    Compute density
+    Estimate the density of `x` over the requested range
 
-    The dataframe is of the library `backend`. If None, it is that
-    of `x` if `x` is a series, otherwise it is the default library.
+    Use `backend` for the result. If it is `None`, use the library of
+    `x` if it is a series, otherwise use the default library.
     """
     from ._kde import KDEUnivariate
 
@@ -248,13 +256,13 @@ def nrd0(x: FloatArrayLike) -> float:
 
     Parameters
     ----------
-    x : array_like
-        Values whose density is to be estimated
+    x :
+        Observations used to estimate the density.
 
     Returns
     -------
-    out : float
-        Bandwidth of x
+    :
+        Estimated bandwidth for `x`.
     """
     from scipy.stats import iqr
 
@@ -275,7 +283,7 @@ def nrd0(x: FloatArrayLike) -> float:
 def fit_density_to_bounds(
     x: FloatArray,
     y: FloatArray,
-    range: tuple[float, float],
+    range: CoordRange | tuple[np.floating, np.floating],
     bounds: tuple[float, float],
 ) -> tuple[FloatArray, FloatArray]:
     """

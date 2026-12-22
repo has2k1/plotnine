@@ -186,7 +186,7 @@ class facet:
         """
         return data
 
-    def setup_params(self, data: list[DataFrame]):
+    def setup_params(self, data: list[DataFrame]) -> None:
         """
         Create facet parameters
 

@@ -56,7 +56,7 @@ class geom_rug(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = coord.transform(data, panel_params)
         sides = params["sides"]
 

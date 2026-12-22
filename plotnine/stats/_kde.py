@@ -127,7 +127,7 @@ class KDEUnivariate:
     # defined over
     support: tuple[float, float]
 
-    def __init__(self, endog: FloatArrayLike):
+    def __init__(self, endog: FloatArrayLike) -> None:
         self.endog = np.asarray(endog, dtype=float)
 
     def fit(

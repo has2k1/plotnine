@@ -191,7 +191,7 @@ class geom_boxplot(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         def flat(*columns: str) -> npt.NDArray[Any]:
             """Flatten list-likes"""
             return np.hstack([frame.to_numpy(data[c]) for c in columns])

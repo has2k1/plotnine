@@ -610,7 +610,7 @@ def group_split(
         if isinstance(dtype, nw.Enum) or dtype == nw.Categorical:
             level_lookup[col] = {v: i for i, v in enumerate(levels(df[col]))}
 
-    def key(item: tuple[tuple[Any, ...], Any]):
+    def key(item: tuple[tuple[Any, ...], Any]) -> tuple[tuple[int, Any], ...]:
         return tuple(
             (0, level_lookup[col].get(v, -1))
             if col in level_lookup and v is not None

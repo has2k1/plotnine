@@ -9,6 +9,7 @@ import numpy as np
 from .._utils import frame
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from typing import Any
 
 
@@ -27,7 +28,7 @@ class AsIs:
 
     __array_priority__ = 1000
 
-    def __init__(self, values: Any):
+    def __init__(self, values: Any) -> None:
         if isinstance(values, AsIs):
             values = values._values
         elif (s := frame.as_series(values)) is not None:
@@ -51,7 +52,7 @@ class AsIs:
     def __len__(self) -> int:
         return len(self._values)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Any]:
         return iter(self._values)
 
     def __getitem__(self, item: Any) -> Any:

@@ -212,7 +212,7 @@ class geom_text(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         super().draw_panel(data, panel_params, coord, ax)
 
     @staticmethod
@@ -222,7 +222,7 @@ class geom_text(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = coord.transform(data, panel_params)
         zorder = params["zorder"]
         n = len(data)

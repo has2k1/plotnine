@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
     import numpy.typing as npt
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._utils.frame import DataFrame, Series
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import (
         AnyArrayLike,
@@ -46,6 +46,7 @@ if TYPE_CHECKING:
         FloatArray,
         FloatArrayLike,
         HorizontalJustification,
+        IntArray,
         PolarSide,
         RandomGenerator,
         RandomStateLike,
@@ -430,7 +431,9 @@ def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
     return [lookup.get(v, missing_id) for v in x]
 
 
-def join_keys(x: DataFrame, y: DataFrame, by: Sequence[str]):
+def join_keys(
+    x: DataFrame, y: DataFrame, by: Sequence[str]
+) -> dict[str, IntArray]:
     """
     Join keys.
 
@@ -628,7 +631,7 @@ def remove_missing(
     else:
         txt = "missing"
 
-        def is_ok(s):
+        def is_ok(s: Series) -> Series:
             return ~frame.is_missing(s)
 
     if not n or not vars:
@@ -705,28 +708,22 @@ def get_valid_kwargs(func, potential_kwargs):
 
 def copy_missing_columns(df: DataFrame, ref_df: DataFrame) -> DataFrame:
     """
-    Copy missing columns from ref_df to df
+    Add columns from `ref_df` that are missing from `df`
 
-    If df and ref_df are the same length, the columns are
-    copied in the entirety. If the length ofref_df is a
-    divisor of the length of df, then the values of the
-    columns from ref_df are repeated.
-
-    Otherwise if not the same length, df gets a column
-    where all elements are the same as the first element
-    in ref_df
+    If the length of `df` is a multiple of the length of `ref_df`, repeat
+    the rows of `ref_df` in order. Otherwise, repeat its first row.
 
     Parameters
     ----------
-    df : dataframe
-        Dataframe to which columns will be added
-    ref_df : dataframe
-        Dataframe from which columns will be copied
+    df :
+        Data to extend.
+    ref_df :
+        Source of the missing columns.
 
     Returns
     -------
     :
-        df with the added columns
+        `df` with the missing columns added.
     """
     cols = [c for c in ref_df.columns if c not in df.columns]
     if not cols:
@@ -805,22 +802,19 @@ def order_as_data_mapping(
     arg2: DataLike | aes | None,
 ) -> tuple[DataLike | None, aes | None]:
     """
-    Reorder args to ensure (data, mapping) order
+    Return the data and aesthetic mapping in that order
 
-    This function allow the user to pass mapping and data
-    to ggplot and geom in any order.
-
-    Parameter
-    ---------
-    arg1 : DataFrame | aes
-        Dataframe or aes Mapping
-    arg2 : DataFrame | aes
-        Dataframe or aes Mapping
+    Parameters
+    ----------
+    arg1, arg2 :
+        Data and mapping supplied to `ggplot` or a geom in either order.
 
     Returns
     -------
-    data : DataFrame | callable
-    mapping : aes
+    data :
+        The supplied data, or `None` if omitted.
+    mapping :
+        The aesthetic mapping, or `None` if omitted.
     """
     # Valid types for the values are:
     #   - None, None
@@ -1015,17 +1009,7 @@ class array_kind:
     @staticmethod
     def continuous(arr):
         """
-        Return True if array is continuous
-
-        Parameters
-        ----------
-        arr : numpy.array | series
-            Must have a dtype
-
-        Returns
-        -------
-        out : bool
-            Whether array `arr` is continuous
+        Return whether the values have a continuous dtype
         """
         return dtype_kind(arr) in "ifuc"
 
@@ -1040,17 +1024,7 @@ class array_kind:
     @staticmethod
     def ordinal(arr):
         """
-        Return True if array is an ordered categorical
-
-        Parameters
-        ----------
-        arr : series
-            Must have a dtype
-
-        Returns
-        -------
-        out : bool
-            Whether array `arr` is an ordered categorical
+        Return whether the values form an ordered categorical
         """
         s = as_series(arr)
         return s is not None and frame.is_ordinal(s)

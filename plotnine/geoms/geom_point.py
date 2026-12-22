@@ -50,7 +50,7 @@ class geom_point(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         """
         Plot all groups
         """
@@ -63,7 +63,7 @@ class geom_point(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = coord.transform(data, panel_params)
         units = "shape"
         for _, udata in frame.group_split(data, units, drop_missing=False):
@@ -76,7 +76,7 @@ class geom_point(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         # Our size is in 'points' while scatter wants
         # 'points^2'. The stroke is outside. And pi
         # gives a large enough scaling factor
@@ -118,20 +118,21 @@ class geom_point(geom):
         data: dict[str, Any], da: DrawingArea, lyr: layer
     ) -> DrawingArea:
         """
-        Draw a point in the box
+        Draw a point in the legend key
 
         Parameters
         ----------
-        data : dict
-            Data Row
-        da : DrawingArea
-            Canvas
-        lyr : layer
-            Layer
+        data :
+            Aesthetic values for the key.
+        da :
+            Canvas on which to draw the key.
+        lyr :
+            Layer represented by the key.
 
         Returns
         -------
-        out : DrawingArea
+        :
+            The canvas with the point added.
         """
         from matplotlib.lines import Line2D
 

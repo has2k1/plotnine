@@ -14,9 +14,10 @@ from .position import position
 ROW_ID = "__plotnine_row_id__"
 
 if typing.TYPE_CHECKING:
-    from typing import Literal
+    from typing import Any, Literal
 
     from plotnine._utils.frame import DataFrame
+    from plotnine.facets.layout import Layout
 
 
 class position_dodge(position):
@@ -125,7 +126,9 @@ class position_dodge(position):
         return data
 
     @classmethod
-    def compute_layer(cls, data, params, layout):
+    def compute_layer(
+        cls, data: DataFrame, params: dict[str, Any], layout: Layout
+    ) -> DataFrame:
         # A width for each row of the data
         if is_list_like(params["width"]):
             data = data.with_row_index(ROW_ID)

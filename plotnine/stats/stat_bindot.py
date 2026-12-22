@@ -20,7 +20,7 @@ from .stat import stat
 
 if typing.TYPE_CHECKING:
     from plotnine._utils.frame import DataFrame, Implementation, Series
-    from plotnine.typing import FloatArrayLike
+    from plotnine.typing import CoordRange, FloatArrayLike
 
 
 @document
@@ -242,38 +242,38 @@ class stat_bindot(stat):
 
 
 def densitybin(
-    x,
+    x: FloatArrayLike | Series,
     weight: FloatArrayLike | Series | None,
     binwidth: float | None,
     bins: int = 30,
-    rangee: tuple[float, float] | None = None,
+    rangee: CoordRange | tuple[np.floating, np.floating] | None = None,
     *,
     backend: Implementation | None = None,
 ) -> DataFrame:
     """
-    Do density binning
-
-    It does not collapse each bin with a count.
+    Assign each observation to a density bin
 
     Parameters
     ----------
-    x : array_like
-        Numbers to bin
-    weight : array_like
-        Weights
-    binwidth : numeric
-        Size of the bins
-    bins : int
-        Number of bins
-    rangee : tuple
-        Range of x
+    x :
+        Values to bin.
+    weight :
+        Weight of each observation. If `None`, each weight is 1.
+    binwidth :
+        Width of each bin. If `None`, divide the span of `rangee` by `bins`.
+    bins :
+        Number of bins used to determine the width.
+    rangee :
+        Range used to calculate the width. Defaults to the range of `x`.
     backend :
-        Library of the returned dataframe. If None, it is that of `x`
-        if `x` is a series.
+        Library for the result. If `None`, use the library of `x` if it
+        is a series, otherwise use the default library.
 
     Returns
     -------
-    data : DataFrame
+    :
+        Observations sorted by `x`, with their weights, bin numbers,
+        bin widths and bin centres.
     """
     if backend is None:
         backend = frame.backend_of(x)

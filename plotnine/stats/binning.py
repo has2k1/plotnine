@@ -132,7 +132,7 @@ def breaks_from_bins(
 
 
 def assign_bins(
-    x,
+    x: FloatArrayLike | Series,
     breaks: FloatArrayLike,
     weight: FloatArrayLike | Series | None = None,
     pad: bool = False,
@@ -141,7 +141,7 @@ def assign_bins(
     backend: Implementation | None = None,
 ) -> DataFrame:
     """
-    Assign value in x to bins demacated by the break points
+    Assign values to bins defined by the break points
 
     Parameters
     ----------
@@ -158,13 +158,13 @@ def assign_bins(
         Whether the right or left edges of the bins are part of the
         bin.
     backend :
-        Library of the returned dataframe. If None, it is that of `x`
-        if `x` is a series.
+        Library for the result. If `None`, use the library of `x` if it
+        is a series, otherwise use the default library.
 
     Returns
     -------
-    out : dataframe
-        Bin count and density information.
+    :
+        Counts and densities for each bin.
     """
     if backend is None:
         backend = frame.backend_of(x)
@@ -203,11 +203,11 @@ def assign_bins(
 
 
 def result_dataframe(
-    count,
-    x,
-    width,
-    xmin=None,
-    xmax=None,
+    count: FloatArray,
+    x: FloatArray,
+    width: FloatArray,
+    xmin: FloatArray | None = None,
+    xmax: FloatArray | None = None,
     *,
     backend: Implementation,
 ) -> DataFrame:

@@ -93,23 +93,23 @@ DOTS_RE = re.compile(r"\.\.([a-zA-Z0-9_]+)\.\.")
 
 class aes(dict[str, Any]):
     """
-    Create aesthetic mappings
+    Mappings from data to plot aesthetics
 
     Parameters
     ----------
-    x : str | array_like | scalar
-        x aesthetic mapping
-    y : str | array_like | scalar
-        y aesthetic mapping
-    **kwargs : Any
-        Other aesthetic mappings
+    x :
+        Mapping for the horizontal position.
+    y :
+        Mapping for the vertical position.
+    **kwargs :
+        Other aesthetic mappings.
 
     Notes
     -----
     Only the **x** and **y** aesthetic mappings can be specified as
     positional arguments. All the rest must be keyword arguments.
 
-    The value of each mapping must be one of:
+    Each mapping accepts the following values.
 
     - **str**
 
@@ -167,9 +167,9 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=nw.col("beta").cum_sum()))
       ```
 
-      A [narwhals expression](https://narwhals-dev.github.io/narwhals/api-reference/expr/)
-      works with the dataframes of every library that narwhals
-      supports, e.g. pandas and polars.
+      A [Narwhals expression](https://narwhals-dev.github.io/narwhals/api-reference/expr/)
+      works with any dataframe library that Narwhals supports,
+      including pandas and Polars.
 
     - **String expression**
 
@@ -184,15 +184,10 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=after_stat("count/np.max(count)")))
       ```
 
-      The strings in the expression can refer to;
-
-        1. columns in the dataframe
-        2. variables in the namespace
-        3. aesthetic values (columns) calculated by the `stat`
-
-      with the column names having precedence over the variables.
-      For expressions, columns in the dataframe that are mapped to
-      must have names that would be valid python variable names.
+      Expressions can refer to dataframe columns, variables in the
+      namespace and aesthetics calculated by the stat. Column names
+      take precedence over variables. Within a Python expression,
+      column names must be valid Python identifiers.
 
       In `aes(y="f(x + 1)")`, plotnine adds one to each value of
       `x` and calls `f` once each time it evaluates the mapping.
@@ -205,18 +200,17 @@ class aes(dict[str, Any]):
       You can also use native column methods, such as
       `aes(label="name.str.upper()")` with pandas.
 
-      This is okay:
+      You can map a column with spaces in its name directly.
 
       ```python
       # "gam ma" is a column in the dataframe
       ggplot(df, aes(x="df.index", y="gam ma"))
       ```
 
-      While this is not:
+      Using that name inside a Python expression raises an error.
 
       ```python
-      # "gam ma" is a column in the dataframe, but not
-      # valid python variable name
+      # "gam ma" is not a valid Python identifier
       ggplot(df, aes(x="df.index", y="np.sin(gam ma)"))
       ```
 

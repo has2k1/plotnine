@@ -31,7 +31,7 @@ class geom_blank(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         pass
 
     def handle_na(self, data: DataFrame) -> DataFrame:

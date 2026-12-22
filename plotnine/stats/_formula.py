@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from plotnine._utils.frame import DataFrame
     from plotnine.mapping._env import Environment
-    from plotnine.typing import FloatArray
+    from plotnine.typing import FloatArrayLike
 
 
 def data(data: DataFrame) -> pd.DataFrame:
@@ -67,7 +67,7 @@ def environment(
     return environment.to_patsy_env()
 
 
-def predictors(xseq: FloatArray) -> pd.DataFrame:
+def predictors(xseq: FloatArrayLike) -> pd.DataFrame:
     """
     Prepare x values for prediction with a fitted formula
 

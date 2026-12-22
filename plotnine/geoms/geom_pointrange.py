@@ -56,7 +56,7 @@ class geom_pointrange(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         geom_linerange.draw_group(data, panel_params, coord, ax, params)
         data = data.with_columns(
             size=nw.col("size") * params["fatten"],

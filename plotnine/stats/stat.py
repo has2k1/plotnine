@@ -218,19 +218,14 @@ class stat(ABC, metaclass=Register):
         scales have mapped all three to numbers.
         """
 
-    def setup_params(self, data: DataFrame):
+    def setup_params(self, data: DataFrame) -> None:
         """
-        Override this to verify and/or adjust parameters
+        Check or adjust the stat parameters in place
 
         Parameters
         ----------
         data :
-            Data
-
-        Returns
-        -------
-        out :
-            Parameters used by the stats.
+            Layer data before the statistic is computed.
         """
 
     def setup_data(self, data: DataFrame) -> DataFrame:

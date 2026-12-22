@@ -198,7 +198,7 @@ class geom_dotplot(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         from matplotlib.collections import PatchCollection
         from matplotlib.patches import Ellipse
 

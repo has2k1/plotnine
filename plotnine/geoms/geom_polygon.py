@@ -72,7 +72,7 @@ class geom_polygon(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         """
         Plot all groups
         """
@@ -85,7 +85,7 @@ class geom_polygon(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         from matplotlib.collections import PathCollection, PolyCollection
 
         has_subgroups = "subgroup" in data.columns

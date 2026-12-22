@@ -82,7 +82,7 @@ def check_x_is_discrete(data: DataFrame) -> DataFrame:
     return data
 
 
-def setup_swarm_params(params: dict[str, Any], data: DataFrame):
+def setup_swarm_params(params: dict[str, Any], data: DataFrame) -> None:
     """
     Resolve swarm parameters and configure density estimation
     """
@@ -326,7 +326,7 @@ def smiley_offset(
 
 
 def frowney_offset(
-    data: DataFrame, maxwidth: float, width_col: str, params
+    data: DataFrame, maxwidth: float, width_col: str, params: dict[str, Any]
 ) -> FloatArray:
     """
     Place each `y` neighbourhood's most extreme points near the centre

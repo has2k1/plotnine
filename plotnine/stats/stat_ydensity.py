@@ -13,15 +13,15 @@ from .stat_density import compute_density, stat_density
 @document
 class stat_ydensity(stat):
     """
-    Density estimate
+    Kernel density estimate along the `y` axis
 
     {usage}
 
     Parameters
     ----------
     {common_parameters}
-    kernel : str, default="gaussian"
-        Kernel used for density estimation. One of:
+    kernel :
+        Kernel for density estimation. The default is `"gaussian"`.
 
         ```python
         "biweight"
@@ -33,23 +33,18 @@ class stat_ydensity(stat):
         "triweight"
         "uniform"
         ```
-    adjust : float, default=1
-        An adjustment factor for the `bw`. Bandwidth becomes
-        `bw * adjust`{.py}.
-        Adjustment of the bandwidth.
-    trim : bool, default=False
-        This parameter only matters if you are displaying multiple
-        densities in one plot. If `False`{.py}, the default, each
-        density is computed on the full range of the data. If
-        `True`{.py}, each density is computed over the range of that
-        group; this typically means the estimated x values will not
-        line-up, and hence you won't be able to stack density values.
-    n : int, default=1024
+    adjust :
+        Multiply the bandwidth by this factor. The default is `1`.
+    trim :
+        By default (`True`), estimate each density over the range of `y`
+        in its group. Set `trim=False` to use the full panel range.
+    n :
         Number of equally spaced points at which plotnine evaluates
-        the kernel density directly. This does not require statsmodels.
-    bw : str | float, default="nrd0"
-        The bandwidth to use, If a float is given, it is the bandwidth.
-        The `str` choices are:
+        the kernel density directly. The default is `1024`. This does
+        not require statsmodels.
+    bw :
+        Supply a bandwidth or choose a rule for estimating it.
+        The default is `"nrd0"`.
 
         ```python
         "nrd0"
@@ -62,12 +57,10 @@ class stat_ydensity(stat):
         range is positive. If it is zero, `nrd0` uses the magnitude of
         the first observation (or 1 if it is zero) to estimate spread,
         while `silverman` uses the standard deviation.
-    scale : Literal["area", "count", "width"], default="area"
-        How to scale the violins. The options are:
-        If `area` all violins have the same area, before trimming the tails.
-        If `count` the areas are scaled proportionally to the number of
-        observations.
-        If `width` all violins have the same maximum width.
+    scale :
+        With `"area"` (the default), violins have equal areas before
+        trimming. Use `"count"` to scale areas in proportion to the
+        number of observations or `"width"` for equal maximum widths.
 
     See Also
     --------

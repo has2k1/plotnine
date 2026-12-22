@@ -132,13 +132,12 @@ def evaluate_aesthetics(
     Parameters
     ----------
     aesthetics :
-        Aesthetics to evaluate. They must be of the form {name: expr}.
-        An expression can be a column name, a narwhals expression,
-        a string with a python expression, a sequence of values or a
-        single value.
+        Mappings of the form `{name: expr}`. Each expression can be a
+        column name, a Narwhals expression, a string containing a Python
+        expression, a sequence of values or a single value.
     data :
-        Dataframe whose columns are/may-be variables in the aesthetic
-        expressions i.e. it is a namespace with variables.
+        Eager Narwhals dataframe whose columns are available to the
+        aesthetic expressions.
     env :
         Environment in which the aesthetics are evaluated.
     sources :
@@ -147,8 +146,7 @@ def evaluate_aesthetics(
     Returns
     -------
     data :
-        Dataframe of the form {name: result}, where each column is the
-        result from evaluating an expression.
+        Eager Narwhals dataframe with one column per evaluated aesthetic.
     asis :
         The aesthetics whose values are literal, i.e. they were
         marked with `I()`.
@@ -167,13 +165,15 @@ def evaluate_aesthetics(
 
     Examples
     --------
+    >>> import narwhals as nw
     >>> import pandas as pd
     >>> from plotnine.mapping import Environment
     >>> var1 = 2
     >>> env = Environment.capture()
     >>> df = pd.DataFrame({'x': range(1, 6)})
+    >>> df = nw.from_native(df, eager_only=True)
     >>> aesthetics = {'y': 'x**var1'}
-    >>> evaluate_aesthetics(aesthetics, df, env)[0]
+    >>> evaluate_aesthetics(aesthetics, df, env)[0].to_native()
         y
     0   1
     1   4

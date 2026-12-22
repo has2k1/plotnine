@@ -63,20 +63,20 @@ def mean_cl_boot(
     series, n_samples=1000, confidence_interval=0.95, random_state=None
 ):
     """
-    Bootstrapped mean with confidence interval
+    Estimate the mean and a bootstrap confidence interval
 
     Parameters
     ----------
-    series : array_like
-        Values
-    n_samples : int, default=1000
-        Number of sample to draw.
-    confidence_interval : float
-        Confidence interval in the range (0, 1).
+    series :
+        Values to summarise.
+    n_samples :
+        Number of bootstrap samples to draw. The default is `1000`.
+    confidence_interval :
+        Confidence level between 0 and 1. The default is `0.95`.
     random_state :
-        Integer seed, [](`~numpy.random.RandomState`), or
-        [](`numpy.random.Generator`). If `None`, draw from NumPy's global
-        random state.
+        Use [](`~numpy.random.RandomState`) or [](`numpy.random.Generator`)
+        for reproducible draws. The default, `None`, uses NumPy's global
+        random state. To supply an integer seed, pass it to `stat_summary`.
     """
     return bootstrap_statistics(
         series,
@@ -89,16 +89,16 @@ def mean_cl_boot(
 
 def mean_cl_normal(series, confidence_interval=0.95):
     """
-    Mean with confidence interval assuming normal distribution
+    Estimate the mean and a confidence interval under normality
 
-    Credit: from http://stackoverflow.com/a/15034143
+    Adapted from [this derivation](http://stackoverflow.com/a/15034143).
 
     Parameters
     ----------
-    series : array_like
-        Values
-    confidence_interval : float
-        Confidence interval in the range (0, 1).
+    series :
+        Values to summarise.
+    confidence_interval :
+        Confidence level between 0 and 1. The default is `0.95`.
     """
     import scipy.stats as stats
 
@@ -111,14 +111,15 @@ def mean_cl_normal(series, confidence_interval=0.95):
 
 def mean_sdl(series, mult=2):
     """
-    Mean +/- a constant times the standard deviation
+    Calculate the mean and limits based on the sample standard deviation
 
     Parameters
     ----------
-    series : array_like
-        Values
-    mult : float
-        Multiplication factor.
+    series :
+        Values to summarise.
+    mult :
+        Number of standard deviations on either side of the mean.
+        The default is `2`.
     """
     a = frame.as_numpy(series)
     m = np.mean(a)
@@ -130,14 +131,15 @@ def mean_sdl(series, mult=2):
 
 def median_hilow(series, confidence_interval=0.95):
     """
-    Median and a selected pair of outer quantiles having equal tail areas
+    Calculate the median and two quantiles with equal tail areas
 
     Parameters
     ----------
-    series : array_like
-        Values
-    confidence_interval : float
-        Confidence interval in the range (0, 1).
+    series :
+        Values to summarise.
+    confidence_interval :
+        Central proportion between 0 and 1. The default, `0.95`, selects
+        the 2.5th and 97.5th percentiles.
     """
     a = frame.as_numpy(series)
     tail = (1 - confidence_interval) / 2
@@ -153,14 +155,15 @@ def median_hilow(series, confidence_interval=0.95):
 
 def mean_se(series, mult=1):
     """
-    Calculate mean and standard errors on either side
+    Calculate the mean and limits based on its standard error
 
     Parameters
     ----------
-    series : array_like
-        Values
-    mult : float
-        Multiplication factor.
+    series :
+        Values to summarise.
+    mult :
+        Number of standard errors on either side of the mean.
+        The default is `1`.
     """
     a = frame.as_numpy(series)
     m = np.mean(a)

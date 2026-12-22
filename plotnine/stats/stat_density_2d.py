@@ -15,7 +15,9 @@ from .density import kde, setup_kde_params
 from .stat import restore_constant_columns, stat
 
 if TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from typing import Any
+
+    from plotnine._utils.frame import DataFrame, Implementation
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray, FloatArrayLike
 
@@ -218,7 +220,16 @@ class stat_density_2d(stat):
             data.drop(*_DENSITY_PHASE_COLUMNS, strict=False),
         )
 
-    def compute_contours(self, x, y, Z, breaks, group, *, backend=None):
+    def compute_contours(
+        self,
+        x: FloatArray,
+        y: FloatArray,
+        Z: FloatArray,
+        breaks: FloatArray,
+        group: Any,
+        *,
+        backend: Implementation | None = None,
+    ) -> DataFrame:
         """
         Trace one contour line at every break on an axis-aligned grid
         """

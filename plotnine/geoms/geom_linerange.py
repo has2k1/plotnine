@@ -48,7 +48,7 @@ class geom_linerange(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = data.with_columns(
             xend=nw.col("x"), y=nw.col("ymin"), yend=nw.col("ymax")
         )

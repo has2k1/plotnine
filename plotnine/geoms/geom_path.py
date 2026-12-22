@@ -111,7 +111,7 @@ class geom_path(geom):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         group = frame.to_numpy(data["group"])
         if len(np.unique(group)) == len(group):
             geom = self.__class__.__name__
@@ -158,7 +158,7 @@ class geom_path(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = coord.transform(data, panel_params, munch=True)
         data = data.with_columns(linewidth=nw.col("size") * SIZE_FACTOR)
         constant = stroke_paths(data, ax, params, params.get("constant"))
@@ -173,20 +173,21 @@ class geom_path(geom):
         data: dict[str, Any], da: DrawingArea, lyr: layer
     ) -> DrawingArea:
         """
-        Draw a horizontal line in the box
+        Draw a horizontal line in the legend key
 
         Parameters
         ----------
-        data : dict
-            Data Row
-        da : DrawingArea
-            Canvas
-        lyr : layer
-            Layer
+        data :
+            Aesthetic values for the key.
+        da :
+            Canvas on which to draw the key.
+        lyr :
+            Layer represented by the key.
 
         Returns
         -------
-        out : DrawingArea
+        :
+            The canvas with the horizontal line added.
         """
         from matplotlib.lines import Line2D
 
@@ -261,7 +262,7 @@ class arrow:
         ax: Axes,
         params: dict[str, Any],
         constant: bool = True,
-    ):
+    ) -> None:
         """
         Draw arrows at the end(s) of the lines
 
@@ -494,7 +495,7 @@ def stroke_paths(
     return constant
 
 
-def _draw_segments(data: DataFrame, ax: Axes, params: dict[str, Any]):
+def _draw_segments(data: DataFrame, ax: Axes, params: dict[str, Any]) -> None:
     """
     Draw independent line segments between all the
     points
@@ -537,7 +538,7 @@ def _draw_segments(data: DataFrame, ax: Axes, params: dict[str, Any]):
     ax.add_collection(coll)
 
 
-def _draw_lines(data: DataFrame, ax: Axes, params: dict[str, Any]):
+def _draw_lines(data: DataFrame, ax: Axes, params: dict[str, Any]) -> None:
     """
     Draw a path with the same characteristics from the
     first point to the last point

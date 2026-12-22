@@ -95,7 +95,9 @@ class _geom_stripes(geom):
     }
     draw_legend = staticmethod(geom_polygon.draw_legend)
 
-    def draw_layer(self, data: DataFrame, layout: Layout, coord: coord):
+    def draw_layer(
+        self, data: DataFrame, layout: Layout, coord: coord
+    ) -> None:
         """
         Draw stripes on every panel
         """
@@ -112,7 +114,7 @@ class _geom_stripes(geom):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         extend = params["extend"]
         fill_range = params["fill_range"]
         direction = params["direction"]

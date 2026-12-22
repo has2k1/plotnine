@@ -79,24 +79,25 @@ def train_discrete(
     na_rm: bool = False,
 ) -> list[Any]:
     """
-    Train a discrete scale
+    Update the limits of a discrete scale
 
     Parameters
     ----------
-    new_data : array_like | series
-        New values
-    old : array_like
-        Old range. List of values known to the scale.
-    drop : bool
-        Whether to drop(not include) unused categories
-    na_rm : bool
-        If ``True``, remove missing values. Missing values
-        are either ``NaN`` or ``None``.
+    new_data :
+        Values to add to the scale.
+    old :
+        Limits from previous training, if any.
+    drop :
+        If `True`, skip unused categories in `new_data`. Categories
+        already in `old` remain in the limits.
+    na_rm :
+        If `True`, skip missing values in `new_data`. A missing value
+        already in `old` remains in the limits.
 
     Returns
     -------
-    out : list
-        Values covered by the scale
+    :
+        Updated limits in scale order.
     """
     old = [] if old is None else list(old)
 

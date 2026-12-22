@@ -19,7 +19,7 @@ if typing.TYPE_CHECKING:
     from plotnine._utils.frame import DataFrame
     from plotnine.facets.layout import Layout
     from plotnine.iapi import pos_scales
-    from plotnine.typing import TransformCol
+    from plotnine.typing import FloatArrayLike, TransformCol
 
 
 class position(ABC, metaclass=Register):
@@ -52,7 +52,7 @@ class position(ABC, metaclass=Register):
     @classmethod
     def compute_layer(
         cls, data: DataFrame, params: dict[str, Any], layout: Layout
-    ):
+    ) -> DataFrame:
         """
         Compute position for the layer in all panels
 
@@ -140,7 +140,9 @@ class position(ABC, metaclass=Register):
         return data
 
     @classmethod
-    def _collide_setup(cls, data: DataFrame, params: dict[str, Any]):
+    def _collide_setup(
+        cls, data: DataFrame, params: dict[str, Any]
+    ) -> tuple[DataFrame, float | FloatArrayLike]:
         xminmax = ["xmin", "xmax"]
         width = params.get("width")
         has_minmax = all(col in data.columns for col in xminmax)

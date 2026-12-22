@@ -43,7 +43,9 @@ class _geom_logticks(geom_rug):
     }
     draw_legend = staticmethod(geom_path.draw_legend)
 
-    def draw_layer(self, data: DataFrame, layout: Layout, coord: coord):
+    def draw_layer(
+        self, data: DataFrame, layout: Layout, coord: coord
+    ) -> None:
         """
         Draw ticks on every panel
         """
@@ -170,7 +172,7 @@ class _geom_logticks(geom_rug):
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         params = self.params
         # Any passed data is ignored, the relevant data is created
         sides = params["sides"]

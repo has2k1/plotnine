@@ -51,7 +51,7 @@ class geom_step(geom_path):
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         direction = params["direction"]
         n = len(data)
         data = frame.sort(data, "x")
