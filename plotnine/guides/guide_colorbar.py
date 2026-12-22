@@ -118,7 +118,7 @@ class guide_colorbar(guide):
         if not len(breaks):
             return None
 
-        backend = frame.default_backend()
+        backend = self._backend
         self.key = frame.frame(
             {
                 aesthetic: scale.map(breaks),

@@ -84,7 +84,7 @@ class guide_bins(guide_legend):
                 aesthetic: mapped,
                 "label": self._interval_labels(scale),
             },
-            backend=frame.default_backend(),
+            backend=self._backend,
         )
         info = "\n".join(
             [

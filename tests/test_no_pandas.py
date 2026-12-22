@@ -1,5 +1,5 @@
 """
-plotnine works with polars and without pandas
+Plots with Polars or PyArrow when pandas is unavailable
 
 The plots are drawn in a separate process in which pandas cannot be
 imported.
@@ -51,6 +51,42 @@ def test_import_does_not_import_pandas():
         import plotnine.data
         assert "pandas" not in sys.modules
         assert type(plotnine.data.mpg).__module__.startswith("polars")
+        """
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_pyarrow_guides_without_polars() -> None:
+    result = run_without_pandas(
+        """
+        sys.modules["polars"] = None
+
+        import pyarrow as pa
+        from matplotlib.offsetbox import AnchoredOffsetbox
+        from matplotlib.text import Text
+        from plotnine import (
+            aes, geom_point, ggplot, scale_color_binned,
+            scale_color_continuous, scale_size_binned,
+        )
+
+        data = pa.table(
+            {"x": [1, 2, 3], "y": [1, 3, 2], "g": ["a", "b", "a"]}
+        )
+        base = ggplot(data, aes("x", "y"))
+        colour = base + geom_point(aes(color="x"))
+        size = base + geom_point(aes(size="x"))
+        plots = [
+            (base + geom_point(aes(color="g")), ["g", "a", "b"]),
+            (colour + scale_color_continuous(breaks=[1, 3]), ["x", "1", "3"]),
+            (colour + scale_color_binned(breaks=[2]), ["x", "2"]),
+            (size + scale_size_binned(breaks=[2]), ["x", "2"]),
+        ]
+        for plot, expected in plots:
+            fig = plot.draw()
+            fig.canvas.draw()
+            (guide,) = fig.findobj(AnchoredOffsetbox)
+            labels = [text.get_text() for text in guide.findobj(Text)]
+            assert labels == expected, (labels, expected)
         """
     )
     assert result.returncode == 0, result.stderr

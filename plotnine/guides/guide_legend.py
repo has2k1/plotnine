@@ -102,7 +102,7 @@ class guide_legend(guide):
 
         key = frame.frame(
             {aesthetic: scale.map(breaks), "label": scale.get_labels(breaks)},
-            backend=frame.default_backend(),
+            backend=self._backend,
         )
 
         if len(key) == 0:

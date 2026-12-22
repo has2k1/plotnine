@@ -66,7 +66,7 @@ class guide_colorsteps(guide_colorbar):
             side="left",
         )
         color_indexes = np.clip(color_indexes, 1, len(colors)) - 1
-        backend = frame.default_backend()
+        backend = self._backend
         self.key = frame.frame(
             {
                 aesthetic: np.asarray(colors, dtype=object)[color_indexes],

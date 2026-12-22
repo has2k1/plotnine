@@ -6,7 +6,7 @@ from functools import cached_property
 from types import SimpleNamespace as NS
 from typing import TYPE_CHECKING, cast
 
-from .._utils import MARGIN_SIDE, ensure_xy_location
+from .._utils import MARGIN_SIDE, ensure_xy_location, frame
 from .._utils.registry import Register
 from ..themes.theme import theme as Theme
 
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from matplotlib.offsetbox import PackerBase
 
     from plotnine import aes, ggplot, guides
+    from plotnine._utils.frame import DataFrame, Implementation
     from plotnine.guides.guides import LegendOwner
     from plotnine.iapi import guide_text
     from plotnine.layer import Layers, layer
@@ -33,7 +34,6 @@ if TYPE_CHECKING:
     AlignDict: TypeAlias = dict[
         Literal["ha", "va"], dict[tuple[Orientation, Side], str]
     ]
-    from plotnine._utils.frame import DataFrame
 
 
 @dataclass
@@ -124,6 +124,13 @@ class guide(ABC, metaclass=Register):
         """
         self.plot_layers = plot.built.layers
         self.plot_mapping = plot.mapping
+
+    @property
+    def _backend(self) -> Implementation:
+        """Use the plot's backend or the default for standalone guides"""
+        if hasattr(self, "plot_layers"):
+            return self.plot_layers[0]._backend
+        return frame.default_backend()
 
     def _resolve_theme(self, owner: LegendOwner) -> Theme:
         """
