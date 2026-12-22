@@ -15,9 +15,12 @@ from .stat import as_frame_of
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    import pandas as pd
     import statsmodels.api as sm
+    from patsy.eval import EvalEnvironment
 
     from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._env import Environment
     from plotnine.typing import FloatArray
 
 
@@ -74,13 +77,33 @@ def _xyw(data: DataFrame) -> tuple[FloatArray, FloatArray, FloatArray | None]:
     return x, y, w
 
 
-def _values(data: DataFrame) -> dict[str, Any]:
+def _formula_data(data: DataFrame) -> pd.DataFrame:
     """
-    The columns of the data as numpy arrays
+    Prepare the layer columns for fitting a statsmodels formula
 
-    The statsmodels formulas can use them.
+    Converting each column separately lets Polars users omit PyArrow.
     """
-    return {c: frame.to_numpy(data[c]) for c in data.columns}
+    import pandas as pd
+
+    return pd.DataFrame({c: frame.to_numpy(data[c]) for c in data.columns})
+
+
+def _formula_environment(
+    environment: Environment,
+) -> dict[str, Any] | EvalEnvironment:
+    """Expose the plot's names in the form statsmodels accepts"""
+    import statsmodels
+
+    if statsmodels.__version_info__[:2] >= (0, 15):
+        return dict(environment.namespace)
+    return environment.to_patsy_env()
+
+
+def _formula_predictors(xseq: FloatArray) -> pd.DataFrame:
+    """Provide the x values for prediction with a fitted formula"""
+    import pandas as pd
+
+    return pd.DataFrame({"x": xseq})
 
 
 def lm(data, xseq, params) -> DataFrame:
@@ -119,10 +142,10 @@ def lm_formula(data, xseq, params) -> DataFrame:
     sm = _import_statsmodels("lm")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula_environment(params["environment"])
     formula = params["formula"]
-    values = _values(data)
-    weights = values.get("weight", None)
+    values = _formula_data(data)
+    weights = values.get("weight")
 
     if weights is None:
         init_kwargs, fit_kwargs = separate_method_kwargs(
@@ -147,7 +170,9 @@ def _predict_linear(
     data: DataFrame, xseq: FloatArray, results: Any, params: dict[str, Any]
 ) -> DataFrame:
     """Predict the mean and optional confidence band for a linear fit"""
-    predictors = {"x": xseq} if params["formula"] else add_constant(xseq)
+    predictors = (
+        _formula_predictors(xseq) if params["formula"] else add_constant(xseq)
+    )
     res = {"x": xseq}
     if params["formula"] and params["se"]:
         prediction = results.get_prediction(predictors)
@@ -205,14 +230,16 @@ def rlm_formula(data, xseq, params) -> DataFrame:
     sm = _import_statsmodels("rlm")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula_environment(params["environment"])
     formula = params["formula"]
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.RLM, sm.RLM.fit
     )
-    model = smf.rlm(formula, _values(data), eval_env=eval_env, **init_kwargs)
+    model = smf.rlm(
+        formula, _formula_data(data), eval_env=eval_env, **init_kwargs
+    )
     results = model.fit(**fit_kwargs)
-    y = np.asarray(results.predict({"x": xseq}))
+    y = np.asarray(results.predict(_formula_predictors(xseq)))
 
     if params["se"]:
         warnings.warn(
@@ -250,12 +277,14 @@ def gls_formula(data, xseq, params) -> DataFrame:
     sm = _import_statsmodels("gls")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula_environment(params["environment"])
     formula = params["formula"]
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.GLS, sm.GLS.fit
     )
-    model = smf.gls(formula, _values(data), eval_env=eval_env, **init_kwargs)
+    model = smf.gls(
+        formula, _formula_data(data), eval_env=eval_env, **init_kwargs
+    )
     results = model.fit(**fit_kwargs)
     return _predict_linear(data, xseq, results, params)
 
@@ -310,7 +339,7 @@ def glm_formula(data, xseq, params):
     sm = _import_statsmodels("glm")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula_environment(params["environment"])
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.GLM, sm.GLM.fit
     )
@@ -319,14 +348,17 @@ def glm_formula(data, xseq, params):
         init_kwargs["family"] = _glm_family(family)
 
     model = smf.glm(
-        params["formula"], _values(data), eval_env=eval_env, **init_kwargs
+        params["formula"],
+        _formula_data(data),
+        eval_env=eval_env,
+        **init_kwargs,
     )
     results = model.fit(**fit_kwargs)
-    res = {"x": xseq}
-    res["y"] = np.asarray(results.predict(res))
+    predictors = _formula_predictors(xseq)
+    res = {"x": xseq, "y": np.asarray(results.predict(predictors))}
 
     if params["se"]:
-        prediction = results.get_prediction({"x": xseq})
+        prediction = results.get_prediction(predictors)
         ci = prediction.conf_int(alpha=1 - params["level"])
         res["ymin"] = ci[:, 0]
         res["ymax"] = ci[:, 1]

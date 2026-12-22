@@ -309,12 +309,22 @@ data = pd.DataFrame(
 )
 
 
+@pytest.mark.filterwarnings(
+    "error:Using dict data structures with formula:DeprecationWarning"
+)
+@pytest.mark.filterwarnings(
+    "error:EvalEnvironment is deprecated:FutureWarning"
+)
 class TestFormula:
     p = ggplot(data, aes("x", "y")) + geom_point()
 
-    def test_lm(self):
-        p = self.p + stat_smooth(
-            method="lm", formula="y ~ np.sin(x)", fill="red", se=True
+    def test_lm(self) -> None:
+        def sine(x: pd.Series) -> np.ndarray:
+            return np.sin(np.asarray(x))
+
+        p = ggplot(data, aes("x", "y")) + geom_point()
+        p += stat_smooth(
+            method="lm", formula="y ~ sine(x)", fill="red", se=True
         )
         assert p == "lm_formula"
 
