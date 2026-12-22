@@ -2,9 +2,12 @@ import itertools
 import random
 import string
 import warnings
+from unittest.mock import patch
 
+import narwhals as nw
 import numpy as np
 import pandas as pd
+import pytest
 
 from plotnine._utils import (
     _margins,
@@ -233,6 +236,34 @@ def test_uniquecols():
     data2 = pd.DataFrame({"z": [8], "other": ["same"]})
     result = uniquecols(data)
     assert result.equals(data2)
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars", "pyarrow"])
+def test_uniquecols_lists(backend: str) -> None:
+    values = {"constant": [[1], [1]], "varying": [[1], [2]]}
+    if backend == "polars":
+        pl = pytest.importorskip("polars")
+        data = pl.DataFrame(
+            values, schema_overrides=dict.fromkeys(values, pl.Object)
+        )
+    elif backend == "pyarrow":
+        data = pytest.importorskip("pyarrow").table(values)
+    else:
+        data = pd.DataFrame(values)
+
+    result = nw.from_native(uniquecols(data))
+    assert result.columns == ["constant"]
+    assert result["constant"].to_list() == [[1]]
+
+
+def test_uniquecols_error() -> None:
+    error = RuntimeError("cannot count values")
+    with (
+        patch.object(nw.Series, "n_unique", side_effect=error),
+        pytest.raises(RuntimeError) as exc,
+    ):
+        uniquecols(pd.DataFrame({"x": [1, 1]}))
+    assert exc.value is error
 
 
 def test_remove_missing():

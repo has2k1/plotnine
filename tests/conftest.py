@@ -114,6 +114,7 @@ def pandas_to_polars(data):
     """
     import pandas as pd
     import polars as pl
+    import pyarrow as pa
 
     # geopandas dataframes (subclasses) are pandas only
     if type(data) is not pd.DataFrame:
@@ -138,8 +139,17 @@ def pandas_to_polars(data):
         else:
             try:
                 columns[name] = pl.from_pandas(col)
-            except Exception:
-                columns[name] = pl.Series(name, list(col), dtype=pl.Object)
+            except (pa.ArrowInvalid, TypeError):
+                if col.dtype != object:
+                    raise
+                # Mixed objects can raise a plain TypeError in Polars.
+                # Preserve them only if Arrow also rejects the values.
+                try:
+                    pa.Array.from_pandas(col)
+                except (pa.ArrowInvalid, pa.ArrowTypeError):
+                    columns[name] = pl.Series(name, list(col), dtype=pl.Object)
+                else:
+                    raise
     return pl.DataFrame(columns)
 
 

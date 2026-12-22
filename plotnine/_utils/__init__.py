@@ -18,7 +18,7 @@ from warnings import warn
 import mizani._colors.utils as color_utils
 import narwhals as nw
 import numpy as np
-from narwhals.dependencies import get_pandas
+from narwhals.dependencies import get_pandas, get_pyarrow
 
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping import aes
@@ -479,13 +479,30 @@ def uniquecols(data: DataFrame) -> DataFrame:
     constant within a group
     """
 
+    def all_equal(s: nw.Series[Any]) -> bool:
+        values = s.to_list()
+        return all(v == values[0] for v in values[1:])
+
     def is_unique(s: nw.Series[Any]) -> bool:
+        backend = s.implementation
+        if backend.is_polars() and s.dtype == nw.Object:
+            return all_equal(s)
+
         try:
             return s.n_unique() == 1
-        except Exception:
-            # e.g. object columns with unhashable values
-            values = s.to_list()
-            return all(v == values[0] for v in values[1:])
+        except TypeError as e:
+            if not (
+                backend.is_pandas_like()
+                and str(e).startswith("unhashable type:")
+            ):
+                raise
+        except NotImplementedError as e:
+            if not (
+                backend.is_pyarrow()
+                and isinstance(e, get_pyarrow().ArrowNotImplementedError)
+            ):
+                raise
+        return all_equal(s)
 
     cols = [c for c in data.columns if is_unique(data[c])]
     return data.select(cols).head(1)
