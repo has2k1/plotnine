@@ -107,7 +107,7 @@ class guide(ABC, metaclass=Register):
         )
         geom_ae = l.geom.REQUIRED_AES | l.geom.DEFAULT_AES.keys()
         matched = all_ae & geom_ae & legend_ae
-        matched = list(matched - set(l.geom.aes_params) - l.asis)
+        matched = list(matched - set(l.geom.aes_params) - l.evaluated.asis)
         return matched
 
     def _bind_source(self, plot: ggplot):

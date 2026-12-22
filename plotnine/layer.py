@@ -4,9 +4,7 @@ import decimal
 import typing
 from collections.abc import Iterable
 from contextlib import suppress
-from copy import deepcopy
 from dataclasses import dataclass
-from functools import partial
 from typing import cast, overload
 
 import narwhals as nw
@@ -15,7 +13,6 @@ import numpy as np
 from ._utils import array_kind, check_required_aesthetics, frame, ninteraction
 from ._utils.registry import Registry
 from .exceptions import PlotnineError
-from .mapping._asis import is_asis
 from .mapping.aes import (
     NO_GROUP,
     POSITION_AESTHETICS,
@@ -24,10 +21,10 @@ from .mapping.aes import (
     aes,
     make_labels,
 )
-from .mapping.evaluation import evaluate_aesthetics, stage
+from .mapping.evaluation import EvaluatedData, stage
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
     from typing import Any, Literal, SupportsIndex
 
     from narwhals.typing import IntoDataFrame
@@ -40,7 +37,6 @@ if typing.TYPE_CHECKING:
     from plotnine.iapi import labels_view
     from plotnine.layer import layer
     from plotnine.mapping import Environment
-    from plotnine.mapping._eval_environment import Categories
     from plotnine.positions.position import position
     from plotnine.scales.scales import Scales
     from plotnine.stats.stat import stat
@@ -92,16 +88,15 @@ class layer:
         *geom* is a class or string.
     """
 
-    # Data for this layer. It is a narwhals dataframe.
-    data: DataFrame
+    evaluated: EvaluatedData
+    """
+    The current frame and mapping metadata for this build
+
+    Each build creates a fresh instance during layer setup.
+    """
 
     # The dataframe library to use when the layer has no data
     _backend: Implementation
-
-    # The aesthetics whose values are literal i.e. they bypass
-    # the scales
-    asis: set[str]
-    categories: dict[str, Categories]
 
     def __init__(
         self,
@@ -165,8 +160,6 @@ class layer:
         self.mapping = _geom.mapping
         self.position = _pos
         self.zorder = 0
-        self.asis = set()
-        self.categories = {}
 
     @staticmethod
     def _verify_arguments(geom: geom, stat: stat) -> None:
@@ -210,23 +203,20 @@ class layer:
             raise PlotnineError(msg) from e
         return other
 
-    def __deepcopy__(self, memo: dict[Any, Any]) -> layer:
+    @property
+    def data(self) -> DataFrame:
         """
-        Deep copy without copying the self.data dataframe
+        Return the layer's current frame
+
+        This read-only property is available after layer setup.
+
+        Returns
+        -------
+        :
+            The eager Narwhals dataframe at the current build stage.
+            A later operation can replace the frame.
         """
-        cls = self.__class__
-        result = cls.__new__(cls)
-        memo[id(self)] = result
-        old = self.__dict__
-        new = result.__dict__
-
-        for key, item in old.items():
-            if key == "data":
-                new[key] = item
-            else:
-                new[key] = deepcopy(item, memo)
-
-        return result
+        return self.evaluated.frame
 
     def setup(self, plot: ggplot):
         """
@@ -272,7 +262,9 @@ class layer:
             )
             raise PlotnineError(msg)
 
-        self.data = _decimal_columns_to_float(frame.to_frame(data))
+        self.evaluated = EvaluatedData(
+            _decimal_columns_to_float(frame.to_frame(data))
+        )
 
     def _make_layer_mapping(self, plot_mapping: aes):
         """
@@ -321,39 +313,34 @@ class layer:
         self.geom.params["raster"] = self.raster
         self.geom.params["inherit_aes"] = self.inherit_aes
 
-    def compute_aesthetics(self, plot: ggplot):
+    def compute_aesthetics(self, plot: ggplot) -> None:
         """
-        Return a dataframe where the columns match the aesthetic mappings
+        Evaluate the starting aesthetics and assign group identifiers
 
-        Transformations like 'factor(cyl)' and other
-        expression evaluation are  made in here
+        The statistic can inspect the original categories before position
+        scales map them to numbers. The resulting rows are in panel order.
+
+        Parameters
+        ----------
+        plot :
+            Plot that supplies the evaluation environment and receives
+            default scales for the non-literal aesthetics.
         """
         data = self.data
-        evaled, asis, self.categories = evaluate_aesthetics(
-            self.mapping._starting, data, plot.environment, self.categories
+        evaluated = self.evaluated
+        evaluated.evaluate(
+            self.mapping._starting, plot.environment, self.geom.aes_params
         )
-        if len(evaled):
-            self.stat._setup_aesthetics(evaled, self.categories)
+        if len(evaluated.frame):
+            self.stat._setup_aesthetics(evaluated.frame, evaluated.categories)
 
-        self.asis = asis | {
-            ae for ae, value in self.geom.aes_params.items() if is_asis(value)
-        }
-        evaled_aes = aes(
-            **{col: col for col in evaled.columns if col not in asis}
-        )
-        plot.scales.add_defaults(
-            evaled.drop(*asis), evaled_aes, self.categories
-        )
+        plot.scales.add_defaults(evaluated, evaluated.frame.columns)
 
-        # With no data and vectors suppled to aesthetics, there is
-        # only one panel
-        no_data = len(data) == 0 and len(evaled) > 0
+        # Vectors supplied without layer data belong to a single panel.
+        no_data = len(data) == 0 and len(evaluated.frame) > 0
         panel = 1 if no_data else data["PANEL"]
-
-        evaled = frame.assign(evaled, PANEL=panel)
-        data = add_group(evaled)
-        self.categories.pop("group", None)
-        self.data = frame.sort(data, "PANEL")
+        grouped = add_group(frame.assign(evaluated.frame, PANEL=panel))
+        evaluated.set_frame(frame.sort(grouped, "PANEL"), replaced=["group"])
 
     def compute_statistic(self, layout: Layout):
         """
@@ -364,9 +351,11 @@ class layer:
             return
 
         self.stat.setup_params(data)
-        data = self.stat.use_defaults(data)
-        data = self.stat.setup_data(data)
-        self.data = self.stat.compute_layer(data, layout)
+        self.evaluated.set_frame(
+            self.stat.use_defaults(data), params=self.stat.aes_params
+        )
+        self.evaluated.set_frame(self.stat.setup_data(self.data))
+        self.evaluated.set_frame(self.stat.compute_layer(self.data, layout))
 
     def map_statistic(self, plot: ggplot):
         """
@@ -380,30 +369,12 @@ class layer:
         if not len(self.data) or not calculated:
             return
 
-        # The statistics are calculated in transformed space, but
-        # we evaluate the mapping to them in data space.
-        # NOTE: If the inverse-retransform turn out to be slow
-        # we can try applying them to only the required columns.
-        data = self._apply_scales(plot.scales.inverse_df)
-        stat_data, asis, categories = evaluate_aesthetics(
-            calculated, data, plot.environment, self.categories
-        )
-        for ae in stat_data.columns:
-            self.categories.pop(ae, None)
-        self.categories.update(categories)
-        self.asis = (self.asis - set(stat_data.columns)) | asis
-
-        # If there are duplicate columns, we use the computed
-        # ones in stat_data
-        columns = [c for c in data.columns if c not in stat_data.columns]
-        data = nw.concat([data.select(columns), stat_data], how="horizontal")
-        self.data = data
-        data = self._apply_scales(plot.scales.transform_df)
-        self.data = data
-
-        # Add any new scales, if needed
-        new = {ae: ae for ae in stat_data.columns if ae not in self.asis}
-        plot.scales.add_defaults(data.select(list(new)), new, self.categories)
+        # Statistics use transformed values. Calculated mappings use
+        # the original data units.
+        self.evaluated.transform(plot.scales.inverse_df)
+        self.evaluated.replace(calculated, plot.environment)
+        self.evaluated.transform(plot.scales.transform_df)
+        plot.scales.add_defaults(self.evaluated, calculated.keys())
 
     def setup_data(self):
         """
@@ -424,7 +395,7 @@ class layer:
             self.geom.__class__.__name__,
         )
 
-        self.data = data
+        self.evaluated.set_frame(data)
 
     def compute_position(self, layout: Layout):
         """
@@ -438,8 +409,10 @@ class layer:
             return
 
         params = self.position.setup_params(data)
-        data = self.position.setup_data(data, params)
-        self.data = self.position.compute_layer(data, params, layout)
+        self.evaluated.set_frame(self.position.setup_data(data, params))
+        self.evaluated.set_frame(
+            self.position.compute_layer(self.data, params, layout)
+        )
 
     def resolve_asis_positions(self, layout: Layout, coord: coord):
         """
@@ -457,7 +430,7 @@ class layer:
         if not len(data):
             return
 
-        columns = (self.asis & POSITION_AESTHETICS) & set(data.columns)
+        columns = self.evaluated.asis & POSITION_AESTHETICS & set(data.columns)
         if not columns:
             return
 
@@ -480,7 +453,7 @@ class layer:
                         resolved[col][idx], panel_params, dimension
                     )
 
-        self.data = frame.assign(data, **resolved)
+        self.evaluated.set_frame(frame.assign(data, **resolved))
 
     def draw(self, layout: Layout, coord: coord):
         """
@@ -494,47 +467,35 @@ class layer:
         coord : coord
             Type of coordinate axes
         """
-        self.data = self.geom.handle_na(self.data)
+        self.evaluated.set_frame(self.geom.handle_na(self.data))
         self.geom.draw_layer(self.data, layout, coord)
 
-    def use_defaults(
-        self,
-        data: DataFrame,
-        aes_modifiers: dict[str, Any],
-        scales: Scales | None = None,
-    ) -> DataFrame:
+    def use_defaults_after_scale(self, scales: Scales) -> None:
         """
-        Prepare/modify data for plotting
+        Apply geom defaults, `after_scale` mappings and aesthetic parameters
+
+        Existing columns have already passed through the scales. Only
+        newly added, non-literal columns need a transformation.
 
         Parameters
         ----------
-        data :
-            Data
-        aes_modifiers :
-            Expression to evaluate and replace aesthetics in
-            the data.
+        scales :
+            Plot scales that transform values supplied in data units.
         """
-        old_columns = set(data.columns)
-        data = self.geom.use_defaults(data, aes_modifiers)
-        if scales is not None:
-            # The default aesthetics and the aesthetic parameters are
-            # specified in userspace. When we add them we have to
-            # transform them.
-            new_columns = [
-                c
-                for c in data.columns
-                if c not in old_columns and c not in self.asis
-            ]
-            if new_columns:
-                transformed = scales.transform_df(data.select(new_columns))
-                data = data.with_columns(transformed[c] for c in new_columns)
-        return data
+        old_columns = set(self.data.columns)
+        modifiers = self.mapping._scaled
+        data = self.geom.use_defaults(self.data, modifiers)
+        self.evaluated.set_frame(
+            data, replaced=modifiers, params=self.geom.aes_params
+        )
+        new_columns = [c for c in data.columns if c not in old_columns]
+        self.evaluated.transform(scales.transform_df, new_columns)
 
     def finish_statistics(self):
         """
         Prepare/modify data for plotting
         """
-        self.data = self.stat.finish_layer(self.data)
+        self.evaluated.set_frame(self.stat.finish_layer(self.data))
 
     def update_labels(self, labels: labels_view):
         """
@@ -547,32 +508,6 @@ class layer:
         """
         labels.add_defaults(self.mapping.labels)
         labels.add_defaults(make_labels(self.stat.DEFAULT_AES))
-
-    def _apply_scales(
-        self, func: Callable[[DataFrame], DataFrame]
-    ) -> DataFrame:
-        """
-        Apply a function of the scales to the data that is not literal
-
-        Literal (`I()`) columns bypass the scales. They are left out of
-        the data that func gets, and then added back to the result.
-
-        Parameters
-        ----------
-        func :
-            A function that takes a dataframe and returns a dataframe
-            with the same number of rows, e.g. `scales.transform_df`.
-        """
-        data = self.data
-        asis = [c for c in data.columns if c in self.asis]
-        if not asis:
-            return func(data)
-
-        result = func(data.drop(*asis))
-        result = nw.concat([result, data.select(asis)], how="horizontal")
-        order = [c for c in data.columns if c in result.columns]
-        order += [c for c in result.columns if c not in order]
-        return result.select(order)
 
 
 class Layers(list[layer]):
@@ -668,26 +603,45 @@ class Layers(list[layer]):
 
     def use_defaults_after_scale(self, scales: Scales):
         for l in self:
-            data = l.use_defaults(l.data, l.mapping._scaled, scales)
-            l.data = data
+            l.use_defaults_after_scale(scales)
 
-    def transform(self, scales: Scales):
-        for l in self:
-            l.data = l._apply_scales(scales.transform_df)
+    def transform(self, scales: Scales) -> None:
+        """
+        Transform each layer's non-literal aesthetics before computing stats
 
-    def train(self, scales: Scales):
+        Parameters
+        ----------
+        scales :
+            Plot scales that define the transformation for each aesthetic.
+        """
         for l in self:
-            data = l.data
-            scales.train_df(
-                data.drop(*(l.asis & set(data.columns))),
-                categories=l.categories,
-            )
+            l.evaluated.transform(scales.transform_df)
 
-    def map(self, scales: Scales):
+    def train(self, scales: Scales) -> None:
+        """
+        Train non-position scales across layers
+
+        Parameters
+        ----------
+        scales :
+            Scales whose ranges accumulate values from each layer's
+            non-literal aesthetics.
+        """
         for l in self:
-            l.data = l._apply_scales(
-                partial(scales.map_df, categories=l.categories)
-            )
+            scales.train_df(l.evaluated)
+
+    def map(self, scales: Scales) -> None:
+        """
+        Replace each layer's non-position aesthetics with scale outputs
+
+        Parameters
+        ----------
+        scales :
+            Scales trained across the layers. Each layer supplies its
+            own category keys and retains its literal values.
+        """
+        for l in self:
+            scales.map_df(l.evaluated)
 
     def finish_statistics(self):
         for l in self:

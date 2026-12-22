@@ -10,8 +10,9 @@ import numpy as np
 from .._utils import frame
 from .._utils.registry import Register
 from ..exceptions import PlotnineError
-from ..mapping._eval_environment import Categorical, Categories
+from ..mapping._eval_environment import Categorical
 from ..mapping.aes import is_position_aes, rename_aesthetics
+from ..mapping.evaluation import as_evaluated
 from ._runtime_typing import (
     BreaksUserT,
     GuideTypeT,
@@ -25,19 +26,36 @@ if TYPE_CHECKING:
     from typing import Any
 
     from plotnine._utils.frame import DataFrame, Series
+    from plotnine.mapping.evaluation import EvaluatedData
     from plotnine.typing import ScaledAestheticsName
 
     from ..iapi import range_view, scale_view
 
 
-def scale_values(
-    s: Series, categories: dict[str, Categories] | None, *, train: bool = False
-) -> Any:
-    """Keep declared levels for training and use original keys for mapping"""
-    if categories and s.name in categories:
-        values = Categorical(s, categories[s.name])
+def scale_values(values: Series | Categorical, *, train: bool = False) -> Any:
+    """
+    Prepare a column for scale training or mapping
+
+    Parameters
+    ----------
+    values :
+        Column values for the current layer or panel, together with
+        their declared categories when available.
+    train :
+        Set to `True` to retain declared levels and their ordering
+        during training. By default, prepare values for mapping.
+
+    Returns
+    -------
+    :
+        For a column with declared categories, the original categorical
+        input for training or its original keys for mapping. This keeps
+        numeric keys distinct from their string labels during palette
+        lookup. Other columns use the scale's usual representation.
+    """
+    if isinstance(values, Categorical):
         return values if train else np.asarray(values)
-    return frame.scale_values(s)
+    return frame.scale_values(values)
 
 
 @dataclass(kw_only=True)
@@ -286,33 +304,47 @@ class scale(
     def final_limits(self) -> Any:
         raise NotImplementedError
 
-    def train_df(
-        self, df: DataFrame, categories: dict[str, Categories] | None = None
-    ) -> None:
+    def train_df(self, df: DataFrame | EvaluatedData) -> None:
         """
-        Train scale from a dataframe
-        """
-        aesthetics = sorted(set(self.aesthetics) & set(df.columns))
-        for ae in aesthetics:
-            self.train(scale_values(df[ae], categories, train=True))
+        Extend the scale's range with values from matching columns
 
-    def map_df(
-        self, df: DataFrame, categories: dict[str, Categories] | None = None
-    ) -> DataFrame:
+        Parameters
+        ----------
+        df :
+            Evaluated layer data or a standalone frame. Only columns
+            covered by this scale contribute. Literal aesthetics are
+            skipped and categorical inputs retain their declared levels.
         """
-        Map df
-        """
-        if len(df) == 0:
-            return df
+        data = as_evaluated(df)
+        for ae in sorted(data.scale_columns(self.aesthetics)):
+            self.train(scale_values(data.column(ae), train=True))
 
-        aesthetics = sorted(set(self.aesthetics) & set(df.columns))
-        return frame.assign(
-            df,
-            **{
-                ae: self.map(scale_values(df[ae], categories))
-                for ae in aesthetics
-            },
-        )
+    def map_df(self, df: DataFrame | EvaluatedData) -> DataFrame:
+        """
+        Map the non-literal aesthetics covered by this scale
+
+        Parameters
+        ----------
+        df :
+            Evaluated layer data or a standalone frame. For evaluated
+            data, the scale replaces the mapped columns and consumes
+            their input categories.
+
+        Returns
+        -------
+        :
+            The resulting frame in the original row order. Columns
+            outside this scale and literal values remain unchanged.
+        """
+        data = as_evaluated(df)
+        if len(data.frame):
+            data.set_mapped(
+                {
+                    ae: self.map(scale_values(data.column(ae)))
+                    for ae in sorted(data.scale_columns(self.aesthetics))
+                }
+            )
+        return data.frame
 
     def get_labels(self, breaks=None) -> Sequence[str]:
         """

@@ -347,6 +347,66 @@ def test_numeric_factor_palette(make_frame: Callable) -> None:
     assert built.layers[0].data["color"].to_list() == ["red", "blue", "green"]
 
 
+def test_after_stat_replaces_categories_and_literals(
+    make_frame: Callable,
+) -> None:
+    """
+    Check that `after_stat` replaces colour keys and makes size scalable
+
+    The palette maps string keys to black so that a lookup using the
+    original labels is distinguishable from one using the integer keys.
+
+    Parameters
+    ----------
+    make_frame :
+        Construct the input data on the backend under test.
+    """
+    from numbers import Integral
+
+    from plotnine import I, scale_color_manual, stage
+
+    df = make_frame(
+        {
+            "k": [1, 2, 2, 3],
+            "s": ["1", "2", "2", "3"],
+            "y": [1, 2, 3, 4],
+            "p": ["a", "b", "a", "b"],
+        }
+    )
+    ordered = "factor(k, categories=[3, 2, 1], ordered=True)"
+    strings = "factor(s, categories=['3', '2', '1'], ordered=True)"
+    palette = {
+        1: "red",
+        2: "green",
+        3: "blue",
+        "1": "black",
+        "2": "black",
+        "3": "black",
+    }
+    built = (
+        ggplot(df, aes(ordered, "y"))
+        + facet_wrap("p", scales="free_x")
+        + geom_point(
+            aes(
+                fill=ordered,
+                color=stage(start=strings, after_stat="fill"),
+                size=stage(start=I([2, 3, 4, 5]), after_stat="size"),
+            )
+        )
+        + scale_color_manual(palette)
+    ).build()
+
+    scale = built.scales.get_scales("color")
+    assert scale is not None
+    limits = list(scale.final_limits)
+    assert limits == [3, 2, 1]
+    assert all(isinstance(key, Integral) for key in limits)
+    data = built.layers[0].data.sort("y")
+    assert data["color"].to_list() == ["red", "green", "green", "blue"]
+    sizes = data["size"].to_list()
+    assert [sizes[0], sizes[-1]] == pytest.approx([1, 6])
+
+
 def test_pyarrow_ordered_dictionary() -> None:
     from plotnine import scale_color_ordinal
 

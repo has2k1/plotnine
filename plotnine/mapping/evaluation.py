@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import numbers
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import narwhals as nw
@@ -15,9 +16,9 @@ from ._eval_environment import Categorical, Categories, factor, reorder
 from ._expression import eval_narwhals, eval_string
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Iterable, Mapping
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._utils.frame import DataFrame, Series
 
     from . import aes
     from ._env import Environment
@@ -109,25 +110,294 @@ def after_scale(x):
     return stage(after_scale=x)
 
 
+@dataclass
+class EvaluatedData:
+    """
+    The data and mapping metadata for one layer in a plot build
+
+    The same instance holds the layer's data throughout the build.
+    Replacing an aesthetic updates its values, categories and literal
+    status together.
+    """
+
+    frame: DataFrame
+    """
+    The layer's current eager Narwhals dataframe
+
+    Before evaluation, expressions refer to source columns. After
+    evaluation, columns have aesthetic names. Statistics and geoms
+    can add further columns as the build proceeds.
+    """
+
+    categories: dict[str, Categories] = field(default_factory=dict)
+    """
+    Declared levels and ordinal status by column name
+
+    Facet margins can add source levels such as `"(all)"`. After
+    evaluation, each categorical aesthetic has its own entry, even
+    when two aesthetics use the same source column. Mapping a column
+    to scale outputs removes its entry.
+    """
+
+    asis: set[str] = field(default_factory=set)
+    """
+    Names of aesthetics marked with `I()` that bypass scales
+
+    A literal geom parameter belongs here even before the geom adds
+    its column. Literal positions represent fractions of the panel
+    until the panel ranges are known.
+    """
+
+    def __deepcopy__(self, memo: dict[Any, Any]) -> EvaluatedData:
+        """
+        Copy the mapping metadata while sharing the current frame
+
+        Parameters
+        ----------
+        memo :
+            Objects already copied during this deep copy.
+
+        Returns
+        -------
+        :
+            A copy with independent `categories` and `asis`. Replacing
+            the frame on either instance leaves the other unchanged.
+        """
+        return EvaluatedData(
+            self.frame, self.categories.copy(), self.asis.copy()
+        )
+
+    def set_frame(
+        self,
+        data: DataFrame,
+        *,
+        replaced: Iterable[str] = (),
+        params: Mapping[str, Any] | None = None,
+    ) -> None:
+        """
+        Replace the frame and keep metadata for unchanged aesthetics
+
+        Filtering or reordering rows preserves the metadata of each
+        surviving column. Removing a column discards its metadata.
+
+        Parameters
+        ----------
+        data :
+            The complete frame after the operation.
+        replaced :
+            Columns that now represent different values under the same
+            name. For example, group identifiers replace the original
+            values of `group`.
+        params :
+            Aesthetic parameters applied by a stat or geom. Each
+            parameter supersedes the previous mapping for its name.
+            Values marked with `I()` remain literal.
+        """
+        retired = set(self.frame.columns).difference(data.columns)
+        retired.update(replaced)
+        if params:
+            retired.update(params)
+        for name in retired:
+            self.categories.pop(name, None)
+        self.asis.difference_update(retired)
+        if params:
+            self.asis.update(ae for ae, v in params.items() if is_asis(v))
+        self.frame = data
+
+    def evaluate(
+        self,
+        aesthetics: Mapping[str, Any],
+        env: Environment,
+        params: Mapping[str, Any],
+    ) -> None:
+        """
+        Replace the source columns with the starting aesthetics
+
+        All expressions see the same input frame. The resulting columns
+        and their categories use aesthetic names, so two mappings of
+        one source column can declare different level orders.
+
+        Parameters
+        ----------
+        aesthetics :
+            Starting expressions or values keyed by aesthetic name.
+        env :
+            Environment that supplies functions and variables referenced
+            by the expressions.
+        params :
+            Aesthetic parameters supplied to the geom. Those marked
+            with `I()` count as literal before the geom adds its defaults.
+
+        Raises
+        ------
+        PlotnineError
+            If a mapping is invalid or its length is incompatible with
+            the layer data.
+        """
+        self.frame, self.asis, self.categories = _evaluate(
+            aesthetics, self.frame, env, self.categories
+        )
+        self.asis.update(ae for ae, value in params.items() if is_asis(value))
+
+    def replace(self, aesthetics: Mapping[str, Any], env: Environment) -> None:
+        """
+        Add or replace aesthetics calculated after the statistic
+
+        All expressions see the frame as it was before any replacements.
+        Each result supplies its own categories and literal status,
+        even when its name and storage dtype are unchanged.
+        Unaffected columns retain their relative order and metadata.
+
+        Parameters
+        ----------
+        aesthetics :
+            Calculated expressions keyed by output aesthetic. An
+            expression can refer to the previous value of its own
+            aesthetic, as in `after_stat("size")`.
+        env :
+            Environment that supplies functions and variables referenced
+            by the expressions.
+
+        Raises
+        ------
+        PlotnineError
+            If a mapping is invalid or its length is incompatible with
+            the computed data.
+        """
+        result, asis, categories = _evaluate(
+            aesthetics, self.frame, env, self.categories
+        )
+        keep = [c for c in self.frame.columns if c not in result.columns]
+        data = nw.concat([self.frame.select(keep), result], how="horizontal")
+        self.set_frame(data, replaced=result.columns)
+        self.asis.update(asis)
+        self.categories.update(categories)
+
+    def transform(
+        self,
+        func: Callable[[DataFrame], DataFrame],
+        names: Iterable[str] | None = None,
+    ) -> None:
+        """
+        Apply a scale transformation to selected non-literal columns
+
+        Literal and unselected columns keep their values and positions.
+        The transformation leaves mapping metadata unchanged.
+
+        Parameters
+        ----------
+        func :
+            Forward or inverse transformation. It receives the selected
+            columns and must return the same columns in the same order
+            with one result per input row.
+        names :
+            Columns to consider. By default, consider every column.
+            Missing names and literal aesthetics are skipped.
+        """
+        if names is None and not self.asis:
+            self.frame = func(self.frame)
+            return
+
+        columns = self.scale_columns(
+            self.frame.columns if names is None else names
+        )
+        if columns:
+            result = func(self.frame.select(columns))
+            self.frame = self.frame.with_columns(result[c] for c in columns)
+
+    def scale_columns(self, names: Iterable[str]) -> list[str]:
+        """
+        Select the requested aesthetics that participate in scaling
+
+        Parameters
+        ----------
+        names :
+            Candidate aesthetic names in the desired order.
+
+        Returns
+        -------
+        :
+            Names present in the frame and absent from `asis`, in the
+            order supplied.
+        """
+        available = set(self.frame.columns) - self.asis
+        return [name for name in names if name in available]
+
+    def column(
+        self, name: str, mask: np.ndarray | None = None
+    ) -> Series | Categorical:
+        """
+        Select column values with their declared categories
+
+        Parameters
+        ----------
+        name :
+            Name of a column in the current frame.
+        mask :
+            One flag per row. Keep rows marked `True` in their original
+            order. By default, keep all rows.
+
+        Returns
+        -------
+        :
+            The selected values with all declared levels in their
+            original order, including levels absent from the selected
+            panel. For a column without declared categories, the result
+            contains just the selected values.
+        """
+        values = self.frame[name]
+        if mask is not None and not mask.all():
+            values = values.filter(
+                frame.series(mask, backend=self.frame.implementation)
+            )
+        if name in self.categories:
+            return Categorical(values, self.categories[name])
+        return values
+
+    def set_mapped(self, mapped: dict[str, Any]) -> None:
+        """
+        Replace input values with scale outputs
+
+        Only the mapped columns lose their input categories. For
+        example, a second position pass sees the numeric positions
+        produced by the first pass. The trained scale retains its
+        limits and labels.
+
+        Parameters
+        ----------
+        mapped :
+            Scale outputs keyed by aesthetic name, with values in the
+            row order of the current frame.
+        """
+        self.frame = frame.assign(self.frame, **mapped)
+        for name in mapped:
+            self.categories.pop(name, None)
+
+
+def as_evaluated(data: DataFrame | EvaluatedData) -> EvaluatedData:
+    """
+    Prepare layer data or a standalone frame for scaling
+
+    Parameters
+    ----------
+    data :
+        The layer's evaluated data or a standalone eager frame.
+
+    Returns
+    -------
+    :
+        The same instance for evaluated data, so a scale's changes
+        remain visible to the layer. A standalone frame is shared with
+        a new instance that starts with empty `categories` and `asis`.
+    """
+    return data if isinstance(data, EvaluatedData) else EvaluatedData(data)
+
+
 def evaluate(
     aesthetics: aes | dict[str, Any], data: DataFrame, env: Environment
 ) -> DataFrame:
     """
-    Evaluate aesthetics
-
-    See `evaluate_aesthetics` for the details.
-    """
-    return evaluate_aesthetics(aesthetics, data, env)[0]
-
-
-def evaluate_aesthetics(
-    aesthetics: aes | dict[str, Any],
-    data: DataFrame,
-    env: Environment,
-    sources: Mapping[str, Categories] | None = None,
-) -> tuple[DataFrame, set[str], dict[str, Categories]]:
-    """
-    Evaluate aesthetics
+    Evaluate aesthetic expressions against a common input frame
 
     Parameters
     ----------
@@ -140,18 +410,17 @@ def evaluate_aesthetics(
         aesthetic expressions.
     env :
         Environment in which the aesthetics are evaluated.
-    sources :
-        Categories of input columns after faceting or statistics.
 
     Returns
     -------
     data :
         Eager Narwhals dataframe with one column per evaluated aesthetic.
-    asis :
-        The aesthetics whose values are literal, i.e. they were
-        marked with `I()`.
-    categories :
-        Levels and ordinal status by output aesthetic.
+
+    Raises
+    ------
+    PlotnineError
+        If a mapping is invalid or its length is incompatible with the
+        input data.
 
     Notes
     -----
@@ -173,13 +442,59 @@ def evaluate_aesthetics(
     >>> df = pd.DataFrame({'x': range(1, 6)})
     >>> df = nw.from_native(df, eager_only=True)
     >>> aesthetics = {'y': 'x**var1'}
-    >>> evaluate_aesthetics(aesthetics, df, env)[0].to_native()
+    >>> evaluate(aesthetics, df, env).to_native()
         y
     0   1
     1   4
     2   9
     3  16
     4  25
+    """
+    return _evaluate(aesthetics, data, env)[0]
+
+
+def _evaluate(
+    aesthetics: Mapping[str, Any],
+    data: DataFrame,
+    env: Environment,
+    sources: Mapping[str, Categories] | None = None,
+) -> tuple[DataFrame, set[str], dict[str, Categories]]:
+    """
+    Evaluate a set of mappings and collect metadata by output name
+
+    Parameters
+    ----------
+    aesthetics :
+        Aesthetic names paired with column names, expressions, sequences
+        or single values. Each expression sees the same input columns.
+    data :
+        Frame that supplies the source columns and determines the
+        backend of the result.
+    env :
+        Environment that supplies caller variables and functions for
+        string expressions.
+    sources :
+        Declared categories by input column. Direct mappings inherit
+        these categories. Expressions using `factor` or `reorder` can
+        use the original keys to define their own levels.
+
+    Returns
+    -------
+    result :
+        One column per aesthetic, in mapping order. Single values
+        expand to the number of rows in the input when it has rows.
+    asis :
+        Names of results marked with `I()`. The corresponding columns
+        contain the unwrapped values.
+    categories :
+        Levels and ordinal status of each categorical result, keyed by
+        aesthetic name.
+
+    Raises
+    ------
+    PlotnineError
+        If a mapping is invalid or the results cannot be combined into
+        columns of equal length.
     """
     env = env.with_outer_namespace(EVAL_ENVIRONMENT)
 

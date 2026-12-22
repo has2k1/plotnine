@@ -200,7 +200,7 @@ class guide_legend(guide):
             }
 
             try:
-                data = l.use_defaults(data, aes_modifiers)
+                data = l.geom.use_defaults(data, aes_modifiers)
             except PlotnineError:
                 warn(
                     "Failed to apply `after_scale` modifications to the "
@@ -209,7 +209,7 @@ class guide_legend(guide):
                     "https://github.com/has2k1/plotnine/issues",
                     PlotnineWarning,
                 )
-                data = l.use_defaults(data, {})
+                data = l.geom.use_defaults(data, {})
 
             # override.aes in guide_legend manually changes the geom
             data = frame.assign(

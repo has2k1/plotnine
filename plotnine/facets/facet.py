@@ -288,22 +288,20 @@ class facet:
         # loop over each layer, training x and y scales in turn
         for layer in layers:
             data = layer.data
-            columns = set(data.columns)
-            asis = layer.asis
             match_id = match(frame.as_numpy(data["PANEL"]), layout_panels)
             if panel_scales_x:
-                x_aes = set(panel_scales_x[0].aesthetics)
-                x_vars = list((x_aes & columns) - asis)
-                # the scale index for each data point
-                SCALE_X = layout_scale_x[match_id].tolist()
-                panel_scales_x.train(data, x_vars, SCALE_X, layer.categories)
+                panel_scales_x.train(
+                    layer.evaluated,
+                    panel_scales_x[0].aesthetics,
+                    layout_scale_x[match_id],
+                )
 
             if panel_scales_y:
-                y_aes = set(panel_scales_y[0].aesthetics)
-                y_vars = list((y_aes & columns) - asis)
-                # the scale index for each data point
-                SCALE_Y = layout_scale_y[match_id].tolist()
-                panel_scales_y.train(data, y_vars, SCALE_Y, layer.categories)
+                panel_scales_y.train(
+                    layer.evaluated,
+                    panel_scales_y[0].aesthetics,
+                    layout_scale_y[match_id],
+                )
 
         return self
 

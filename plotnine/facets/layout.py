@@ -79,8 +79,8 @@ class Layout:
         # Map the data to the panels
         try:
             for layer, ldata in zip(layers, data):
-                self.facet._layer_categories = layer.categories
-                layer.data = self.facet.map(ldata, self.layout)
+                self.facet._layer_categories = layer.evaluated.categories
+                layer.evaluated.set_frame(self.facet.map(ldata, self.layout))
         finally:
             self.facet._layer_categories = None
 
@@ -120,35 +120,25 @@ class Layout:
         """
         _layout = self.layout
         layout_panels = _layout["PANEL"].to_list()
+        layout_scale_x = _layout["SCALE_X"].to_numpy()
+        layout_scale_y = _layout["SCALE_Y"].to_numpy()
 
         for layer in layers:
             data = layer.data
-            columns = set(data.columns)
-            asis = layer.asis
             match_id = match(frame.as_numpy(data["PANEL"]), layout_panels)
             if self.panel_scales_x:
-                x_vars = list(
-                    (set(self.panel_scales_x[0].aesthetics) & columns) - asis
+                self.panel_scales_x.map(
+                    layer.evaluated,
+                    self.panel_scales_x[0].aesthetics,
+                    layout_scale_x[match_id],
                 )
-                SCALE_X = _layout["SCALE_X"].to_numpy()[match_id].tolist()
-                data = self.panel_scales_x.map(
-                    data, x_vars, SCALE_X, layer.categories
-                )
-                for ae in x_vars:
-                    layer.categories.pop(ae, None)
 
             if self.panel_scales_y:
-                y_vars = list(
-                    (set(self.panel_scales_y[0].aesthetics) & columns) - asis
+                self.panel_scales_y.map(
+                    layer.evaluated,
+                    self.panel_scales_y[0].aesthetics,
+                    layout_scale_y[match_id],
                 )
-                SCALE_Y = _layout["SCALE_Y"].to_numpy()[match_id].tolist()
-                data = self.panel_scales_y.map(
-                    data, y_vars, SCALE_Y, layer.categories
-                )
-                for ae in y_vars:
-                    layer.categories.pop(ae, None)
-
-            layer.data = data
 
     def get_scales(self, i: int) -> pos_scales:
         """
@@ -224,7 +214,7 @@ class Layout:
             List of layers
         """
         for layer in layers:
-            layer.data = self.facet.finish_data(layer.data, self)
+            layer.evaluated.set_frame(self.facet.finish_data(layer.data, self))
 
     def check_layout(self):
         required = {"PANEL", "SCALE_X", "SCALE_Y"}
