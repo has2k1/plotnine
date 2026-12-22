@@ -17,9 +17,13 @@ from .stat import as_frame_of, stat
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from typing import Any
+    from typing import Any, TypeVar
+
+    from narwhals.typing import IntoDataFrame
 
     from plotnine._utils.frame import DataFrame, Series
+
+    T = TypeVar("T")
 
 
 def bootstrap_statistics(
@@ -176,7 +180,7 @@ function_dict = {
 }
 
 
-def _call(fun: Callable[..., Any], y: Series, kwargs: dict[str, Any]) -> Any:
+def _call(fun: Callable[..., T], y: Series, kwargs: dict[str, Any]) -> T:
     """
     Call a summary function
 
@@ -191,15 +195,22 @@ def _call(fun: Callable[..., Any], y: Series, kwargs: dict[str, Any]) -> Any:
         return fun(frame.to_numpy(y), **kwargs)
 
 
-def make_summary_fun(fun_data, fun_y, fun_ymin, fun_ymax, fun_args):
+def make_summary_fun(
+    fun_data: str | Callable[..., DataFrame | IntoDataFrame] | None,
+    fun_y: Callable[..., Any] | None,
+    fun_ymin: Callable[..., Any] | None,
+    fun_ymax: Callable[..., Any] | None,
+    fun_args: dict[str, Any],
+) -> Callable[[DataFrame], DataFrame]:
     """
     Make summary function
 
     The summary functions get the native series of the `y` values,
     e.g. a pandas series when the data is a pandas dataframe.
     """
-    if isinstance(fun_data, str):
-        fun_data = function_dict[fun_data]
+    summary = (
+        function_dict[fun_data] if isinstance(fun_data, str) else fun_data
+    )
 
     if any([fun_y, fun_ymin, fun_ymax]):
 
@@ -216,11 +227,11 @@ def make_summary_fun(fun_data, fun_y, fun_ymin, fun_ymax, fun_args):
                 d["ymax"] = [_call(fun_ymax, df["y"], kwargs)]
             return frame.frame_like(df, d)
 
-    elif fun_data:
-        kwargs = get_valid_kwargs(fun_data, fun_args)
+    elif summary:
+        kwargs = get_valid_kwargs(summary, fun_args)
 
         def func(df: DataFrame) -> DataFrame:
-            return as_frame_of(_call(fun_data, df["y"], kwargs), df)
+            return as_frame_of(_call(summary, df["y"], kwargs), df)
 
     else:
         raise ValueError(f"Bad value for function fun_data={fun_data}")

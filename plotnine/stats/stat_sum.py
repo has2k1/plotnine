@@ -1,6 +1,6 @@
 import narwhals as nw
 
-from .._utils import frame, groupby_apply
+from .._utils import frame
 from ..doctools import document
 from ..mapping.aes import ALL_AESTHETICS
 from ..mapping.evaluation import after_stat
@@ -48,7 +48,7 @@ class stat_sum(stat):
         by = [c for c in data.columns if c in s and c != "weight"]
 
         # Do a weighted count
-        counts = groupby_apply(
+        counts = frame.group_apply(
             data,
             by,
             lambda df: df.head(1).with_columns(n=nw.lit(df["weight"].sum())),

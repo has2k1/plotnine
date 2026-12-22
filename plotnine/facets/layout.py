@@ -58,7 +58,7 @@ class Layout:
         column `PANEL` that indicates the panel onto which each
         data row/item will be plotted.
         """
-        data = [frame.to_frame(l.data) for l in layers]
+        data = [l.data for l in layers]
 
         # setup facets
         self.facet = plot.facet
@@ -72,17 +72,15 @@ class Layout:
 
         # Generate panel layout
         data = self.facet.setup_data(data)
-        self.layout = frame.to_frame(
-            self.facet.compute_layout(data, plot.scales)
-        )
-        self.layout = frame.to_frame(self.coord.setup_layout(self.layout))
+        self.layout = self.facet.compute_layout(data, plot.scales)
+        self.layout = self.coord.setup_layout(self.layout)
         self.check_layout()
 
         # Map the data to the panels
         try:
             for layer, ldata in zip(layers, data):
                 self.facet._layer_categories = layer.categories
-                layer.data = frame.to_frame(self.facet.map(ldata, self.layout))
+                layer.data = self.facet.map(ldata, self.layout)
         finally:
             self.facet._layer_categories = None
 
@@ -125,7 +123,7 @@ class Layout:
 
         for layer in layers:
             data = layer.data
-            columns = set(frame.to_frame(data).columns)
+            columns = set(data.columns)
             asis = layer.asis
             match_id = match(frame.as_numpy(data["PANEL"]), layout_panels)
             if self.panel_scales_x:

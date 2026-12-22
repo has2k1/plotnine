@@ -13,7 +13,6 @@ import narwhals as nw
 import numpy as np
 
 from ._utils import array_kind, check_required_aesthetics, frame, ninteraction
-from ._utils.frame import native_io
 from ._utils.registry import Registry
 from .exceptions import PlotnineError
 from .mapping._asis import is_asis
@@ -329,7 +328,7 @@ class layer:
         Transformations like 'factor(cyl)' and other
         expression evaluation are  made in here
         """
-        data = frame.to_frame(self.data)
+        data = self.data
         evaled, asis, self.categories = evaluate_aesthetics(
             self.mapping._starting, data, plot.environment, self.categories
         )
@@ -360,15 +359,14 @@ class layer:
         """
         Compute & return statistics for this layer
         """
-        data = frame.to_frame(self.data)
+        data = self.data
         if not len(data):
             return
 
         self.stat.setup_params(data)
         data = self.stat.use_defaults(data)
         data = self.stat.setup_data(data)
-        data = self.stat.compute_layer(data, layout)
-        self.data = frame.to_frame(data)
+        self.data = self.stat.compute_layer(data, layout)
 
     def map_statistic(self, plot: ggplot):
         """
@@ -411,14 +409,14 @@ class layer:
         """
         Prepare/modify data for plotting
         """
-        data = frame.to_frame(self.data)
+        data = self.data
         if len(data) == 0:
             return
 
         self.geom.params["stat_params"] = self.stat.params
         self.geom.setup_params(data)
         self.geom.setup_aes_params(data)
-        data = frame.to_frame(self.geom.setup_data(data))
+        data = self.geom.setup_data(data)
 
         check_required_aesthetics(
             self.geom.REQUIRED_AES,
@@ -435,14 +433,13 @@ class layer:
         This is in concert with the other objects in the panel depending
         on the position class of the geom
         """
-        data = frame.to_frame(self.data)
+        data = self.data
         if len(data) == 0:
             return
 
         params = self.position.setup_params(data)
         data = self.position.setup_data(data, params)
-        data = self.position.compute_layer(data, params, layout)
-        self.data = frame.to_frame(data)
+        self.data = self.position.compute_layer(data, params, layout)
 
     def resolve_asis_positions(self, layout: Layout, coord: coord):
         """
@@ -456,7 +453,7 @@ class layer:
             Coordinate system that converts panel ranges to the
             unflipped, untransformed data coordinates in the columns.
         """
-        data = frame.to_frame(self.data)
+        data = self.data
         if not len(data):
             return
 
@@ -497,11 +494,8 @@ class layer:
         coord : coord
             Type of coordinate axes
         """
-        data = frame.to_frame(self.geom.handle_na(frame.to_frame(self.data)))
-        self.data = data
-        # At this point each layer must have the data
-        # that is created by the plot build process
-        self.geom.draw_layer(data, layout, coord)
+        self.data = self.geom.handle_na(self.data)
+        self.geom.draw_layer(self.data, layout, coord)
 
     def use_defaults(
         self,
@@ -520,9 +514,8 @@ class layer:
             Expression to evaluate and replace aesthetics in
             the data.
         """
-        data = frame.to_frame(data)
         old_columns = set(data.columns)
-        data = frame.to_frame(self.geom.use_defaults(data, aes_modifiers))
+        data = self.geom.use_defaults(data, aes_modifiers)
         if scales is not None:
             # The default aesthetics and the aesthetic parameters are
             # specified in userspace. When we add them we have to
@@ -533,9 +526,7 @@ class layer:
                 if c not in old_columns and c not in self.asis
             ]
             if new_columns:
-                transformed = frame.to_frame(
-                    scales.transform_df(data.select(new_columns))
-                )
+                transformed = scales.transform_df(data.select(new_columns))
                 data = data.with_columns(transformed[c] for c in new_columns)
         return data
 
@@ -543,8 +534,7 @@ class layer:
         """
         Prepare/modify data for plotting
         """
-        data = self.stat.finish_layer(frame.to_frame(self.data))
-        self.data = frame.to_frame(data)
+        self.data = self.stat.finish_layer(self.data)
 
     def update_labels(self, labels: labels_view):
         """
@@ -558,7 +548,9 @@ class layer:
         labels.add_defaults(self.mapping.labels)
         labels.add_defaults(make_labels(self.stat.DEFAULT_AES))
 
-    def _apply_scales(self, func: Callable[[Any], Any]) -> DataFrame:
+    def _apply_scales(
+        self, func: Callable[[DataFrame], DataFrame]
+    ) -> DataFrame:
         """
         Apply a function of the scales to the data that is not literal
 
@@ -571,12 +563,12 @@ class layer:
             A function that takes a dataframe and returns a dataframe
             with the same number of rows, e.g. `scales.transform_df`.
         """
-        data = frame.to_frame(self.data)
+        data = self.data
         asis = [c for c in data.columns if c in self.asis]
         if not asis:
-            return frame.to_frame(func(data))
+            return func(data)
 
-        result = frame.to_frame(func(data.drop(*asis)))
+        result = func(data.drop(*asis))
         result = nw.concat([result, data.select(asis)], how="horizontal")
         order = [c for c in data.columns if c in result.columns]
         order += [c for c in result.columns if c not in order]
@@ -685,7 +677,7 @@ class Layers(list[layer]):
 
     def train(self, scales: Scales):
         for l in self:
-            data = frame.to_frame(l.data)
+            data = l.data
             scales.train_df(
                 data.drop(*(l.asis & set(data.columns))),
                 categories=l.categories,
@@ -726,7 +718,6 @@ class GeneratedData:
         return frame.frame_like(frame.wrap(data), self.columns).to_native()
 
 
-@native_io
 def add_group(data: DataFrame) -> DataFrame:
     """
     Add group to the dataframe
@@ -757,7 +748,6 @@ def add_group(data: DataFrame) -> DataFrame:
     return frame.assign(data, group=group)
 
 
-@native_io
 def discrete_columns(df: DataFrame, ignore: Sequence[str]) -> Sequence[str]:
     """
     Return a list of the discrete columns in the dataframe

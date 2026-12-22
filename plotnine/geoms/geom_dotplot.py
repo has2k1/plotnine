@@ -6,7 +6,7 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, groupby_apply, resolution, to_rgba
+from .._utils import frame, resolution, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .geom import geom
@@ -147,7 +147,7 @@ class geom_dotplot(geom):
 
         # Within each x, or x+group, set countidx=1,2,3, and set
         # stackpos according to stack function
-        data = groupby_apply(data, groupvars, func)
+        data = frame.group_apply(data, groupvars, func)
 
         # Set the bounding boxes for the dots
         if sp["binaxis"] == "x":
@@ -182,7 +182,7 @@ class geom_dotplot(geom):
                     ymax=y.max() + half_binwidth,
                 )
 
-            data = groupby_apply(data, "group", func)
+            data = frame.group_apply(data, "group", func)
             x, width = nw.col("x"), nw.col("width")
             data = data.with_columns(
                 xmin=x + width * stackaxismin,

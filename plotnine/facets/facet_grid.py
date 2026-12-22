@@ -13,7 +13,6 @@ from .._utils import (
     match,
     ninteraction,
 )
-from .._utils.frame import native_io
 from ..exceptions import PlotnineError
 from .facet import (
     add_missing_facets,
@@ -266,7 +265,6 @@ class facet_grid(facet):
         self.ncol = int(layout["COL"].max())
         return layout
 
-    @native_io
     def map(self, data: DataFrame, layout: DataFrame) -> DataFrame:
         if not len(data):
             return frame.assign(

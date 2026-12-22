@@ -5,7 +5,7 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import frame, groupby_apply, normalise_random_state
+from .._utils import frame, normalise_random_state
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from ..scales.scale_discrete import scale_discrete
@@ -153,7 +153,7 @@ class stat_summary_bin(stat):
             return frame.assign(func(data), bin=data["bin"].item(0))
 
         # This is a plyr::ddply
-        out = groupby_apply(data, "bin", func_wrapper)
+        out = frame.group_apply(data, "bin", func_wrapper)
         centers = (breaks[:-1] + breaks[1:]) * 0.5
         bin = frame.to_numpy(out["bin"]).astype(int)
         if isinstance(scales.x, scale_discrete):

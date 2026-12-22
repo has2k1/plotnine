@@ -7,7 +7,7 @@ import narwhals as nw
 import numpy as np
 from mizani.utils import min_max
 
-from .._utils import frame, groupby_apply, is_scalar
+from .._utils import frame, is_scalar
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .contours import contour_breaks, contour_lines, xyz_to_grid
@@ -196,7 +196,7 @@ class stat_density_2d(stat):
             params["binwidth"],
             params["breaks"],
         )
-        return groupby_apply(
+        return frame.group_apply(
             data, ["PANEL", "group"], self._contour_group, breaks
         )
 

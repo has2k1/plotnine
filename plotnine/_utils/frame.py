@@ -1,12 +1,10 @@
 """
-Dataframe helpers that work with any backend supported by narwhals
+Dataframe operations for eager Narwhals backends
 
-Internally, plotnine passes around eager narwhals dataframes. The
-user's dataframe library (pandas, polars, ...) is the backend of those
-dataframes and plotnine never converts between backends. The helpers
-in this module fill the gaps between what plotnine needs and what the
-narwhals API offers, and they smooth over differences between the
-backends, e.g. null vs NaN and the order of groups.
+Each layer keeps its own backend. Convert shared facet data and
+results from extensions to the layer's backend before combining them
+with layer data. These helpers also handle differences in missing
+values and group order across backends.
 """
 
 from __future__ import annotations
@@ -903,69 +901,6 @@ def to_numpy(s: Series) -> np.ndarray:
     if s.dtype.is_float() and s.null_count():
         s = s.fill_null(float("nan"))
     return s.to_numpy()
-
-
-def _is_native(obj: Any) -> bool:
-    if isinstance(obj, (nw.DataFrame, nw.Series)):
-        return False
-    try:
-        nw.from_native(obj, eager_only=True, allow_series=True)
-    except TypeError:
-        return False
-    return True
-
-
-def _to_nw(obj: Any) -> tuple[Any, bool]:
-    if isinstance(obj, (list, tuple)) and obj and all(map(_is_native, obj)):
-        return type(obj)(_to_nw(o)[0] for o in obj), True
-    if _is_native(obj):
-        if (pd := get_pandas()) is not None and isinstance(obj, pd.DataFrame):
-            return to_frame(obj), True
-        return nw.from_native(obj, eager_only=True, allow_series=True), True  # pyright: ignore[reportCallIssue,reportArgumentType]
-    return obj, False
-
-
-def _to_native(obj: Any) -> Any:
-    if isinstance(obj, (nw.DataFrame, nw.Series)):
-        return obj.to_native()
-    if isinstance(obj, (list, tuple)) and any(
-        isinstance(o, (nw.DataFrame, nw.Series)) for o in obj
-    ):
-        return type(obj)(_to_native(o) for o in obj)
-    return obj
-
-
-def native_io(func: Callable[..., Any]) -> Callable[..., Any]:
-    """
-    Let a function that works with narwhals objects accept native ones
-
-    Native dataframe & series arguments are converted to narwhals,
-    and if any argument was native, the narwhals return values are
-    converted back to native objects.
-
-    plotnine works with narwhals dataframes, but code outside plotnine
-    (e.g. extensions) may call these functions with the dataframes of
-    the user's library. e.g. a pandas dataframe in gives a pandas
-    dataframe out.
-    """
-    from functools import wraps
-
-    @wraps(func)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        any_native = False
-        new_args = []
-        for a in args:
-            a, was_native = _to_nw(a)
-            any_native |= was_native
-            new_args.append(a)
-        for k, v in kwargs.items():
-            kwargs[k], was_native = _to_nw(v)
-            any_native |= was_native
-
-        result = func(*new_args, **kwargs)
-        return _to_native(result) if any_native else result
-
-    return wrapper
 
 
 def is_native_series(obj: Any) -> bool:

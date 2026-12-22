@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING, cast
 
 import narwhals as nw
 
-from .._utils import frame
 from ..iapi import labels_view, panel_ranges, panel_view
 from .coord_cartesian import coord_cartesian
 
@@ -96,21 +95,14 @@ def flip_labels(obj: THasLabels) -> THasLabels:
         Object with labels to rename
     """
 
-    def flip(label: str) -> str:
-        if label.startswith("x"):
-            return "y" + label[1:]
-        elif label.startswith("y"):
-            return "x" + label[1:]
-        return label
-
     if isinstance(obj, (labels_view, panel_view)):
         obj.x, obj.y = obj.y, obj.x  # type: ignore
-    elif isinstance(obj, nw.DataFrame) or frame.is_frame(obj):
-        df = frame.to_frame(obj)
-        df = df.rename({c: flip(c) for c in df.columns if flip(c) != c})
-        return cast(
-            "THasLabels",
-            df if isinstance(obj, nw.DataFrame) else df.to_native(),
-        )
+        return obj
 
-    return obj
+    names = {}
+    for col in obj.columns:
+        if col.startswith("x"):
+            names[col] = "y" + col[1:]
+        elif col.startswith("y"):
+            names[col] = "x" + col[1:]
+    return cast("THasLabels", obj.rename(names))

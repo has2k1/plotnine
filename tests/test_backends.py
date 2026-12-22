@@ -9,6 +9,7 @@ check that plots with the data of other libraries can be drawn.
 from collections.abc import Callable
 from math import nan
 
+import narwhals as nw
 import pytest
 
 from plotnine import (
@@ -25,6 +26,7 @@ from plotnine import (
     ggplot,
 )
 from plotnine.data import load_dataset
+from plotnine.iapi import pos_scales
 
 pa = pytest.importorskip("pyarrow")
 pytest.importorskip("polars")
@@ -111,6 +113,55 @@ def make_frame(request: pytest.FixtureRequest) -> Callable:
         "polars": pl.DataFrame,
         "pyarrow": pa.table,
     }[request.param]
+
+
+def test_scale_map_native_index(make_frame: Callable) -> None:
+    from plotnine import scale_x_continuous
+    from plotnine.scales.scales import Scales
+
+    df = make_frame({"x": [1, 2], "idx": [1, 1]})
+    scales = Scales([scale_x_continuous(limits=(0, 3))])
+    mapped = scales.map(nw.from_native(df, eager_only=True), ["x"], df["idx"])
+    assert isinstance(mapped, nw.DataFrame)
+    assert isinstance(mapped.to_native(), type(df))
+    assert mapped["x"].to_list() == [1, 2]
+
+
+@pytest.mark.pandas_only
+def test_mixed_layer_backends() -> None:
+    import pandas as pd
+    import polars as pl
+
+    from plotnine.stats.stat import stat
+
+    inputs = []
+
+    class stat_double(stat):
+        def compute_group(
+            self, data: nw.DataFrame, scales: pos_scales
+        ) -> pd.DataFrame:
+            assert isinstance(data, nw.DataFrame)
+            inputs.append(type(data.to_native()))
+            return data.with_columns(nw.col("y") * 2).to_pandas()
+
+    values = {"x": [1, 2], "y": [3, 4], "facet": ["b", "a"]}
+    frames = [pd.DataFrame(values), pl.DataFrame(values), pa.table(values)]
+    p = ggplot(mapping=aes("x", "y")) + facet_wrap("facet")
+    for df in frames:
+        p += geom_point(data=df, stat=stat_double)
+
+    built = p.build()
+    assert inputs == [type(df) for df in frames for _ in range(2)]
+    expected = [(1, 6, 2), (2, 8, 1)]
+    for i, df in enumerate(frames):
+        data = built.layers[i].data
+        assert isinstance(data, nw.DataFrame)
+        assert isinstance(data.to_native(), type(df))
+        assert data.sort("x").select("x", "y", "PANEL").rows() == expected
+        native = p.layer_data(i)
+        assert isinstance(native, type(df))
+        result = nw.from_native(native, eager_only=True)
+        assert result.sort("x").select("x", "y", "PANEL").rows() == expected
 
 
 def test_generated_line_before_layer_data() -> None:

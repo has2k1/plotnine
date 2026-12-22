@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Any, cast, overload
 from warnings import warn
 
 from ._utils import (
-    frame,
     from_inches,
     get_save_format,
     is_data_like,
@@ -919,7 +918,7 @@ class ggplot:
             It is a dataframe of the same library (e.g. pandas or
             polars) as the data of the layer.
         """
-        return frame.to_frame(self.build().layers[i].data).to_native()
+        return self.build().layers[i].data.to_native()
 
 
 ggsave = ggplot.save

@@ -8,7 +8,7 @@ import narwhals as nw
 import numpy as np
 
 from .._utils import frame
-from .._utils.frame import is_native_series, native_io
+from .._utils.frame import is_native_series
 from ..exceptions import PlotnineError
 from ._asis import I, is_asis
 from ._eval_environment import Categorical, Categories, factor, reorder
@@ -109,7 +109,6 @@ def after_scale(x):
     return stage(after_scale=x)
 
 
-@native_io
 def evaluate(
     aesthetics: aes | dict[str, Any], data: DataFrame, env: Environment
 ) -> DataFrame:

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, cast
 
@@ -17,12 +16,15 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     import statsmodels.api as sm
+    from narwhals.typing import IntoDataFrame
 
     from plotnine._utils.frame import DataFrame
-    from plotnine.typing import FloatArray
+    from plotnine.typing import FloatArray, FloatArrayLike
 
 
-def predictdf(data, xseq, params) -> DataFrame:
+def predictdf(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Make prediction on the data
 
@@ -42,14 +44,15 @@ def predictdf(data, xseq, params) -> DataFrame:
         "gpr": gpr,
     }
 
-    method = cast("str | Callable[..., DataFrame]", params["method"])
+    method: str | Callable[..., DataFrame | IntoDataFrame] = params["method"]
 
     if isinstance(method, str):
         try:
-            method = methods[method]
+            smoother = methods[method]
         except KeyError as e:
             msg = f"Method should be one of {list(methods.keys())}"
             raise PlotnineError(msg) from e
+        return smoother(data, xseq, params)
 
     if not callable(method):
         msg = (
@@ -58,8 +61,9 @@ def predictdf(data, xseq, params) -> DataFrame:
         )
         raise PlotnineError(msg)
 
-    if method in methods.values():
-        return method(data, xseq, params)
+    for smoother in methods.values():
+        if method is smoother:
+            return smoother(data, xseq, params)
 
     # A method from the user gets a native dataframe
     return as_frame_of(method(data.to_native(), xseq, params), data)

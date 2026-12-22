@@ -196,12 +196,16 @@ title: Changelog
   previous alignment by index label, use `series.reindex(df.index)`
   before mapping.
 
-- The methods of stats, geoms, positions, facets and coordinate systems
-  that get data now get [narwhals dataframes](https://narwhals-dev.github.io/narwhals/api-reference/dataframe/),
-  and they should return narwhals dataframes. If you have written an
-  extension that uses the pandas API on the data, use the narwhals API
-  instead, or convert with `data.to_native()` (which gives the dataframe
-  of the library of the plot data) and `narwhals.from_native()`.
+- Methods of stats, geoms, positions, facets and coordinate systems now
+  receive eager [Narwhals dataframes](https://narwhals-dev.github.io/narwhals/api-reference/dataframe/).
+  Return an eager Narwhals dataframe when transforming data. When calling
+  internal helpers directly, pass eager Narwhals dataframes too.
+  Use `data.to_native()` to work with the layer's dataframe library and
+  `narwhals.from_native(data, eager_only=True)` to wrap the result.
+
+  Custom stats can also return native dataframes from `compute_group`
+  and `compute_panel`. Plotnine converts each result to the layer's
+  backend before combining groups or panels.
 
   - `geom.draw_legend` and `geom.legend_key_size` get the row of the
     legend data as a dict.

@@ -8,7 +8,6 @@ import narwhals as nw
 import numpy as np
 
 from .._utils import frame, join_keys, match
-from .._utils.frame import native_io
 from ..exceptions import PlotnineError, PlotnineWarning
 from .facet import (
     add_missing_facets,
@@ -184,7 +183,6 @@ class facet_wrap(facet):
             AXIS_Y_SEC=flags(y_sec_idx, self.free["y"]),
         )
 
-    @native_io
     def map(self, data: DataFrame, layout: DataFrame) -> DataFrame:
         if not len(data):
             return frame.assign(

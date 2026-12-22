@@ -6,7 +6,7 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, groupby_apply
+from .._utils import frame
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.evaluation import after_stat
@@ -142,7 +142,7 @@ class stat_bindot(stat):
                 newdata[col]
                 for col in ("bin", "binwidth", "weight", "bincenter")
             )
-        return super().compute_panel(data, scales)
+        return self._compute_groups(data, scales)
 
     def compute_group(self, data, scales):
         params = self.params
@@ -217,7 +217,7 @@ class stat_bindot(stat):
                 )
 
             # plyr::ddply + plyr::summarize
-            data = groupby_apply(data, "bincenter", func)
+            data = frame.group_apply(data, "bincenter", func)
 
             if data["count"].sum() != 0:
                 count = nw.col("count").fill_null(0)

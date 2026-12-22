@@ -11,7 +11,6 @@ from .._utils import (
     check_required_aesthetics,
     data_mapping_as_kwargs,
     frame,
-    groupby_apply,
     remove_missing,
     uniquecols,
 )
@@ -20,6 +19,8 @@ from ..layer import layer
 from ..mapping import aes
 
 if typing.TYPE_CHECKING:
+    from narwhals.typing import IntoDataFrame
+
     from plotnine import ggplot
     from plotnine._utils.frame import DataFrame
     from plotnine.facets.layout import Layout
@@ -310,44 +311,43 @@ class stat(ABC, metaclass=Register):
             finite=True,
         )
 
-        def fn(pdata):
-            """
-            Compute function helper
-            """
-            # Given data belonging to a specific panel, grab
-            # the corresponding scales and call the method
-            # that does the real computation
-            if len(pdata) == 0:
-                return pdata
+        def compute_panel(pdata: DataFrame) -> DataFrame:
             pscales = layout.get_scales(pdata["PANEL"].item(0))
             return as_frame_of(self.compute_panel(pdata, pscales), pdata)
 
-        return groupby_apply(data, "PANEL", fn)
+        return frame.group_apply(data, "PANEL", compute_panel)
 
-    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
+    def compute_panel(
+        self, data: DataFrame, scales: pos_scales
+    ) -> DataFrame | IntoDataFrame:
         """
-        Calculate the statistics for all the groups
+        Calculate statistics for one panel
 
-        Return the results in a single dataframe.
-
-        This is a default function that can be overridden
-        by individual stats
+        By default, compute each group separately and combine the results.
+        Override this method for statistics that need the whole panel.
+        Custom stats may return a native dataframe.
 
         Parameters
         ----------
         data :
-            data for the computing
+            Data for all groups in the panel.
         scales :
-            x (``scales.x``) and y (``scales.y``) scale objects.
-            The most likely reason to use scale information is
-            to find out the physical size of a scale. e.g.
+            Position scales for the panel. Use `scales.x.dimension()`
+            or `scales.y.dimension()` to get the range of a scale.
+        """
+        return self._compute_groups(data, scales)
 
-            ```python
-            range_x = scales.x.dimension()
-            ```
-        params :
-            The parameters for the stat. It includes default
-            values if user did not set a particular parameter.
+    def _compute_groups(
+        self, data: DataFrame, scales: pos_scales
+    ) -> DataFrame:
+        """
+        Compute statistics for each group in a panel and combine the results
+
+        Use this in `compute_panel` when a calculation depends on the
+        results for all groups, such as scaling violin widths across a
+        panel. The combined result is always an eager Narwhals dataframe
+        on the layer's backend, even when `compute_group` returns a
+        native dataframe.
         """
         if not len(data):
             return frame.empty_like(data)
@@ -363,33 +363,25 @@ class stat(ABC, metaclass=Register):
         )
         if dropped:
             warn(DROPPED_TPL.format(dropped=dropped))
-        # Note: If the data coming in has columns with non-unique
-        # values with-in group(s), this implementation loses the
-        # columns. Individual stats may want to do some preparation
-        # before then fall back on this implementation or override
-        # it completely.
         return stats
 
-    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
+    def compute_group(
+        self, data: DataFrame, scales: pos_scales
+    ) -> DataFrame | IntoDataFrame:
         """
-        Calculate statistics for the group
+        Calculate statistics for one group
 
-        All stats should implement this method
+        Custom stats may return a native dataframe. Columns that are
+        constant within the group carry over to the result unless the
+        stat supplies new values for them.
 
         Parameters
         ----------
         data :
-            Data for a group
+            Data for one group in the panel.
         scales :
-            x (``scales.x``) and y (``scales.y``) scale objects.
-            The most likely reason to use scale information is
-            to find out the physical size of a scale. e.g.
-
-            ```python
-            range_x = scales.x.dimension()
-            ```
-        params :
-            Parameters
+            Position scales for the panel. Use `scales.x.dimension()`
+            or `scales.y.dimension()` to get the range of a scale.
         """
         msg = "{} should implement this method."
         raise NotImplementedError(msg.format(self.__class__.__name__))
@@ -412,11 +404,10 @@ class stat(ABC, metaclass=Register):
         return other
 
 
-def as_frame_of(result: Any, data: DataFrame) -> DataFrame:
+def as_frame_of(
+    result: DataFrame | IntoDataFrame, data: DataFrame
+) -> DataFrame:
     """
-    Make the result of a computation a dataframe of the same library
-
-    Stats (e.g. those in other packages) may return dataframes of
-    another library.
+    Convert a stat or callback result to the input dataframe's backend
     """
     return frame.convert(frame.to_frame(result), data.implementation)

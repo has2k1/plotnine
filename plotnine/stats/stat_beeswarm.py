@@ -128,7 +128,7 @@ class stat_beeswarm(stat):
     def compute_panel(self, data, scales):
         params = self.params
         maxwidth = params["maxwidth"]
-        data = super().compute_panel(data, scales)
+        data = self._compute_groups(data, scales)
 
         if not len(data):
             return data

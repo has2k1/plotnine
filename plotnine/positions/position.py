@@ -8,8 +8,7 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import check_required_aesthetics, frame, groupby_apply
-from .._utils.frame import native_io
+from .._utils import check_required_aesthetics, frame
 from .._utils.registry import Register
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.aes import X_AESTHETICS, Y_AESTHETICS
@@ -74,7 +73,7 @@ class position(ABC, metaclass=Register):
             scales = layout.get_scales(pdata["PANEL"].item(0))
             return cls.compute_panel(pdata, scales, params)
 
-        return groupby_apply(data, "PANEL", fn)
+        return frame.group_apply(data, "PANEL", fn)
 
     @classmethod
     def compute_panel(
@@ -98,7 +97,6 @@ class position(ABC, metaclass=Register):
         raise NotImplementedError(msg.format(cls.__name__))
 
     @staticmethod
-    @native_io
     def transform_position(
         data: DataFrame,
         trans_x: TransformCol | None = None,
@@ -204,10 +202,10 @@ class position(ABC, metaclass=Register):
             warn(msg.format(cls.__name__), PlotnineWarning)
 
         if "ymax" in data.columns:
-            data = groupby_apply(data, "xmin", cls.strategy, params)
+            data = frame.group_apply(data, "xmin", cls.strategy, params)
         elif "y" in data.columns:
             data = data.with_columns(ymax=nw.col("y"))
-            data = groupby_apply(data, "xmin", cls.strategy, params)
+            data = frame.group_apply(data, "xmin", cls.strategy, params)
             data = data.with_columns(y=nw.col("ymax"))
         else:
             raise PlotnineError("Neither y nor ymax defined")

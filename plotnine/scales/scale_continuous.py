@@ -12,7 +12,6 @@ from mizani.palettes import identity_pal
 from mizani.transforms import datetime_trans
 
 from .._utils import frame, match
-from .._utils.frame import native_io
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..iapi import range_view, scale_view
 from ._expand import expand_range
@@ -207,7 +206,6 @@ class scale_continuous(
 
         self._range.train(x)
 
-    @native_io
     def transform_df(self, df: DataFrame) -> DataFrame:
         """
         Transform dataframe
@@ -239,7 +237,6 @@ class scale_continuous(
         """
         return self._trans.transform(x)
 
-    @native_io
     def inverse_df(self, df: DataFrame) -> DataFrame:
         """
         Inverse Transform dataframe

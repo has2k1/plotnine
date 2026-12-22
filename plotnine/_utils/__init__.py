@@ -28,7 +28,6 @@ from .frame import (
     as_series,
     dtype_kind,
     is_native_series,
-    native_io,
 )
 
 if TYPE_CHECKING:
@@ -285,7 +284,6 @@ def _margins(
     return pretty
 
 
-@native_io
 def add_margins(
     df: DataFrame,
     vars: tuple[Sequence[str], Sequence[str]],
@@ -349,7 +347,6 @@ def add_margins(
     return frame.concat(margin_dfs)
 
 
-@native_io
 def ninteraction(df: DataFrame, drop: bool = False) -> list[int]:
     """
     Compute a unique numeric id for each unique row in
@@ -433,7 +430,6 @@ def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
     return [lookup.get(v, missing_id) for v in x]
 
 
-@native_io
 def join_keys(x: DataFrame, y: DataFrame, by: Sequence[str]):
     """
     Join keys.
@@ -470,7 +466,6 @@ def check_required_aesthetics(required, present, name):
         raise PlotnineError(msg.format(name, ", ".join(missing_aes)))
 
 
-@native_io
 def uniquecols(data: DataFrame) -> DataFrame:
     """
     Return unique columns
@@ -597,7 +592,6 @@ def jitter(x, factor=1, amount=None, random_state=None):
     return x + random_state.uniform(-amount, amount, len(x))
 
 
-@native_io
 def remove_missing(
     data: DataFrame,
     na_rm: bool = False,
@@ -651,41 +645,9 @@ def remove_missing(
     if len(data) < n and not na_rm:
         msg = "{} : Removed {} rows containing {} values."
         warn(
-            msg.format(name, n - len(data), txt), PlotnineWarning, stacklevel=4
+            msg.format(name, n - len(data), txt), PlotnineWarning, stacklevel=3
         )
     return data
-
-
-def groupby_apply(
-    df: DataFrame,
-    cols: str | list[str],
-    func: Callable[..., DataFrame],
-    *args: Any,
-    **kwargs: Any,
-) -> DataFrame:
-    """
-    Groupby cols and call the function fn on each grouped dataframe.
-
-    Parameters
-    ----------
-    cols : str | list of str
-        columns to groupby
-    func : callable
-        function to call on the grouped data
-    *args : tuple
-        positional parameters to pass to func
-    **kwargs : dict
-        keyword parameter to pass to func
-    """
-    data, was_native = frame._to_nw(df)
-    if not was_native:
-        return frame.group_apply(data, cols, func, *args, **kwargs)
-
-    # The function expects native dataframes
-    def _func(gdf, *args, **kwargs):
-        return frame.to_frame(func(gdf.to_native(), *args, **kwargs))
-
-    return frame.group_apply(data, cols, _func, *args, **kwargs).to_native()
 
 
 def make_line_segments(
@@ -971,7 +933,6 @@ def resolution(x, zero=True):
     return np.min(np.diff(np.sort(x)))
 
 
-@native_io
 def cross_join(df1: DataFrame, df2: DataFrame) -> DataFrame:
     """
     Return a cross between df1 & df2 if each is not empty

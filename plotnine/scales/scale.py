@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Generic, cast
 import numpy as np
 
 from .._utils import frame
-from .._utils.frame import native_io
 from .._utils.registry import Register
 from ..exceptions import PlotnineError
 from ..mapping._eval_environment import Categorical, Categories
@@ -287,7 +286,6 @@ class scale(
     def final_limits(self) -> Any:
         raise NotImplementedError
 
-    @native_io
     def train_df(
         self, df: DataFrame, categories: dict[str, Categories] | None = None
     ) -> None:
@@ -298,7 +296,6 @@ class scale(
         for ae in aesthetics:
             self.train(scale_values(df[ae], categories, train=True))
 
-    @native_io
     def map_df(
         self, df: DataFrame, categories: dict[str, Categories] | None = None
     ) -> DataFrame:

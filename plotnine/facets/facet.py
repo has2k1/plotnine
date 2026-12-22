@@ -10,7 +10,6 @@ import numpy as np
 
 from .._mpl.axes import p9Axes
 from .._utils import cross_join, frame, match
-from .._utils.frame import native_io
 from ..exceptions import PlotnineError
 from ..mapping._eval_environment import Categorical, Categories
 from ..mapping._expression import eval_string
@@ -289,7 +288,7 @@ class facet:
         # loop over each layer, training x and y scales in turn
         for layer in layers:
             data = layer.data
-            columns = set(frame.to_frame(data).columns)
+            columns = set(data.columns)
             asis = layer.asis
             match_id = match(frame.as_numpy(data["PANEL"]), layout_panels)
             if panel_scales_x:
@@ -412,7 +411,6 @@ class facet:
         return aspect_ratio
 
 
-@native_io
 def combine_vars(
     data: list[DataFrame],
     environment: Environment,

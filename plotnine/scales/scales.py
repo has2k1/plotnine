@@ -10,7 +10,6 @@ import narwhals as nw
 import numpy as np
 
 from .._utils import array_kind, frame
-from .._utils.frame import native_io
 from .._utils.registry import Registry
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping._eval_environment import Categorical
@@ -133,7 +132,6 @@ class Scales(list[scale]):
         l = [s for s in self if ("x" in s.aesthetics) or ("y" in s.aesthetics)]
         return Scales(l)
 
-    @native_io
     def train(
         self,
         data: DataFrame,
@@ -168,7 +166,6 @@ class Scales(list[scale]):
                 subset = _subset(values, i == idx)
                 sc.train(scale_values(subset, categories, train=True))
 
-    @native_io
     def map(
         self,
         data: DataFrame,
@@ -226,7 +223,6 @@ class Scales(list[scale]):
         for sc in self:
             sc.reset()
 
-    @native_io
     def train_df(
         self,
         data: DataFrame,
@@ -244,7 +240,6 @@ class Scales(list[scale]):
         for sc in self:
             sc.train_df(data, categories)
 
-    @native_io
     def map_df(
         self, data: DataFrame, categories: dict[str, Categories] | None = None
     ) -> DataFrame:
@@ -261,7 +256,6 @@ class Scales(list[scale]):
             data = sc.map_df(data, categories)
         return data
 
-    @native_io
     def transform_df(self, data: DataFrame) -> DataFrame:
         """
         Transform values in a dataframe.
@@ -276,7 +270,6 @@ class Scales(list[scale]):
             data = sc.transform_df(data)
         return data
 
-    @native_io
     def inverse_df(self, data: DataFrame) -> DataFrame:
         """
         Inveres transform values in a dataframe.
@@ -290,7 +283,6 @@ class Scales(list[scale]):
             data = sc.inverse_df(data)
         return data
 
-    @native_io
     def add_defaults(
         self,
         data: DataFrame,

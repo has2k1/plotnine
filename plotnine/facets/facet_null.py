@@ -3,7 +3,6 @@ from __future__ import annotations
 import typing
 
 from .._utils import frame
-from .._utils.frame import native_io
 from .facet import facet, layout_null
 
 if typing.TYPE_CHECKING:
@@ -28,7 +27,6 @@ class facet_null(facet):
         self.nrow = 1
         self.ncol = 1
 
-    @native_io
     def map(self, data: DataFrame, layout: DataFrame) -> DataFrame:
         return frame.assign(data, PANEL=1)
 
