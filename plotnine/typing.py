@@ -162,7 +162,7 @@ TextJustification: TypeAlias = (
 TFloatArrayLike = TypeVar("TFloatArrayLike", bound=FloatArrayLike)
 
 # Column transformation function
-TransformCol: TypeAlias = Callable[[FloatArray], FloatSeries | FloatArray]
+TransformCol: TypeAlias = "Callable[[FloatArray], FloatSeries | FloatArray]"
 
 
 class PTransform(Protocol):

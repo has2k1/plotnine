@@ -49,6 +49,7 @@ def test_import_does_not_import_pandas():
         """
         import plotnine
         import plotnine.data
+        import plotnine.typing
         assert "pandas" not in sys.modules
         assert type(plotnine.data.mpg).__module__.startswith("polars")
         """
