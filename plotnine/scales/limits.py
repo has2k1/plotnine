@@ -3,6 +3,8 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 from .._utils import array_kind, frame
 from ..exceptions import PlotnineError
 from ..geoms import geom_blank
@@ -30,7 +32,22 @@ class _lim:
     def get_scale(self, plot: ggplot) -> scale:
         """Choose a scale for the limits and the plot's aesthetic mapping"""
         limits = self.limits
-        series = frame.series(list(limits), backend=_plot_backend(plot))
+        # The duration transform expects Python timedeltas.
+        if any(isinstance(v, np.timedelta64) for v in limits):
+            limits = tuple(
+                v.astype("m8[us]").item()
+                if isinstance(v, np.timedelta64)
+                else v
+                for v in limits
+            )
+
+        # Keep the full datetime precision for the transform. Only the
+        # backend needs Python datetimes to infer the scale type.
+        values = [
+            v.astype("M8[us]").item() if isinstance(v, np.datetime64) else v
+            for v in limits
+        ]
+        series = frame.series(values, backend=_plot_backend(plot))
 
         if not any(x is None for x in limits) and limits[0] > limits[1]:
             trans = "reverse"

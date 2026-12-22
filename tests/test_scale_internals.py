@@ -414,23 +414,23 @@ def test_discrete_xy_scale_drop_limits():
         assert p == "discrete_xy_scale_drop_limits"
 
 
-def test_setting_limits_transformed():
+def test_setting_limits_transformed() -> None:
     lst = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
     s = scale_y_continuous(trans="log10")
-    s.train(lst)
-    assert s.final_limits == (1, 10)
+    s.train(s.transform(lst))
+    assert s.final_limits == (0, 1)
 
     s = scale_y_continuous(trans="log10", limits=[2, 7])
-    s.train(lst)
+    s.train(s.transform(lst))
     assert s.final_limits == (np.log10(2), np.log10(7))
 
     s = scale_y_continuous(trans="log10", limits=[2, None])
-    s.train(lst)
+    s.train(s.transform(lst))
     assert s.final_limits == (np.log10(2), np.log10(10))
 
     s = scale_y_continuous(trans="log10", limits=[None, 7])
-    s.train(lst)
+    s.train(s.transform(lst))
     assert s.final_limits == (np.log10(1), np.log10(7))
 
 

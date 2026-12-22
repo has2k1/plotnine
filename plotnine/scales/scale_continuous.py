@@ -185,21 +185,16 @@ class scale_continuous(
             # in transformed space (i.e. with in the domain of the scale)
             _range = self.inverse(self._range.range)
             return self.transform(self.limits(_range))
-        elif (
-            self.limits is not None
-            and not self._range.is_empty()
-            and
-            # Fall back to the range if the limits
-            # are not set or if any is None or NaN
-            len(self.limits) == len(self._range.range)
+        elif not self._range.is_empty() and len(self.limits) == len(
+            self._range.range
         ):
-            l1, l2 = self.limits
-            r1, r2 = self._range.range
-            if l1 is None:
-                l1 = self.transform([r1])[0]
-            if l2 is None:
-                l2 = self.transform([r2])[0]
-            return l1, l2
+            # The trained range is already in transformed space.
+            lower, upper = self.limits
+            start, end = self._range.range
+            return (
+                start if lower is None else lower,
+                end if upper is None else upper,
+            )
 
         return self.limits
 

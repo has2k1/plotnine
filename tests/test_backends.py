@@ -169,6 +169,44 @@ def test_date_limits(make_frame: Callable) -> None:
     assert p.build().layout.panel_params[0].x.limits == (20089, 20092)
 
 
+def test_numpy_datetime_limits(make_frame: Callable) -> None:
+    from datetime import datetime
+
+    import numpy as np
+
+    from plotnine import scale_x_datetime, xlim
+
+    df = make_frame({"x": [datetime(2025, 1, 2)], "y": [1]})
+    p = ggplot(df, aes("x", "y")) + geom_point()
+    start, end = np.datetime64("2025-01-01"), np.datetime64("2025-01-03")
+    for lower, expected in [(start, 20089), (None, 20090)]:
+        built = (p + xlim(lower, end)).build()
+        x = built.layout.panel_params[0].x
+        assert isinstance(x.scale, scale_x_datetime)
+        assert x.limits == (expected, 20091)
+        assert built.layers[0].data["x"].to_list() == [20090]
+
+
+def test_numpy_timedelta_limits(make_frame: Callable) -> None:
+    from datetime import timedelta
+
+    import numpy as np
+
+    from plotnine import scale_x_timedelta, xlim
+
+    df = make_frame({"x": [timedelta(days=2)], "y": [1]})
+    p = ggplot(df, aes("x", "y")) + geom_point()
+    for limits, expected in [
+        ((np.timedelta64(1, "D"), np.timedelta64(3, "D")), (1, 3)),
+        ((np.timedelta64(36, "h"), None), (1.5, 2)),
+    ]:
+        built = (p + xlim(*limits)).build()
+        x = built.layout.panel_params[0].x
+        assert isinstance(x.scale, scale_x_timedelta)
+        assert x.limits == expected
+        assert built.layers[0].data["x"].to_list() == [2]
+
+
 def test_datetime_breaks(make_frame: Callable) -> None:
     from datetime import datetime
     from zoneinfo import ZoneInfo
