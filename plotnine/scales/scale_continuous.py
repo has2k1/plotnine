@@ -23,7 +23,7 @@ from ._runtime_typing import (
     TransUser,
 )
 from .range import RangeContinuous
-from .scale import scale
+from .scale import scale, scale_values
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -228,7 +228,7 @@ class scale_continuous(
                     self._trans.tz = values.item(0).tzinfo
 
             with suppress(TypeError):
-                transformed[ae] = self.transform(frame.scale_values(s))
+                transformed[ae] = self.transform(scale_values(s))
         return frame.assign(df, **transformed)
 
     def transform(self, x: TFloatArrayLike) -> TFloatArrayLike:
@@ -247,7 +247,7 @@ class scale_continuous(
         inverted = {}
         for ae in sorted(set(self.aesthetics) & set(df.columns)):
             with suppress(TypeError):
-                inverted[ae] = self.inverse(frame.scale_values(df[ae]))
+                inverted[ae] = self.inverse(scale_values(df[ae]))
         return frame.assign(df, **inverted)
 
     def inverse(self, x: TFloatArrayLike) -> TFloatArrayLike:

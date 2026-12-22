@@ -1015,11 +1015,9 @@ def sort(
 
 def convert(df: DataFrame, backend: Implementation) -> DataFrame:
     """
-    Convert a dataframe to another library
+    Convert a dataframe to the requested backend
 
-    This is meant for small dataframes created by plotnine, e.g. the
-    layout of the panels, when layers have data from different
-    libraries.
+    Return `df` unchanged if it already uses `backend`.
     """
     if df.implementation == backend:
         return df
@@ -1071,22 +1069,6 @@ def is_na_scalar(v: Any) -> bool:
         return bool(np.isnat(v))
     # pandas NA & NaT
     return type(v).__name__ in ("NAType", "NaTType")
-
-
-def scale_values(s: Series) -> Any:
-    """
-    Return the values of a column in the form that scales use
-
-    Categorical columns stay series so that the order of the levels
-    is known, other columns become numpy arrays.
-    """
-    if is_categorical(s):
-        return s
-    arr = to_numpy(s)
-    if arr.dtype.kind == "m":
-        # mizani works with python timedeltas
-        arr = arr.astype("m8[us]").astype(object)
-    return arr
 
 
 def frame_like(

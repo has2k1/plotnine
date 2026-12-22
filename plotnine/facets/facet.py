@@ -217,20 +217,24 @@ class facet:
 
     def map(self, data: DataFrame, layout: DataFrame) -> DataFrame:
         """
-        Assign a data points to panels
+        Assign layer rows to panels
+
+        Grid and wrap facets convert layout keys to the layer's
+        backend for matching. When the layer lacks a facet variable,
+        they repeat its rows for the missing combinations on that
+        same backend.
 
         Parameters
         ----------
         data :
-            Data for a layer
+            Data for one layer.
         layout :
-            As returned by self.compute_layout
+            Shared panel layout.
 
         Returns
         -------
         :
-            Data with all points mapped to the panels
-            on which they will be plotted.
+            Layer data with a `PANEL` column on the layer's backend.
         """
         msg = "{} should implement this method."
         raise NotImplementedError(msg.format(self.__class__.__name__))
@@ -417,11 +421,11 @@ def combine_vars(
     categories: dict[str, Categories] | None = None,
 ) -> DataFrame:
     """
-    Generate all combinations of data needed for facetting
+    Combine facet values across layers for the shared panel layout
 
-    The first data frame in the list should be the default data
-    for the plot. Other data frames in the list are ones that are
-    added to the layers.
+    Supply one dataframe per layer in plot order. Each layer evaluates
+    its facet variables on its own backend. The combined columns use
+    the first layer's backend, even if that layer lacks a facet variable.
     """
     data = [df for df in data if df is not None]
     backend = data[0].implementation

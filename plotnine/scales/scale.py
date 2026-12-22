@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 def scale_values(values: Series | Categorical, *, train: bool = False) -> Any:
     """
-    Prepare a column for scale training or mapping
+    Prepare a column for scale training, mapping or transformation
 
     Parameters
     ----------
@@ -42,20 +42,30 @@ def scale_values(values: Series | Categorical, *, train: bool = False) -> Any:
         Column values for the current layer or panel, together with
         their declared categories when available.
     train :
-        Set to `True` to retain declared levels and their ordering
-        during training. By default, prepare values for mapping.
+        Set to `True` to retain the levels and order declared by
+        a categorical mapping during training.
 
     Returns
     -------
     :
-        For a column with declared categories, the original categorical
-        input for training or its original keys for mapping. This keeps
-        numeric keys distinct from their string labels during palette
-        lookup. Other columns use the scale's usual representation.
+        For a categorical mapping, training receives the column with
+        its declared levels. Palette lookup receives the original keys,
+        so numeric keys stay distinct from their string labels.
+
+        A categorical series supplied on its own retains its native
+        levels. Other series become NumPy arrays, with durations
+        expressed as Python `timedelta` objects.
     """
     if isinstance(values, Categorical):
         return values if train else np.asarray(values)
-    return frame.scale_values(values)
+    if frame.is_categorical(values):
+        return values
+
+    arr = frame.to_numpy(values)
+    if arr.dtype.kind == "m":
+        # mizani expects Python timedeltas, which have microsecond precision.
+        arr = arr.astype("m8[us]").astype(object)
+    return arr
 
 
 @dataclass(kw_only=True)
