@@ -171,7 +171,8 @@ def default_backend() -> Implementation:
     if is_installed("pandas"):
         return Implementation.PANDAS
     raise ImportError(
-        "plotnine requires either polars or pandas to be installed."
+        "This operation requires pandas or Polars. "
+        "Install 'plotnine[pandas]' or 'plotnine[polars]'."
     )
 
 

@@ -588,7 +588,8 @@ def _import_statsmodels(method: str, condition: str = "") -> Any:
         what = f"'{method}' {condition}".strip()
         msg = (
             f"Smoothing method {what} requires statsmodels "
-            "(which requires pandas). Install them or use another method."
+            "(which requires pandas). Install 'plotnine[statsmodels]' "
+            "or use another method."
         )
         raise PlotnineError(msg) from err
     return sm

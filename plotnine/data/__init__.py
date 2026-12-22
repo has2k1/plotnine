@@ -92,7 +92,10 @@ def _default_backend() -> Literal["pandas", "polars"]:
         return "pandas"
     if is_installed("polars"):
         return "polars"
-    raise ImportError("The plotnine datasets require either pandas or polars.")
+    raise ImportError(
+        "The plotnine datasets require pandas or Polars. "
+        "Install 'plotnine[pandas]' or 'plotnine[polars]'."
+    )
 
 
 def load_dataset(

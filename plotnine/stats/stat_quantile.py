@@ -87,7 +87,7 @@ def quant_pred(q, data, params):
     except ImportError as err:
         msg = (
             "stat_quantile requires statsmodels (which requires pandas). "
-            "Install them to use stat_quantile."
+            "Install 'plotnine[statsmodels]'."
         )
         raise PlotnineError(msg) from err
 

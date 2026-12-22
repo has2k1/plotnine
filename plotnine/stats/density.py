@@ -78,9 +78,9 @@ def kde_statsmodels_m(
         from statsmodels.nonparametric.kernel_density import KDEMultivariate
     except ImportError as err:
         raise PlotnineError(
-            "This kernel density estimate requires statsmodels. "
-            "Install statsmodels and pandas or use continuous variables "
-            "with the default bandwidth."
+            "This kernel density estimate requires statsmodels "
+            "(which requires pandas). Install 'plotnine[statsmodels]' "
+            "or use continuous variables with the default bandwidth."
         ) from err
 
     kde = KDEMultivariate(data, **kwargs)

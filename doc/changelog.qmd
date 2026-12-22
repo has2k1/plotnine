@@ -7,6 +7,16 @@ title: Changelog
 
 ### New
 
+- Installing `plotnine` alone now leaves the choice of dataframe library
+  to you. If you already have pandas or Polars, keep using it. For a new
+  environment, install `plotnine[pandas]` or `plotnine[polars]`. Each
+  installs just the dataframe library you choose. The bundled datasets
+  require one of the two.
+
+  Install `plotnine[statsmodels]` for formula fits, LOWESS or quantile
+  regression. This also installs pandas. The `extra`, `test`, `doc` and
+  `all` bundles include both dataframe libraries and statsmodels.
+
 - plotnine now works with [polars](https://pola.rs) dataframes natively,
   and with the other dataframe libraries supported by
   [narwhals](https://narwhals-dev.github.io/narwhals/). The data is no
@@ -31,12 +41,13 @@ title: Changelog
   Use `aes(y="f(np.asarray(x))")` if `f` needs a NumPy array.
 
 - Added [](:func:`~plotnine.data.load_dataset`), which loads the included
-  datasets with pandas or polars. When pandas is not installed, the
-  datasets in [](:mod:`plotnine.data`) are polars dataframes.
+  datasets with pandas or Polars. The datasets in [](:mod:`plotnine.data`)
+  use pandas if available and Polars otherwise.
 
 - The default kernel density estimates and linear smooths no longer
-  require statsmodels. If neither LOESS nor LOWESS is available,
-  `geom_smooth()` fits a Gaussian GLM at any group size.
+  require statsmodels. Without scikit-misc or statsmodels,
+  `geom_smooth()` fits a Gaussian GLM at any group size. Small groups
+  that previously used LOWESS will show a straight line instead.
 
   The cutoff for automatic smoothing has increased from 1,000 to 2,000
   observations in the largest group. If that group has 1,000 to 1,999

@@ -211,6 +211,7 @@ def test_small_smooth_defaults_to_glm() -> None:
         'geom_smooth(method="rlm")',
         'geom_smooth(method="lowess")',
         'geom_pointdensity(kde_params={"var_type": "cu"})',
+        "geom_quantile()",
     ],
 )
 def test_statsmodels_method_has_a_helpful_error(layer: str) -> None:
@@ -227,6 +228,7 @@ def test_statsmodels_method_has_a_helpful_error(layer: str) -> None:
             p.save(BytesIO(), format="png", verbose=False)
         except PlotnineError as err:
             assert "requires statsmodels" in str(err)
+            assert "plotnine[statsmodels]" in str(err)
         else:
             raise AssertionError("Expected an error")
         """
