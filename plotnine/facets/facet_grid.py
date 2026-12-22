@@ -281,7 +281,9 @@ class facet_grid(facet):
             [c for c in data.columns if c in self.rows],
             [c for c in data.columns if c in self.cols],
         )
-        data = add_margins(data, margin_vars, self.margins)
+        data = add_margins(
+            data, margin_vars, self.margins, self._layer_categories
+        )
 
         facet_vals = eval_facet_vars(data, vars, self.environment)
         data, facet_vals = add_missing_facets(data, layout, vars, facet_vals)

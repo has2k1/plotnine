@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
 
     from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import (
         AnyArrayLike,
         DataLike,
@@ -289,43 +290,45 @@ def add_margins(
     df: DataFrame,
     vars: tuple[Sequence[str], Sequence[str]],
     margins: bool | Sequence[str] = True,
+    categories: dict[str, Categories] | None = None,
 ) -> DataFrame:
     """
-    Add margins to a data frame.
-
-    All margining variables will be converted to categoricals.
+    Add margin rows and convert facet variables to nominal categories
 
     Parameters
     ----------
-    df : dataframe
-        input data frame
-
-    vars : list
-        a list of 2 lists | tuples vectors giving the
-        variables in each dimension
-
-    margins : bool | list
-        variable names to compute margins for.
-        True will compute all possible margins.
+    df :
+        Input dataframe.
+    vars :
+        Row and column facet variables.
+    margins :
+        Variables to compute margins for. Use `True` for all margins.
+    categories :
+        Collect the original keys and the `"(all)"` level for each
+        converted column, even when the backend stores them as strings.
     """
     margin_vars = _margins(vars, margins)
     if not margin_vars:
         return df
 
-    # All margin columns become categoricals. The margin indicator
-    # (all) needs to be added as the last level of the categories.
+    from ..mapping._eval_environment import Categories
+
     impl = df.implementation
-    categories = {}
+    margin_categories = {}
     for v in itertools.chain(*vars):
         if v not in df.columns:
             continue
-        categories[v] = frame.levels(df[v])
-        if "(all)" not in categories[v]:
-            categories[v].append("(all)")
+        levels = frame.levels(df[v])
+        if "(all)" not in levels:
+            levels.append("(all)")
+        margin_categories[v] = Categories(tuple(levels), ordered=False)
+
+    if categories is not None:
+        categories.update(margin_categories)
 
     df = df.with_columns(
-        frame.categorical(df[v], cats, name=v, backend=impl)
-        for v, cats in categories.items()
+        frame.categorical(df[v], cats.levels, name=v, backend=impl)
+        for v, cats in margin_categories.items()
     )
 
     # create margin dataframes
@@ -334,7 +337,10 @@ def add_margins(
     for vlst in margin_vars[1:]:
         dfx = df.with_columns(
             frame.categorical(
-                ["(all)"] * n, categories[v], name=v, backend=impl
+                ["(all)"] * n,
+                margin_categories[v].levels,
+                name=v,
+                backend=impl,
             )
             for v in vlst
         )

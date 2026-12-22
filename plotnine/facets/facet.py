@@ -107,6 +107,9 @@ class facet:
     # The plot environment
     environment: Environment
 
+    # Original keys of columns converted while mapping the current layer.
+    _layer_categories: dict[str, Categories] | None = None
+
     def __init__(
         self,
         scales: Literal["fixed", "free", "free_x", "free_y"] = "fixed",

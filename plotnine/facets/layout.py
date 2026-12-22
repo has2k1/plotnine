@@ -79,8 +79,12 @@ class Layout:
         self.check_layout()
 
         # Map the data to the panels
-        for layer, ldata in zip(layers, data):
-            layer.data = frame.to_frame(self.facet.map(ldata, self.layout))
+        try:
+            for layer, ldata in zip(layers, data):
+                self.facet._layer_categories = layer.categories
+                layer.data = frame.to_frame(self.facet.map(ldata, self.layout))
+        finally:
+            self.facet._layer_categories = None
 
     def train_position(self, layers: Layers, scales: Scales):
         """

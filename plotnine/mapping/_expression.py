@@ -34,6 +34,7 @@ import numpy as np
 from .._utils import frame
 from ..exceptions import PlotnineError
 from ._env import StackedLookup
+from ._eval_environment import Categorical, Categories, factor, reorder
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -76,7 +77,13 @@ def eval_narwhals(expr: nw.Expr, data: DataFrame, ae: str) -> Series:
         raise PlotnineError(_TPL_EVAL_FAIL.format(ae, expr, e)) from e
 
 
-def eval_string(expr: str, data: DataFrame, env: Environment, ae: str) -> Any:
+def eval_string(
+    expr: str,
+    data: DataFrame,
+    env: Environment,
+    ae: str,
+    sources: Mapping[str, Categories] | None = None,
+) -> Any:
     """
     Evaluate a mapping once with native columns and caller variables
 
@@ -92,15 +99,21 @@ def eval_string(expr: str, data: DataFrame, env: Environment, ae: str) -> Any:
         mapping helpers.
     ae :
         Aesthetic name or facet expression used in error messages.
+    sources :
+        Original levels and ordinal status for columns passed to
+        `factor` or `reorder`.
     """
     try:
         code = _compile_mapping_expr(expr)
     except SyntaxError as e:
         raise PlotnineError(_TPL_EVAL_FAIL.format(ae, expr, e)) from e
 
-    namespace = StackedLookup(
-        [_OPERATIONS, _NativeColumns(data), env.namespace]
-    )
+    if sources:
+        namespace = _CategoricalNamespace(data, env, sources)
+    else:
+        namespace = StackedLookup(
+            [_OPERATIONS, _NativeColumns(data), env.namespace]
+        )
     try:
         return eval(code, _OPERATIONS.copy(), namespace)
     except NameError as e:
@@ -112,6 +125,44 @@ def eval_string(expr: str, data: DataFrame, env: Environment, ae: str) -> Any:
         if tb and tb.tb_frame.f_code is not code:
             raise
         raise PlotnineError(_TPL_EVAL_FAIL.format(ae, expr, e)) from e
+
+
+class _CategoricalNamespace(StackedLookup):
+    """Mapping namespace with original levels for categorical inputs"""
+
+    def __init__(
+        self,
+        data: DataFrame,
+        env: Environment,
+        sources: Mapping[str, Categories],
+    ) -> None:
+        super().__init__([_OPERATIONS, _NativeColumns(data), env.namespace])
+        self._sources = {k: sources[k] for k in data.columns if k in sources}
+        self._inputs: list[tuple[Any, Categories]] = []
+
+    def __getitem__(self, key: str) -> Any:
+        """Bind plotnine's categorical helpers to the current columns"""
+        value = super().__getitem__(key)
+        if value is factor:
+            return self._factor
+        if value is reorder:
+            return self._reorder
+        if key in self._sources and key not in self._dict:
+            self._inputs.append((value, self._sources[key]))
+        return value
+
+    def _categorical(self, value: Any) -> Any:
+        """Recover levels only for an unchanged input column"""
+        for native, categories in self._inputs:
+            if value is native and (s := frame.as_series(value)) is not None:
+                return Categorical(s, categories)
+        return value
+
+    def _factor(self, values: Any, *args: Any, **kwargs: Any) -> Categorical:
+        return factor(self._categorical(values), *args, **kwargs)
+
+    def _reorder(self, x: Any, *args: Any, **kwargs: Any) -> Categorical:
+        return reorder(self._categorical(x), *args, **kwargs)
 
 
 class _NativeColumns(Mapping[str, Any]):

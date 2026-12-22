@@ -95,6 +95,30 @@ def test_facet_grid_margins():
     assert p == "facet_grid_margins"
 
 
+@pytest.mark.parametrize("colour", ["g", "factor(g)"])
+def test_facet_grid_margin_colours(colour: str) -> None:
+    import polars as pl
+
+    from plotnine import scale_color_discrete, scale_fill_ordinal
+
+    df = pl.DataFrame({"x": [1, 2], "g": [10, 2]})
+    p = (
+        ggplot(df, aes("x", "x"))
+        + geom_point(aes(color=colour, fill="factor(g, ordered=True)"))
+        + facet_grid("g", margins=True)
+    )
+    scales = p.build().scales
+    colour_scale = scales.get_scales("color")
+    fill_scale = scales.get_scales("fill")
+    assert isinstance(colour_scale, scale_color_discrete)
+    assert isinstance(fill_scale, scale_fill_ordinal)
+    assert (
+        colour_scale.final_limits
+        == fill_scale.final_limits
+        == (2, 10, "(all)")
+    )
+
+
 def test_facet_grid_scales_free_y():
     p = g + facet_grid("var1>2", "x%2", scales="free_y")
     assert p == "facet_grid_scales_free_y"

@@ -143,7 +143,7 @@ def evaluate_aesthetics(
     env :
         Environment in which the aesthetics are evaluated.
     sources :
-        Categories of columns available to direct references after statistics.
+        Categories of input columns after faceting or statistics.
 
     Returns
     -------
@@ -198,7 +198,7 @@ def evaluate_aesthetics(
                 if sources and col in sources:
                     categories[ae] = sources[col]
             else:
-                evaled[ae] = eval_string(col, data, env, ae)
+                evaled[ae] = eval_string(col, data, env, ae, sources)
         elif is_list_like(col) or is_asis(col):
             n = len(col)
             if len(data) and n != len(data) and n != 1:

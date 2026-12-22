@@ -331,7 +331,7 @@ class layer:
         """
         data = frame.to_frame(self.data)
         evaled, asis, self.categories = evaluate_aesthetics(
-            self.mapping._starting, data, plot.environment
+            self.mapping._starting, data, plot.environment, self.categories
         )
         if len(evaled):
             self.stat._setup_aesthetics(evaled, self.categories)
