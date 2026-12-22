@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import typing
 from copy import deepcopy
+from typing import Any
 from warnings import warn
 
-import pandas as pd
+import narwhals as nw
 
 from .._utils import (
     check_required_aesthetics,
     data_mapping_as_kwargs,
-    groupby_apply,
+    frame,
     remove_missing,
     uniquecols,
 )
@@ -18,12 +19,14 @@ from ..layer import layer
 from ..mapping import aes
 
 if typing.TYPE_CHECKING:
-    from typing import Any
+    from narwhals.typing import IntoDataFrame
 
     from plotnine import ggplot
+    from plotnine._utils.frame import DataFrame
     from plotnine.facets.layout import Layout
     from plotnine.iapi import pos_scales
     from plotnine.mapping import Environment
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import DataLike
 
 from abc import ABC
@@ -37,8 +40,8 @@ variable into a categorial?
 
 
 def restore_constant_columns(
-    computed: pd.DataFrame, original: pd.DataFrame
-) -> pd.DataFrame:
+    computed: DataFrame, original: DataFrame
+) -> DataFrame:
     """
     Restore columns that are constant within the original group
 
@@ -54,15 +57,14 @@ def restore_constant_columns(
         Data of that group.
     """
     unique = uniquecols(original)
-    missing = unique.columns.difference(computed.columns)
-    idx = [0] * len(computed)
-    u = unique.loc[idx, missing].reset_index(drop=True)
-    # Replace a row-indexed frame with no columns before concatenation;
-    # otherwise pandas can alter the empty result.
-    if u.empty and len(u):
-        u = type(computed)()
+    missing = sorted(set(unique.columns) - set(computed.columns))
+    if not missing:
+        return computed
 
-    return pd.concat([computed, u], axis=1)
+    restored = frame.take(unique.select(missing), [0] * len(computed))
+    if not len(computed.columns):
+        return restored
+    return nw.concat([computed, restored], how="horizontal")
 
 
 class stat(ABC, metaclass=Register):
@@ -176,7 +178,7 @@ class stat(ABC, metaclass=Register):
             aesthetics.add(ae)
         return aesthetics
 
-    def use_defaults(self, data: pd.DataFrame) -> pd.DataFrame:
+    def use_defaults(self, data: DataFrame) -> DataFrame:
         """
         Combine data with defaults and set aesthetics from parameters
 
@@ -196,33 +198,37 @@ class stat(ABC, metaclass=Register):
             self.aesthetics() - set(self.aes_params.keys()) - set(data.columns)
         )
 
-        for ae in missing - self.REQUIRED_AES:
-            if self.DEFAULT_AES[ae] is not None:
-                data[ae] = self.DEFAULT_AES[ae]
+        defaults = {
+            ae: self.DEFAULT_AES[ae]
+            for ae in sorted(missing - self.REQUIRED_AES)
+            if self.DEFAULT_AES[ae] is not None
+        }
+        return frame.assign(data, **defaults, **self.aes_params)
 
-        missing = self.aes_params.keys() - set(data.columns)
-
-        for ae in self.aes_params:
-            data[ae] = self.aes_params[ae]
-
-        return data
-
-    def setup_params(self, data: pd.DataFrame):
+    def _setup_aesthetics(
+        self, data: DataFrame, categories: dict[str, Categories]
+    ) -> None:
         """
-        Override this to verify and/or adjust parameters
+        Infer parameters from evaluated aesthetics before scales map them
+
+        Override this method when a stat needs information that scale
+        mapping discards. For example, kernel density estimation needs
+        to distinguish unordered categories, ordered categories and
+        continuous values. By the time `setup_params` runs, position
+        scales have mapped all three to numbers.
+        """
+
+    def setup_params(self, data: DataFrame) -> None:
+        """
+        Check or adjust the stat parameters in place
 
         Parameters
         ----------
         data :
-            Data
-
-        Returns
-        -------
-        out :
-            Parameters used by the stats.
+            Layer data before the statistic is computed.
         """
 
-    def setup_data(self, data: pd.DataFrame) -> pd.DataFrame:
+    def setup_data(self, data: DataFrame) -> DataFrame:
         """
         Override to modify data before compute_layer is called
 
@@ -238,7 +244,7 @@ class stat(ABC, metaclass=Register):
         """
         return data
 
-    def finish_layer(self, data: pd.DataFrame) -> pd.DataFrame:
+    def finish_layer(self, data: DataFrame) -> DataFrame:
         """
         Modify data after the aesthetics have been mapped
 
@@ -266,9 +272,7 @@ class stat(ABC, metaclass=Register):
         """
         return data
 
-    def compute_layer(
-        self, data: pd.DataFrame, layout: Layout
-    ) -> pd.DataFrame:
+    def compute_layer(self, data: DataFrame, layout: Layout) -> DataFrame:
         """
         Calculate statistics for this layers
 
@@ -302,89 +306,77 @@ class stat(ABC, metaclass=Register):
             finite=True,
         )
 
-        def fn(pdata):
-            """
-            Compute function helper
-            """
-            # Given data belonging to a specific panel, grab
-            # the corresponding scales and call the method
-            # that does the real computation
-            if len(pdata) == 0:
-                return pdata
-            pscales = layout.get_scales(pdata["PANEL"].iloc[0])
-            return self.compute_panel(pdata, pscales)
+        def compute_panel(pdata: DataFrame) -> DataFrame:
+            pscales = layout.get_scales(pdata["PANEL"].item(0))
+            return as_frame_of(self.compute_panel(pdata, pscales), pdata)
 
-        return groupby_apply(data, "PANEL", fn)
+        return frame.group_apply(data, "PANEL", compute_panel)
 
-    def compute_panel(self, data: pd.DataFrame, scales: pos_scales):
+    def compute_panel(
+        self, data: DataFrame, scales: pos_scales
+    ) -> DataFrame | IntoDataFrame:
         """
-        Calculate the statistics for all the groups
+        Calculate statistics for one panel
 
-        Return the results in a single dataframe.
-
-        This is a default function that can be overridden
-        by individual stats
+        By default, compute each group separately and combine the results.
+        Override this method for statistics that need the whole panel.
+        Custom stats may return a native dataframe.
 
         Parameters
         ----------
         data :
-            data for the computing
+            Data for all groups in the panel.
         scales :
-            x (``scales.x``) and y (``scales.y``) scale objects.
-            The most likely reason to use scale information is
-            to find out the physical size of a scale. e.g.
+            Position scales for the panel. Use `scales.x.dimension()`
+            or `scales.y.dimension()` to get the range of a scale.
+        """
+        return self._compute_groups(data, scales)
 
-            ```python
-            range_x = scales.x.dimension()
-            ```
-        params :
-            The parameters for the stat. It includes default
-            values if user did not set a particular parameter.
+    def _compute_groups(
+        self, data: DataFrame, scales: pos_scales
+    ) -> DataFrame:
+        """
+        Compute statistics for each group in a panel and combine the results
+
+        Use this in `compute_panel` when a calculation depends on the
+        results for all groups, such as scaling violin widths across a
+        panel. The combined result is always an eager Narwhals dataframe
+        on the layer's backend, even when `compute_group` returns a
+        native dataframe.
         """
         if not len(data):
-            return type(data)()
+            return frame.empty_like(data)
 
         stats = []
-        for _, old in data.groupby("group"):
-            new = self.compute_group(old, scales)
-            new = new.reset_index(drop=True)
+        for _, old in frame.group_split(data, "group"):
+            new = as_frame_of(self.compute_group(old, scales), old)
             stats.append(restore_constant_columns(new, old))
 
-        stats = pd.concat(stats, axis=0, ignore_index=True)
-        dropped = data.columns.difference(
-            stats.columns.union(self.DROPPED_AES)
-        ).to_list()
+        stats = frame.concat(stats)
+        dropped = sorted(
+            set(data.columns) - (set(stats.columns) | set(self.DROPPED_AES))
+        )
         if dropped:
             warn(DROPPED_TPL.format(dropped=dropped))
-        # Note: If the data coming in has columns with non-unique
-        # values with-in group(s), this implementation loses the
-        # columns. Individual stats may want to do some preparation
-        # before then fall back on this implementation or override
-        # it completely.
         return stats
 
     def compute_group(
-        self, data: pd.DataFrame, scales: pos_scales
-    ) -> pd.DataFrame:
+        self, data: DataFrame, scales: pos_scales
+    ) -> DataFrame | IntoDataFrame:
         """
-        Calculate statistics for the group
+        Calculate statistics for one group
 
-        All stats should implement this method
+        Custom stats may return a native dataframe. Columns that are
+        constant within the group carry over to the result unless the
+        stat supplies new values for them.
 
         Parameters
         ----------
         data :
-            Data for a group
+            Data for one group in the panel.
         scales :
-            x (``scales.x``) and y (``scales.y``) scale objects.
-            The most likely reason to use scale information is
-            to find out the physical size of a scale. e.g.
-
-            ```python
-            range_x = scales.x.dimension()
-            ```
-        params :
-            Parameters
+            Position scales for the panel. Use `scales.x.dimension()`
+            or `scales.y.dimension()` to get the range of a scale.
         """
         msg = "{} should implement this method."
         raise NotImplementedError(msg.format(self.__class__.__name__))
@@ -405,3 +397,12 @@ class stat(ABC, metaclass=Register):
         """
         other += layer(stat=self)
         return other
+
+
+def as_frame_of(
+    result: DataFrame | IntoDataFrame, data: DataFrame
+) -> DataFrame:
+    """
+    Convert a stat or callback result to the input dataframe's backend
+    """
+    return frame.convert(frame.to_frame(result), data.implementation)

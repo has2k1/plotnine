@@ -1,10 +1,18 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 from warnings import warn
 
-import pandas as pd
+import numpy as np
 
+from .._utils import frame
 from ..doctools import document
-from ..exceptions import PlotnineWarning
+from ..exceptions import PlotnineError, PlotnineWarning
+from . import _formula
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._utils.frame import DataFrame
 
 
 # method_args are any of the keyword args (other than q) for
@@ -57,13 +65,12 @@ class stat_quantile(stat):
     CREATES = {"quantile", "group"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
         if params["formula"] is None:
             params["formula"] = "y ~ x"
             warn("Formula not specified, using '{}'", PlotnineWarning)
-        else:
-            params["eval_env"] = self.environment.to_patsy_env()
+        params["environment"] = self.environment
 
         try:
             iter(params["quantiles"])
@@ -74,27 +81,34 @@ class stat_quantile(stat):
         res = [
             quant_pred(q, data, self.params) for q in self.params["quantiles"]
         ]
-        return pd.concat(res, axis=0, ignore_index=True)
+        return frame.concat(res)
 
 
-def quant_pred(q, data, params):
-    """
-    Quantile precitions
-    """
-    import statsmodels.formula.api as smf
+def quant_pred(q: float, data: DataFrame, params: dict[str, Any]) -> DataFrame:
+    """Predict the quantile at both ends of the group's x range"""
+    try:
+        import statsmodels.formula.api as smf
+    except ImportError as err:
+        msg = (
+            "stat_quantile requires statsmodels (which requires pandas). "
+            "Install 'plotnine[statsmodels]'."
+        )
+        raise PlotnineError(msg) from err
 
+    values = _formula.data(data)
     mod = smf.quantreg(
         params["formula"],
-        data,
-        eval_env=params.get("eval_env"),
+        values,
+        eval_env=_formula.environment(params["environment"]),
     )
     reg_res = mod.fit(q=q, **params["method_args"])
-    out = pd.DataFrame(
+    x = np.array([values["x"].min(), values["x"].max()])
+    return frame.frame_like(
+        data,
         {
-            "x": [data["x"].min(), data["x"].max()],
+            "x": x,
             "quantile": q,
-            "group": f"{data['group'].iloc[0]}-{q}",
-        }
+            "group": f"{data['group'].item(0)}-{q}",
+            "y": np.asarray(reg_res.predict(_formula.predictors(x))),
+        },
     )
-    out["y"] = reg_res.predict(out)
-    return out

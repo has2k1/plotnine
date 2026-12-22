@@ -8,14 +8,18 @@ We only implement the most common functions.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
+from numpy.lib.mixins import NDArrayOperatorsMixin
+
+from .._utils import frame
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-    from typing import Any
+    from collections.abc import Callable, Sequence
 
 __all__ = (
     "factor",
@@ -23,67 +27,169 @@ __all__ = (
 )
 
 
+@dataclass(frozen=True)
+class Categories:
+    """The levels and ordinal status of one evaluated variable"""
+
+    levels: tuple[Any, ...]
+    ordered: bool
+
+    @classmethod
+    def from_series(cls, s: nw.Series[Any]) -> Categories:
+        """Read the categories of a native categorical column"""
+        return cls(tuple(frame.levels(s)), frame.is_ordinal(s))
+
+
+@dataclass(frozen=True, eq=False)
+class Categorical(NDArrayOperatorsMixin):
+    """A column paired with the categories of its mapping"""
+
+    # Numeric levels are still discrete when a scale inspects the dtype.
+    dtype = np.dtype(object)
+
+    series: nw.Series[Any]
+    categories: Categories
+
+    @classmethod
+    def make(cls, value: Any) -> Categorical | None:
+        """Read the categories of the final expression result"""
+        if isinstance(value, cls):
+            return value
+        s = frame.as_series(value)
+        if s is not None and frame.is_categorical(s):
+            return cls(s, Categories.from_series(s))
+        return None
+
+    def __getattr__(self, name: str) -> Any:
+        # Series methods in an expression produce their own result.
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self.series, name)
+
+    def __len__(self) -> int:
+        return len(self.series)
+
+    def values(self) -> list[Any]:
+        """Recover the keys for the current rows"""
+        return frame.category_values(self.series, self.categories.levels)
+
+    def to_series(self, backend: frame.Implementation) -> nw.Series[Any]:
+        """Convert to the layer backend with the original keys"""
+        if self.series.implementation == backend:
+            return self.series
+        return frame.categorical(
+            self.values(),
+            self.categories.levels,
+            ordered=self.categories.ordered,
+            backend=backend,
+        )
+
+    def __array_ufunc__(
+        self, ufunc: np.ufunc, method: str, /, *inputs: Any, **kwargs: Any
+    ) -> Any:
+        args = [
+            np.asarray(x) if isinstance(x, Categorical) else x for x in inputs
+        ]
+        return getattr(ufunc, method)(*args, **kwargs)
+
+    def __array__(self, dtype: Any = None, copy: Any = None) -> np.ndarray:
+        arr = np.empty(len(self), dtype=object)
+        arr[:] = self.values()
+        return arr if dtype is None else arr.astype(dtype, copy=False)
+
+
 def factor(
-    values: Sequence[Any] | float | str,
+    values: Sequence[Any] | float | str | nw.Series[Any] | Categorical,
     categories: Sequence[Any] | None = None,
     ordered: bool | None = None,
-) -> pd.Categorical:
+) -> Categorical:
     """
-    Turn x in to a categorical (factor) variable
-
-    It is just an alias to `pandas.Categorical`
+    Turn values into a categorical variable
 
     Parameters
     ----------
     values :
-        The values of the categorical. If categories are given, values not in
-        categories will be replaced with NaN.
+        Values outside the declared categories become missing.
     categories :
-        The unique categories for this categorical. If not given, the
-        categories are assumed to be the unique values of `values`
-        (sorted, if possible, otherwise in the order in which they appear).
+        Levels in display order. By default, keep the levels of a
+        categorical input or sort the distinct values of other inputs.
     ordered :
-        Whether or not this categorical is treated as a ordered categorical.
-        If True, the resulting categorical will be ordered.
-        An ordered categorical respects, when sorted, the order of its
-        `categories` attribute (which in turn is the `categories` argument, if
-        provided).
+        Set to `True` for an ordinal scale or `False` for a nominal
+        scale. By default, keep the ordinal status of a categorical
+        input and treat other inputs as nominal.
     """
+    if isinstance(values, nw.Expr):
+        raise TypeError("factor() needs the values, not an expression")
+
     if isinstance(values, (int, float, str)):
         values = [values]
 
-    return pd.Categorical(values, categories=categories, ordered=None)  # pyright: ignore[reportReturnType]
+    if isinstance(values, Categorical):
+        backend = values.series.implementation
+        if categories is None:
+            categories = values.categories.levels
+        if ordered is None:
+            ordered = values.categories.ordered
+        values = values.values()
+    else:
+        if (s := frame.as_series(values)) is not None:
+            values = s
+        backend = frame.backend_of(values)
+        if categories is None:
+            categories = frame.levels(frame.series(values, backend=backend))
+        if ordered is None:
+            ordered = s is not None and frame.is_ordinal(s)
+
+    cats = Categories(tuple(categories), ordered)
+    series = frame.categorical(
+        values, cats.levels, ordered=cats.ordered, backend=backend
+    )
+    return Categorical(series, cats)
 
 
-def reorder(x, y, fun=np.median, ascending=True):
+def reorder(
+    x: Any, y: Any, fun: Callable[..., Any] = np.median, ascending: bool = True
+) -> Categorical:
     """
-    Reorder categorical by sorting along another variable
+    Order categories by a summary of another variable
 
-    It is the order of the categories that changes. Values in x
-    are grouped by categories and summarised to determine the
-    new order.
-
-    Credit: Copied from plydata
+    Adapted from plydata.
 
     Parameters
     ----------
-    x : list-like
-        Values that will make up the categorical.
-    y : list-like
-        Values by which `c` will be ordered.
-    fun : callable
-        Summarising function to `x` for each category in `c`.
-        Default is the *median*.
-    ascending : bool
-        If `True`, the `c` is ordered in ascending order of `x`.
+    x :
+        Values to group. Ordered categories retain their ordinal status.
+    y :
+        Values to summarise within each group.
+    fun :
+        Summary function for each group.
+    ascending :
+        Sort the summaries in ascending order when true. In either
+        direction, tied groups keep their original level order.
     """
+    if isinstance(x, nw.Expr) or isinstance(y, nw.Expr):
+        raise TypeError("reorder() needs the values, not expressions")
+
     if len(x) != len(y):
         raise ValueError(f"Lengths are not equal. {len(x)=}, {len(x)=}")
-    summary = (
-        pd.Series(y)
-        .groupby(x, observed=True)
-        .apply(fun)
-        .sort_values(ascending=ascending)
-    )
-    cats = summary.index.to_list()
-    return pd.Categorical(x, categories=cats)
+
+    categorical = Categorical.make(x)
+    if categorical is not None:
+        xs = categorical.values()
+    else:
+        s = frame.as_series(x)
+        xs = s.to_list() if s is not None else list(x)
+    ys = frame.as_numpy(y)
+
+    groups: dict[Any, list[int]] = defaultdict(list)
+    for i, value in enumerate(xs):
+        if value is not None and value == value:
+            groups[value].append(i)
+
+    summary = {key: fun(ys[idx]) for key, idx in groups.items()}
+    if categorical is not None:
+        keys = [k for k in categorical.categories.levels if k in summary]
+    else:
+        keys = sorted(summary, key=frame._sort_key)
+    cats = sorted(keys, key=lambda k: summary[k], reverse=not ascending)
+    return factor(x, cats)

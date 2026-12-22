@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Hashable, Iterator
+    from types import CodeType
     from typing import Any, Protocol, Self
 
     from patsy.eval import EvalEnvironment
@@ -67,7 +68,7 @@ class Environment:
         :
             The value of `expr`.
         """
-        code = _compile_eval(expr)
+        code = _compile_python_expr(expr)
         return eval(
             code, {}, StackedLookup([inner_namespace] + self.namespaces)
         )
@@ -237,8 +238,6 @@ class StackedLookup(MutableMapping):
 
 
 @lru_cache(maxsize=256)
-def _compile_eval(source):
-    """
-    Cached compile in eval mode
-    """
+def _compile_python_expr(source: str) -> CodeType:
+    """Compile a Python expression as written for repeated use with `eval`"""
     return compile(source, "<string-expression>", "eval")

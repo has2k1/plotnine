@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from ..doctools import document
 from ..mapping.evaluation import after_stat
 from .contours import contour_bands
 from .stat_density_2d import stat_density_2d
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine.typing import FloatArray
 
 
 @document
@@ -22,9 +30,8 @@ class stat_density_2d_filled(stat_density_2d):
         Computed variable that sets contour heights. Use `density`,
         `ndensity` or `count`.
     n :
-        Number of equally spaced points at which the density is to
-        be estimated. For efficient computation, it should be a power
-        of two.
+        Number of equally spaced points along each axis of the
+        `n` by `n` evaluation grid.
     bins :
         Number of contour bands. Takes precedence over `binwidth`.
     binwidth :
@@ -36,9 +43,15 @@ class stat_density_2d_filled(stat_density_2d):
         distance selected by `bins` or `binwidth`, or one tenth of the range
         when neither is set. By default, values are selected for ten bands.
     package :
-        Package whose kernel density estimation to use.
+        Density estimator to use. With the default `"statsmodels"`,
+        plotnine evaluates a Gaussian kernel directly for continuous
+        variables, using one bandwidth per variable. Categorical variables,
+        cross-validated bandwidths and other specialised options require
+        statsmodels.
     kde_params :
-        Keyword arguments to pass on to the kde class.
+        Keyword arguments for the density estimator. For the default
+        estimator, `bw` can be `"normal_reference"` or a bandwidth
+        for each variable.
 
     See Also
     --------
@@ -86,8 +99,17 @@ class stat_density_2d_filled(stat_density_2d):
         "subgroup",
     }
 
-    def compute_contours(self, x, y, Z, breaks, group):
+    def compute_contours(
+        self,
+        x: FloatArray,
+        y: FloatArray,
+        Z: FloatArray,
+        breaks: FloatArray,
+        group: Any,
+        *,
+        backend: Implementation | None = None,
+    ) -> DataFrame:
         """
         Trace each band between neighbouring breaks on an axis-aligned grid
         """
-        return contour_bands(x, y, Z, breaks, group)
+        return contour_bands(x, y, Z, breaks, group, backend=backend)

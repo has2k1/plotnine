@@ -2,30 +2,36 @@ from __future__ import annotations
 
 import warnings
 from contextlib import suppress
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
-import pandas as pd
 
-from .._utils import get_valid_kwargs
+from .._utils import frame, get_valid_kwargs
 from ..exceptions import PlotnineError, PlotnineWarning
+from . import _formula
+from ._ols import LeastSquaresResults, add_constant, fit_least_squares
+from .stat import as_frame_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     import statsmodels.api as sm
+    from narwhals.typing import IntoDataFrame
 
-    from plotnine.typing import FloatArray
+    from plotnine._utils.frame import DataFrame
+    from plotnine.typing import FloatArray, FloatArrayLike
 
 
-def predictdf(data, xseq, params) -> pd.DataFrame:
+def predictdf(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Make prediction on the data
 
     This is a general function responsible for dispatching
     to functions that do predictions for the specific models.
     """
-    methods: dict[str, Callable[..., pd.DataFrame]] = {
+    methods: dict[str, Callable[..., DataFrame]] = {
         "lm": lm,
         "ols": lm,
         "wls": lm,
@@ -38,14 +44,15 @@ def predictdf(data, xseq, params) -> pd.DataFrame:
         "gpr": gpr,
     }
 
-    method = cast("str | Callable[..., pd.DataFrame]", params["method"])
+    method: str | Callable[..., DataFrame | IntoDataFrame] = params["method"]
 
     if isinstance(method, str):
         try:
-            method = methods[method]
+            smoother = methods[method]
         except KeyError as e:
             msg = f"Method should be one of {list(methods.keys())}"
             raise PlotnineError(msg) from e
+        return smoother(data, xseq, params)
 
     if not callable(method):
         msg = (
@@ -54,65 +61,74 @@ def predictdf(data, xseq, params) -> pd.DataFrame:
         )
         raise PlotnineError(msg)
 
-    return method(data, xseq, params)
+    for smoother in methods.values():
+        if method is smoother:
+            return smoother(data, xseq, params)
+
+    # A method from the user gets a native dataframe
+    return as_frame_of(method(data.to_native(), xseq, params), data)
 
 
-def lm(data, xseq, params) -> pd.DataFrame:
+def _xyw(data: DataFrame) -> tuple[FloatArray, FloatArray, FloatArray | None]:
+    """
+    The x, y and weight values of the data
+    """
+    x = frame.to_numpy(data["x"])
+    y = frame.to_numpy(data["y"])
+    w = frame.to_numpy(data["weight"]) if "weight" in data.columns else None
+    return x, y, w
+
+
+def lm(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit OLS / WLS if data has weight
     """
-    import statsmodels.api as sm
-
     if params["formula"]:
         return lm_formula(data, xseq, params)
 
-    X = sm.add_constant(data["x"])
-    Xseq = sm.add_constant(xseq)
-    weights = data.get("weight", None)
+    x, y, weights = _xyw(data)
+    if weights is not None and np.any(weights < 0):
+        raise ValueError("All weights must be greater than zero.")
 
-    if weights is None:
+    X = add_constant(x)
+
+    if params["method_args"]:
+        # Arguments for the statsmodels model
+        sm = _import_statsmodels("lm", "with method_args")
+        klass = sm.OLS if weights is None else sm.WLS
         init_kwargs, fit_kwargs = separate_method_kwargs(
-            params["method_args"], sm.OLS, sm.OLS.fit
+            params["method_args"], klass, klass.fit
         )
-        model = sm.OLS(data["y"], X, **init_kwargs)
+        if weights is not None:
+            init_kwargs["weights"] = weights
+        results = klass(y, X, **init_kwargs).fit(**fit_kwargs)
     else:
-        if np.any(weights < 0):
-            raise ValueError("All weights must be greater than zero.")
-        init_kwargs, fit_kwargs = separate_method_kwargs(
-            params["method_args"], sm.WLS, sm.WLS.fit
-        )
-        model = sm.WLS(data["y"], X, weights=data["weight"], **init_kwargs)
+        results = fit_least_squares(y, X, weights)
 
-    results = model.fit(**fit_kwargs)
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(Xseq)
-
-    if params["se"]:
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(results, Xseq, alpha=alpha)
-        data["se"] = prstd
-        data["ymin"] = iv_l
-        data["ymax"] = iv_u
-
-    return data
+    return _predict_linear(data, xseq, results, params)
 
 
-def lm_formula(data, xseq, params) -> pd.DataFrame:
+def lm_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit OLS / WLS using a formula
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("lm")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula.environment(params["environment"])
     formula = params["formula"]
-    weights = data.get("weight", None)
+    values = _formula.data(data)
+    weights = values.get("weight")
 
     if weights is None:
         init_kwargs, fit_kwargs = separate_method_kwargs(
             params["method_args"], sm.OLS, sm.OLS.fit
         )
-        model = smf.ols(formula, data, eval_env=eval_env, **init_kwargs)
+        model = smf.ols(formula, values, eval_env=eval_env, **init_kwargs)
     else:
         if np.any(weights < 0):
             raise ValueError("All weights must be greater than zero.")
@@ -120,47 +136,62 @@ def lm_formula(data, xseq, params) -> pd.DataFrame:
             params["method_args"], sm.OLS, sm.OLS.fit
         )
         model = smf.wls(
-            formula, data, weights=weights, eval_env=eval_env, **init_kwargs
+            formula, values, weights=weights, eval_env=eval_env, **init_kwargs
         )
 
     results = model.fit(**fit_kwargs)
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(data)
+    return _predict_linear(data, xseq, results, params)
 
-    if params["se"]:
-        from patsy import dmatrices  # pyright: ignore
 
-        _, predictors = dmatrices(formula, data, eval_env=eval_env)
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(
-            results, predictors, alpha=alpha
+def _predict_linear(
+    data: DataFrame, xseq: FloatArrayLike, results: Any, params: dict[str, Any]
+) -> DataFrame:
+    """Predict the mean and optional confidence band for a linear fit"""
+    predictors = (
+        _formula.predictors(xseq) if params["formula"] else add_constant(xseq)
+    )
+    res = {"x": xseq}
+    if params["formula"] and params["se"]:
+        prediction = results.get_prediction(predictors)
+        res["y"] = np.asarray(prediction.predicted_mean)
+        res["se"] = np.asarray(prediction.se_mean)
+    else:
+        res["y"] = np.asarray(results.predict(predictors))
+        if params["se"]:
+            covariance = (
+                results.covariance
+                if isinstance(results, LeastSquaresResults)
+                else results.cov_params()
+            )
+            res["se"] = _mean_se(np.asarray(predictors), covariance)
+
+    if "se" in res:
+        res["ymin"], res["ymax"] = tdist_ci(
+            res["y"], results.df_resid, res["se"], params["level"]
         )
-        data["se"] = prstd
-        data["ymin"] = iv_l
-        data["ymax"] = iv_u
-    return data
+    return frame.frame_like(data, res)
 
 
-def rlm(data, xseq, params) -> pd.DataFrame:
+def rlm(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit RLM
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("rlm")
 
     if params["formula"]:
         return rlm_formula(data, xseq, params)
 
-    X = sm.add_constant(data["x"])
+    x, y, _ = _xyw(data)
+    X = sm.add_constant(x)
     Xseq = sm.add_constant(xseq)
 
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.RLM, sm.RLM.fit
     )
-    model = sm.RLM(data["y"], X, **init_kwargs)
+    model = sm.RLM(y, X, **init_kwargs)
     results = model.fit(**fit_kwargs)
-
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(Xseq)
 
     if params["se"]:
         warnings.warn(
@@ -168,25 +199,28 @@ def rlm(data, xseq, params) -> pd.DataFrame:
             PlotnineWarning,
         )
 
-    return data
+    return frame.frame_like(data, {"x": xseq, "y": results.predict(Xseq)})
 
 
-def rlm_formula(data, xseq, params) -> pd.DataFrame:
+def rlm_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit RLM using a formula
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("rlm")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula.environment(params["environment"])
     formula = params["formula"]
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.RLM, sm.RLM.fit
     )
-    model = smf.rlm(formula, data, eval_env=eval_env, **init_kwargs)
+    model = smf.rlm(
+        formula, _formula.data(data), eval_env=eval_env, **init_kwargs
+    )
     results = model.fit(**fit_kwargs)
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(data)
+    y = np.asarray(results.predict(_formula.predictors(xseq)))
 
     if params["se"]:
         warnings.warn(
@@ -194,83 +228,77 @@ def rlm_formula(data, xseq, params) -> pd.DataFrame:
             PlotnineWarning,
         )
 
-    return data
+    return frame.frame_like(data, {"x": xseq, "y": y})
 
 
-def gls(data, xseq, params) -> pd.DataFrame:
+def gls(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit GLS
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("gls")
 
     if params["formula"]:
         return gls_formula(data, xseq, params)
 
-    X = sm.add_constant(data["x"])
-    Xseq = sm.add_constant(xseq)
+    x, y, _ = _xyw(data)
+    X = sm.add_constant(x)
 
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.OLS, sm.OLS.fit
     )
-    model = sm.GLS(data["y"], X, **init_kwargs)
+    model = sm.GLS(y, X, **init_kwargs)
     results = model.fit(**fit_kwargs)
-
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(Xseq)
-
-    if params["se"]:
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(results, Xseq, alpha=alpha)
-        data["se"] = prstd
-        data["ymin"] = iv_l
-        data["ymax"] = iv_u
-
-    return data
+    return _predict_linear(data, xseq, results, params)
 
 
-def gls_formula(data, xseq, params):
+def gls_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
-    Fit GLL using a formula
+    Fit GLS using a formula
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("gls")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula.environment(params["environment"])
     formula = params["formula"]
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.GLS, sm.GLS.fit
     )
-    model = smf.gls(formula, data, eval_env=eval_env, **init_kwargs)
+    model = smf.gls(
+        formula, _formula.data(data), eval_env=eval_env, **init_kwargs
+    )
     results = model.fit(**fit_kwargs)
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(data)
-
-    if params["se"]:
-        from patsy import dmatrices  # pyright: ignore
-
-        _, predictors = dmatrices(formula, data, eval_env=eval_env)
-        alpha = 1 - params["level"]
-        prstd, iv_l, iv_u = wls_prediction_std(
-            results, predictors, alpha=alpha
-        )
-        data["se"] = prstd
-        data["ymin"] = iv_l
-        data["ymax"] = iv_u
-    return data
+    return _predict_linear(data, xseq, results, params)
 
 
-def glm(data, xseq, params) -> pd.DataFrame:
+def glm(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit GLM
     """
-    import statsmodels.api as sm
-
     if params["formula"]:
         return glm_formula(data, xseq, params)
 
-    X = sm.add_constant(data["x"])
-    Xseq = sm.add_constant(xseq)
+    x, y, _ = _xyw(data)
+    X = add_constant(x)
+    Xseq = add_constant(xseq)
 
+    if not params["method_args"]:
+        # The default Gaussian GLM has an identity link and normal intervals.
+        results = fit_least_squares(y, X)
+        res = {"x": xseq, "y": results.predict(Xseq)}
+        if params["se"]:
+            se = _mean_se(Xseq, results.covariance)
+            res["ymin"], res["ymax"] = tdist_ci(
+                res["y"], None, se, params["level"]
+            )
+        return frame.frame_like(data, res)
+
+    sm = _import_statsmodels("glm", "with method_args")
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.GLM, sm.GLM.fit
     )
@@ -278,29 +306,27 @@ def glm(data, xseq, params) -> pd.DataFrame:
     if isinstance(family := init_kwargs.get("family"), str):
         init_kwargs["family"] = _glm_family(family)
 
-    model = sm.GLM(data["y"], X, **init_kwargs)
+    model = sm.GLM(y, X, **init_kwargs)
     results = model.fit(**fit_kwargs)
-
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(Xseq)
+    res = {"x": xseq, "y": results.predict(Xseq)}
 
     if params["se"]:
         prediction = results.get_prediction(Xseq)
         ci = prediction.conf_int(alpha=1 - params["level"])
-        data["ymin"] = ci[:, 0]
-        data["ymax"] = ci[:, 1]
+        res["ymin"] = ci[:, 0]
+        res["ymax"] = ci[:, 1]
 
-    return data
+    return frame.frame_like(data, res)
 
 
 def glm_formula(data, xseq, params):
     """
     Fit with GLM formula
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("glm")
     import statsmodels.formula.api as smf
 
-    eval_env = params["environment"].to_patsy_env()
+    eval_env = _formula.environment(params["environment"])
     init_kwargs, fit_kwargs = separate_method_kwargs(
         params["method_args"], sm.GLM, sm.GLM.fit
     )
@@ -308,39 +334,45 @@ def glm_formula(data, xseq, params):
     if isinstance(family := init_kwargs.get("family"), str):
         init_kwargs["family"] = _glm_family(family)
 
-    model = smf.glm(params["formula"], data, eval_env=eval_env, **init_kwargs)
+    model = smf.glm(
+        params["formula"],
+        _formula.data(data),
+        eval_env=eval_env,
+        **init_kwargs,
+    )
     results = model.fit(**fit_kwargs)
-    data = pd.DataFrame({"x": xseq})
-    data["y"] = results.predict(data)
+    predictors = _formula.predictors(xseq)
+    res = {"x": xseq, "y": np.asarray(results.predict(predictors))}
 
     if params["se"]:
-        xdata = pd.DataFrame({"x": xseq})
-        prediction = results.get_prediction(xdata)
+        prediction = results.get_prediction(predictors)
         ci = prediction.conf_int(alpha=1 - params["level"])
-        data["ymin"] = ci[:, 0]
-        data["ymax"] = ci[:, 1]
-    return data
+        res["ymin"] = ci[:, 0]
+        res["ymax"] = ci[:, 1]
+    return frame.frame_like(data, res)
 
 
-def lowess(data, xseq, params) -> pd.DataFrame:
+def lowess(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Lowess fitting
     """
-    import statsmodels.api as sm
+    sm = _import_statsmodels("lowess")
 
     for k in ("is_sorted", "return_sorted"):
         with suppress(KeyError):
             del params["method_args"][k]
             warnings.warn(f"Smoothing method argument: {k}, has been ignored.")
 
+    x, y, _ = _xyw(data)
     result = sm.nonparametric.lowess(
-        data["y"],
-        data["x"],
+        y,
+        x,
         frac=params["span"],
         is_sorted=True,
         **params["method_args"],
     )
-    data = pd.DataFrame({"x": result[:, 0], "y": result[:, 1]})
 
     if params["se"]:
         warnings.warn(
@@ -349,10 +381,12 @@ def lowess(data, xseq, params) -> pd.DataFrame:
             PlotnineWarning,
         )
 
-    return data
+    return frame.frame_like(data, {"x": result[:, 0], "y": result[:, 1]})
 
 
-def loess(data, xseq, params) -> pd.DataFrame:
+def loess(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Loess smoothing
     """
@@ -362,14 +396,10 @@ def loess(data, xseq, params) -> pd.DataFrame:
         msg = "For loess smoothing, install 'scikit-misc'"
         raise PlotnineError(msg) from e
 
-    try:
-        weights = data["weight"]
-    except KeyError:
-        weights = None
-
+    x, y, weights = _xyw(data)
     kwargs = params["method_args"]
 
-    extrapolate = min(xseq) < min(data["x"]) or max(xseq) > max(data["x"])
+    extrapolate = min(xseq) < min(x) or max(xseq) > max(x)
     if "surface" not in kwargs and extrapolate:
         # Creates a loess model that allows extrapolation
         # when making predictions
@@ -383,48 +413,87 @@ def loess(data, xseq, params) -> pd.DataFrame:
     if "span" not in kwargs:
         kwargs["span"] = params["span"]
 
-    lo = loess_klass(data["x"], data["y"], weights, **kwargs)
+    lo = loess_klass(x, y, weights, **kwargs)
     lo.fit()
 
-    data = pd.DataFrame({"x": xseq})
+    res = {"x": xseq}
 
     if params["se"]:
         alpha = 1 - params["level"]
         prediction = lo.predict(xseq, stderror=True)
         ci = prediction.confidence(alpha=alpha)
-        data["se"] = prediction.stderr
-        data["ymin"] = ci.lower
-        data["ymax"] = ci.upper
+        res["se"] = prediction.stderr
+        res["ymin"] = ci.lower
+        res["ymax"] = ci.upper
     else:
         prediction = lo.predict(xseq, stderror=False)
 
-    data["y"] = prediction.values  # noqa: PD011
+    res["y"] = prediction.values  # noqa: PD011
 
-    return data
+    return frame.frame_like(data, res)
 
 
-def mavg(data, xseq, params) -> pd.DataFrame:
+def mavg(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit moving average
     """
-    window = params["method_args"]["window"]
-
-    # The first average comes after the full window size
-    # has been swept over
-    rolling = data["y"].rolling(**params["method_args"])
-    y = rolling.mean()[window:]
+    method_args = params["method_args"]
+    window = method_args["window"]
+    x, y, _ = _xyw(data)
     n = len(data)
-    stderr = rolling.std()[window:]
-    x = data["x"][window:]
-    data = pd.DataFrame({"x": x, "y": y})
-    data = data.reset_index(drop=True)
 
-    if params["se"]:
-        dof = n - window  # Original - Used
-        data["ymin"], data["ymax"] = tdist_ci(y, dof, stderr, params["level"])
-        data["se"] = stderr
+    mean, std = _rolling_mean_std(y, method_args, params["se"])
+    # The plotted line starts one row after the first full window.
+    res = {"x": x[window:], "y": mean[window:]}
 
-    return data
+    if std is not None:
+        stderr = std[window:]
+        dof = n - window
+        res["ymin"], res["ymax"] = tdist_ci(
+            res["y"], dof, stderr, params["level"]
+        )
+        res["se"] = stderr
+
+    return frame.frame_like(data, res)
+
+
+def _rolling_mean_std(
+    y: FloatArray, method_args: dict[str, Any], se: bool
+) -> tuple[FloatArray, FloatArray | None]:
+    """
+    Compute rolling means and optional sample standard deviations
+
+    By default, each window ends at the current observation and
+    incomplete windows give NaN. Options beyond `window` require
+    pandas. With `se=False`, the second result is `None`.
+    """
+    if set(method_args) - {"window"}:
+        import pandas as pd
+
+        rolling = pd.Series(y).rolling(**method_args)
+        mean = rolling.mean().to_numpy()
+        std = rolling.std().to_numpy() if se else None
+        return mean, std
+
+    window = method_args["window"]
+    mean = np.full(len(y), np.nan)
+    std = np.full(len(y), np.nan) if se else None
+    if not 0 < window <= len(y):
+        return mean, std
+
+    windows = np.lib.stride_tricks.sliding_window_view(y, window)
+    mean[window - 1 :] = windows.mean(axis=1)
+    if std is not None and window > 1:
+        # NumPy stores a deviation for every element in every window.
+        # Limit that buffer to 2 MiB for float64 or one full window.
+        batch_size = max(1, 2**18 // window)
+        window_std = std[window - 1 :]
+        for start in range(0, len(windows), batch_size):
+            batch = slice(start, start + batch_size)
+            window_std[batch] = windows[batch].std(axis=1, ddof=1)
+    return mean, std
 
 
 def gpr(data, xseq, params):
@@ -449,25 +518,24 @@ def gpr(data, xseq, params):
         )
 
     regressor = gaussian_process.GaussianProcessRegressor(**kwargs)
-    X = np.atleast_2d(data["x"]).T
+    x, y, _ = _xyw(data)
+    X = np.atleast_2d(x).T
     n = len(data)
     Xseq = np.atleast_2d(xseq).T
-    regressor.fit(X, data["y"])
+    regressor.fit(X, y)
 
-    data = pd.DataFrame({"x": xseq})
+    res = {"x": xseq}
     if params["se"]:
         y, stderr = regressor.predict(Xseq, return_std=True)
-        data["y"] = y
-        data["se"] = cast("FloatArray", stderr)
-        data["ymin"], data["ymax"] = tdist_ci(
-            y, n - 1, stderr, params["level"]
-        )
+        res["y"] = y
+        res["se"] = cast("FloatArray", stderr)
+        res["ymin"], res["ymax"] = tdist_ci(y, n - 1, stderr, params["level"])
     else:
-        data["y"] = cast(
+        res["y"] = cast(
             "FloatArray", regressor.predict(Xseq, return_std=False)
         )
 
-    return data
+    return frame.frame_like(data, res)
 
 
 def tdist_ci(x, dof, stderr, level):
@@ -484,94 +552,9 @@ def tdist_ci(x, dof, stderr, level):
     return x - delta, x + delta
 
 
-# Override wls_prediction_std from statsmodels to calculate the confidence
-# interval instead of only the prediction interval
-def wls_prediction_std(
-    res, exog=None, weights=None, alpha=0.05, interval="confidence"
-):
-    """
-    Calculate standard deviation and confidence interval
-
-    Applies to WLS and OLS, not to general GLS,
-    that is independently but not identically distributed observations
-
-    Parameters
-    ----------
-    res : regression-result
-        results of WLS or OLS regression required attributes see notes
-    exog : array_like
-        exogenous variables for points to predict
-    weights : scalar | array_like
-        weights as defined for WLS (inverse of variance of observation)
-    alpha : float
-        confidence level for two-sided hypothesis
-    interval : str
-        Type of interval to compute. One of "confidence" or "prediction"
-
-    Returns
-    -------
-    predstd : array_like
-        Standard error of prediction. It must be the same length as rows
-        of exog.
-    interval_l, interval_u : array_like
-        Lower und upper confidence bounds
-
-    Notes
-    -----
-    The result instance needs to have at least the following
-    res.model.predict() : predicted values or
-    res.fittedvalues : values used in estimation
-    res.cov_params() : covariance matrix of parameter estimates
-
-    If exog is 1d, then it is interpreted as one observation,
-    i.e. a row vector.
-
-    testing status: not compared with other packages
-
-    References
-    ----------
-    Greene p.111 for OLS, extended to WLS by analogy
-    """
-    import scipy.stats as stats
-
-    # work around current bug:
-    #    fit doesn't attach results to model, predict broken
-    # res.model.results
-
-    covb = res.cov_params()
-    if exog is None:
-        exog = res.model.exog
-        predicted = res.fittedvalues
-        if weights is None:
-            weights = res.model.weights
-    else:
-        exog = np.atleast_2d(exog)
-        if covb.shape[1] != exog.shape[1]:
-            raise ValueError("wrong shape of exog")
-        predicted = res.model.predict(res.params, exog)
-        if weights is None:
-            weights = 1.0
-        else:
-            weights = np.asarray(weights)
-            if weights.size > 1 and len(weights) != exog.shape[0]:
-                raise ValueError("weights and exog do not have matching shape")
-
-    # full covariance:
-    # predvar = res3.mse_resid + np.diag(np.dot(X2,np.dot(covb,X2.T)))
-    # predication variance only
-    predvar = res.mse_resid / weights
-    ip = (exog * np.dot(covb, exog.T).T).sum(1)
-    if interval == "confidence":
-        predstd = np.sqrt(ip)
-    elif interval == "prediction":
-        predstd = np.sqrt(ip + predvar)
-    else:
-        raise ValueError(f"Unknown value for {interval=}")
-
-    tppf = stats.t.isf(alpha / 2.0, res.df_resid)
-    interval_u = predicted + tppf * predstd
-    interval_l = predicted - tppf * predstd
-    return predstd, interval_l, interval_u
+def _mean_se(X: FloatArray, covariance: FloatArray) -> FloatArray:
+    """Calculate the standard error of the fitted mean at each design point"""
+    return np.sqrt(np.sum((X @ covariance) * X, axis=1))
 
 
 def separate_method_kwargs(method_args, init_method, fit_method):
@@ -618,3 +601,20 @@ def _glm_family(family: str) -> sm.families.Family:
     except KeyError as err:
         msg = f"GLM family should be one of {tuple(lookup)}"
         raise ValueError(msg) from err
+
+
+def _import_statsmodels(method: str, condition: str = "") -> Any:
+    """
+    Import statsmodels.api, with a helpful error if it is missing
+    """
+    try:
+        import statsmodels.api as sm
+    except ImportError as err:
+        what = f"'{method}' {condition}".strip()
+        msg = (
+            f"Smoothing method {what} requires statsmodels "
+            "(which requires pandas). Install 'plotnine[statsmodels]' "
+            "or use another method."
+        )
+        raise PlotnineError(msg) from err
+    return sm

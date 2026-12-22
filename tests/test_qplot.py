@@ -1,3 +1,5 @@
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -31,6 +33,17 @@ def test_onlyx():
     p = qplot(x="np.arange(5)")
     with pytest.warns(PlotnineWarning):
         assert p == "onlyx"
+
+
+def test_auto_geom_callback_error() -> None:
+    error = NameError("missing in callback")
+
+    def f(x: Any) -> None:
+        raise error
+
+    with pytest.raises(NameError) as exc:
+        qplot("f(x)", data=pd.DataFrame({"x": [1, 2, 3]}))
+    assert exc.value is error
 
 
 def test_onlyy():

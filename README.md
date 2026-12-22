@@ -24,6 +24,9 @@ may be helpful.
 
 ## Example
 
+The bundled `mtcars` dataset requires pandas or Polars. If you have neither,
+[install plotnine with your preferred library](#installation) first.
+
 ```python
 from plotnine import *
 from plotnine.data import mtcars
@@ -114,18 +117,34 @@ Building a complex plot piece by piece.
 
 ## Installation
 
-Official release
+If you already use pandas or Polars, install `plotnine` on its own with
+`pip install plotnine`. In a new project, choose one of these commands.
 
 ```console
-# Using pip
-$ pip install plotnine             # 1. should be sufficient for most
-$ pip install 'plotnine[extra]'    # 2. includes extra/optional packages
-$ pip install 'plotnine[test]'     # 3. testing
-$ pip install 'plotnine[doc]'      # 4. generating docs
-$ pip install 'plotnine[dev]'      # 5. development (making releases)
-$ pip install 'plotnine[all]'      # 6. everything
+$ pip install 'plotnine[pandas]'
+$ pip install 'plotnine[polars]'
+```
 
-# Or using conda
+Either library is enough for linear fits and continuous density plots.
+For formula fits, LOWESS or quantile regression, use
+`pip install 'plotnine[statsmodels]'`. This also installs pandas. Without
+scikit-misc or statsmodels, `geom_smooth()` fits a Gaussian GLM even for
+small groups.
+
+The `extra`, `test`, `doc` and `all` bundles include both dataframe libraries
+and statsmodels.
+
+```console
+$ pip install 'plotnine[extra]'    # Optional packages for examples
+$ pip install 'plotnine[test]'     # Testing
+$ pip install 'plotnine[doc]'      # Documentation
+$ pip install 'plotnine[dev]'      # Development and releases
+$ pip install 'plotnine[all]'      # Everything
+```
+
+### Conda and Pixi
+
+```console
 $ conda install -c conda-forge plotnine
 
 # Or using pixi
@@ -134,10 +153,10 @@ $ cd name-of-my-project
 $ pixi add python plotnine
 ```
 
-Development version
+### Development version
 
 ```console
-$ pip install git+https://github.com/has2k1/plotnine.git
+$ pip install 'git+https://github.com/has2k1/plotnine.git'
 $ brew install oxipng   # Test image optimiser (OR `cargo install oxipng`)
 ```
 

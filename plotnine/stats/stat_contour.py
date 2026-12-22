@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from mizani.utils import min_max
 
+from .._utils import frame
 from ..doctools import document
 from .contours import (
     contour_breaks,
@@ -12,6 +15,12 @@ from .contours import (
     xyz_to_grid,
 )
 from .stat import stat
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine.typing import FloatArray
 
 
 @document
@@ -67,7 +76,9 @@ class stat_contour(stat):
     def setup_params(self, data):
         # Use one surface range for the full layer so facet panels share
         # comparable contour heights.
-        self.params["z_range"] = min_max(data["z"], na_rm=True, finite=True)
+        self.params["z_range"] = min_max(
+            frame.to_numpy(data["z"]), na_rm=True, finite=True
+        )
 
     def setup_data(self, data):
         return drop_duplicate_xy(data)
@@ -83,20 +94,38 @@ class stat_contour(stat):
 
         # Align a rotated grid with the axes before arranging `z` into rows
         # and columns. Restore the original orientation afterwards.
-        angle = estimate_grid_angle(data["x"], data["y"])
-        x, y = rotate_xy(data["x"], data["y"], -angle)
-        data = data.assign(x=x, y=y)
+        angle = estimate_grid_angle(
+            frame.to_numpy(data["x"]), frame.to_numpy(data["y"])
+        )
+        x, y = rotate_xy(
+            frame.to_numpy(data["x"]), frame.to_numpy(data["y"]), -angle
+        )
+        data = frame.assign(data, x=x, y=y)
 
         res = self.compute_contours(
-            *xyz_to_grid(data), breaks, data["group"].iloc[0]
+            *xyz_to_grid(data),
+            breaks,
+            data["group"].item(0),
+            backend=data.implementation,
         )
-        res["x"], res["y"] = rotate_xy(res["x"], res["y"], angle)
-        return res
+        x, y = rotate_xy(
+            frame.to_numpy(res["x"]), frame.to_numpy(res["y"]), angle
+        )
+        return frame.assign(res, x=x, y=y)
 
-    def compute_contours(self, x, y, Z, breaks, group):
+    def compute_contours(
+        self,
+        x: FloatArray,
+        y: FloatArray,
+        Z: FloatArray,
+        breaks: FloatArray,
+        group: Any,
+        *,
+        backend: Implementation | None = None,
+    ) -> DataFrame:
         """
         Trace one contour line at every break on an axis-aligned grid
 
         The input grid must be aligned with the coordinate axes.
         """
-        return contour_lines(x, y, Z, breaks, group)
+        return contour_lines(x, y, Z, breaks, group, backend=backend)

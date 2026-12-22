@@ -5,15 +5,15 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 from mizani.bounds import censor, expand_range_distinct, rescale, zero_range
 from mizani.palettes import identity_pal
+from mizani.transforms import datetime_trans
 
-from .._utils import match
+from .._utils import frame, match
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..iapi import range_view, scale_view
-from ..mapping._asis import is_asis
 from ._expand import expand_range
 from ._runtime_typing import (
     ContinuousBreaksUser,
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from mizani.transforms import trans
     from mizani.typing import PCensor, PRescale
 
+    from plotnine._utils.frame import DataFrame
     from plotnine.typing import (
         CoordRange,
         FloatArrayLike,
@@ -183,21 +184,16 @@ class scale_continuous(
             # in transformed space (i.e. with in the domain of the scale)
             _range = self.inverse(self._range.range)
             return self.transform(self.limits(_range))
-        elif (
-            self.limits is not None
-            and not self._range.is_empty()
-            and
-            # Fall back to the range if the limits
-            # are not set or if any is None or NaN
-            len(self.limits) == len(self._range.range)
+        elif not self._range.is_empty() and len(self.limits) == len(
+            self._range.range
         ):
-            l1, l2 = self.limits
-            r1, r2 = self._range.range
-            if l1 is None:
-                l1 = self.transform([r1])[0]
-            if l2 is None:
-                l2 = self.transform([r2])[0]
-            return l1, l2
+            # The trained range is already in transformed space.
+            lower, upper = self.limits
+            start, end = self._range.range
+            return (
+                start if lower is None else lower,
+                end if upper is None else upper,
+            )
 
         return self.limits
 
@@ -210,23 +206,30 @@ class scale_continuous(
 
         self._range.train(x)
 
-    def transform_df(self, df: pd.DataFrame) -> pd.DataFrame:
+    def transform_df(self, df: DataFrame) -> DataFrame:
         """
         Transform dataframe
         """
         if len(df) == 0:
             return df
 
-        aesthetics = {
-            ae
-            for ae in set(self.aesthetics) & set(df.columns)
-            if not is_asis(df[ae])
-        }
-        for ae in aesthetics:
-            with suppress(TypeError):
-                df[ae] = self.transform(df[ae])
+        transformed = {}
+        for ae in sorted(set(self.aesthetics) & set(df.columns)):
+            s = df[ae]
+            # NumPy drops the time zone needed to place the breaks.
+            if (
+                isinstance(self._trans, datetime_trans)
+                and self._trans.tz is None
+                and isinstance(s.dtype, nw.Datetime)
+                and s.dtype.time_zone is not None
+            ):
+                values = s.drop_nulls()
+                if len(values):
+                    self._trans.tz = values.item(0).tzinfo
 
-        return df
+            with suppress(TypeError):
+                transformed[ae] = self.transform(frame.scale_values(s))
+        return frame.assign(df, **transformed)
 
     def transform(self, x: TFloatArrayLike) -> TFloatArrayLike:
         """
@@ -234,23 +237,18 @@ class scale_continuous(
         """
         return self._trans.transform(x)
 
-    def inverse_df(self, df):
+    def inverse_df(self, df: DataFrame) -> DataFrame:
         """
         Inverse Transform dataframe
         """
         if len(df) == 0:
             return df
 
-        aesthetics = {
-            ae
-            for ae in set(self.aesthetics) & set(df.columns)
-            if not is_asis(df[ae])
-        }
-        for ae in aesthetics:
+        inverted = {}
+        for ae in sorted(set(self.aesthetics) & set(df.columns)):
             with suppress(TypeError):
-                df[ae] = self.inverse(df[ae])
-
-        return df
+                inverted[ae] = self.inverse(frame.scale_values(df[ae]))
+        return frame.assign(df, **inverted)
 
     def inverse(self, x: TFloatArrayLike) -> TFloatArrayLike:
         """
@@ -395,7 +393,7 @@ class scale_continuous(
         if limits is None:
             limits = self.final_limits
 
-        x = self.oob(self.rescaler(x, _from=limits))
+        x = self.oob(self.rescaler(frame.as_numpy(x), _from=limits))
         na_value = cast("float", self.na_value)
 
         uniq = np.unique(x)
@@ -404,7 +402,8 @@ class scale_continuous(
         if scaled.dtype.kind == "U":
             scaled = [na_value if x == "nan" else x for x in scaled]
         else:
-            scaled[pd.isna(scaled)] = na_value
+            if (missing := frame.isna(scaled)).any():
+                scaled[missing] = na_value
         return scaled
 
     def get_breaks(

@@ -1,82 +1,79 @@
+from __future__ import annotations
+
 import sys
-from contextlib import suppress
+from typing import TYPE_CHECKING
 
-import pandas as pd
+import numpy as np
 
-from .._utils import array_kind
+from .._utils import array_kind, frame
 from ..exceptions import PlotnineError
 from ..geoms import geom_blank
+from ..layer import GeneratedData, _plot_backend
 from ..mapping.aes import ALL_AESTHETICS, aes
 from ..scales.scales import make_scale
+
+if TYPE_CHECKING:
+    from typing import Any
+
+    from plotnine.ggplot import ggplot
+    from plotnine.scales.scale import scale
 
 
 # By adding limits, we create a scale of the appropriate type
 class _lim:
-    aesthetic = None
+    aesthetic: str
 
-    def __init__(self, *limits):
+    def __init__(self, *limits: Any) -> None:
         if not limits:
             msg = "{}lim(), is missing limits"
             raise PlotnineError(msg.format(self.aesthetic))
-        elif len(limits) == 1:
-            limits = limits[0]
+        self.limits = limits[0] if len(limits) == 1 else limits
 
-        series = pd.Series(limits)
+    def get_scale(self, plot: ggplot) -> scale:
+        """Choose a scale for the limits and the plot's aesthetic mapping"""
+        limits = self.limits
+        # The duration transform expects Python timedeltas.
+        if any(isinstance(v, np.timedelta64) for v in limits):
+            limits = tuple(
+                v.astype("m8[us]").item()
+                if isinstance(v, np.timedelta64)
+                else v
+                for v in limits
+            )
 
-        # Type of transform
+        # Keep the full datetime precision for the transform. Only the
+        # backend needs Python datetimes to infer the scale type.
+        values = [
+            v.astype("M8[us]").item() if isinstance(v, np.datetime64) else v
+            for v in limits
+        ]
+        series = frame.series(values, backend=_plot_backend(plot))
+
         if not any(x is None for x in limits) and limits[0] > limits[1]:
-            self.trans = "reverse"
+            trans = "reverse"
         elif array_kind.continuous(series):
-            self.trans = "identity"
+            trans = "identity"
         elif array_kind.discrete(series):
-            self.trans = None
+            trans = None
         elif array_kind.datetime(series):
-            self.trans = "datetime"
+            trans = "datetime"
         elif array_kind.timedelta(series):
-            self.trans = "timedelta"
+            trans = "timedelta"
         else:
             msg = f"Unknown type {type(limits[0])} of limits"
             raise TypeError(msg)
 
-        self.limits = limits
-        self.limits_series = series
-
-    def get_scale(self, plot):
-        """
-        Create a scale
-        """
-        # This method does some introspection to save users from
-        # scale mismatch error. This could happen when the
-        # aesthetic is mapped to a categorical but the limits
-        # are not provided in categorical form. We only handle
-        # the case where the mapping uses an expression to
-        # convert to categorical e.g `aes(color="factor(cyl)")`.
-        # However if `"cyl"` column is a categorical and the
-        # mapping is `aes(color="cyl")`, that will result in
-        # an error. If later case proves common enough then we
-        # could inspect the data and be clever based on that too!!
-        ae = self.aesthetic
-        series = self.limits_series
-        ae_values = []
-
-        # Look through all the mappings for this aesthetic,
-        # if we detect any factor stuff then we convert the
-        # limits data to categorical so that the right scale
-        # can be chosen. This should take care of the most
-        # common use cases.
+        # Numeric limits can name discrete levels in a factor mapping.
         for layer in plot.layers:
-            with suppress(KeyError):
-                value = layer.mapping[ae]
-                if isinstance(value, str):
-                    ae_values.append(value)
-
-        for value in ae_values:
-            if "factor(" in value or "Categorical(" in value:
-                series = pd.Categorical(self.limits_series)
+            value = layer.mapping.get(self.aesthetic)
+            if isinstance(value, str) and (
+                "factor(" in value or "Categorical(" in value
+            ):
+                series = frame.categorical(
+                    series, backend=series.implementation
+                )
                 break
-        return make_scale(
-            self.aesthetic, series, limits=self.limits, trans=self.trans
-        )
+        return make_scale(self.aesthetic, series, limits=limits, trans=trans)
 
     def __radd__(self, other):
         scale = self.get_scale(other)
@@ -211,7 +208,7 @@ class lims:
         return other
 
 
-def expand_limits(**kwargs):
+def expand_limits(**kwargs: Any) -> geom_blank:
     """
     Expand the limits any aesthetic using data
 
@@ -223,20 +220,10 @@ def expand_limits(**kwargs):
         e.g. *x*, *y*, *colour*, ...
     """
 
-    def as_list(key):
-        with suppress(KeyError):
-            if isinstance(kwargs[key], (int, float, str)):
-                kwargs[key] = [kwargs[key]]
-
-    if isinstance(kwargs, dict):
-        as_list("x")
-        as_list("y")
-        data = pd.DataFrame(kwargs)
-    else:
-        data = kwargs
-
     mapping = aes()
     for ae in set(kwargs) & ALL_AESTHETICS:
         mapping[ae] = ae
 
-    return geom_blank(data=data, mapping=mapping, inherit_aes=False)
+    return geom_blank(
+        data=GeneratedData(kwargs), mapping=mapping, inherit_aes=False
+    )

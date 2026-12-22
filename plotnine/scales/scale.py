@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING, Generic, cast
 
 import numpy as np
 
+from .._utils import frame
 from .._utils.registry import Register
 from ..exceptions import PlotnineError
-from ..mapping._asis import is_asis
+from ..mapping._eval_environment import Categorical, Categories
 from ..mapping.aes import is_position_aes, rename_aesthetics
 from ._runtime_typing import (
     BreaksUserT,
@@ -23,12 +24,20 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    import pandas as pd
-    from numpy.typing import NDArray
-
+    from plotnine._utils.frame import DataFrame, Series
     from plotnine.typing import ScaledAestheticsName
 
     from ..iapi import range_view, scale_view
+
+
+def scale_values(
+    s: Series, categories: dict[str, Categories] | None, *, train: bool = False
+) -> Any:
+    """Keep declared levels for training and use original keys for mapping"""
+    if categories and s.name in categories:
+        values = Categorical(s, categories[s.name])
+        return values if train else np.asarray(values)
+    return frame.scale_values(s)
 
 
 @dataclass(kw_only=True)
@@ -167,7 +176,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def train(self, x: pd.Series | NDArray):
+    def train(self, x: Any) -> None:
         """
         Train scale
 
@@ -196,7 +205,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def transform_df(self, df: pd.DataFrame) -> pd.DataFrame:
+    def transform_df(self, df: DataFrame) -> DataFrame:
         """
         Transform dataframe
         """
@@ -208,7 +217,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def inverse_df(self, df: pd.DataFrame) -> pd.DataFrame:
+    def inverse_df(self, df: DataFrame) -> DataFrame:
         """
         Inverse transform dataframe
         """
@@ -277,34 +286,33 @@ class scale(
     def final_limits(self) -> Any:
         raise NotImplementedError
 
-    def train_df(self, df: pd.DataFrame):
+    def train_df(
+        self, df: DataFrame, categories: dict[str, Categories] | None = None
+    ) -> None:
         """
         Train scale from a dataframe
         """
-        aesthetics = sorted(
-            ae
-            for ae in set(self.aesthetics) & set(df.columns)
-            if not is_asis(df[ae])
-        )
+        aesthetics = sorted(set(self.aesthetics) & set(df.columns))
         for ae in aesthetics:
-            self.train(df[ae])
+            self.train(scale_values(df[ae], categories, train=True))
 
-    def map_df(self, df: pd.DataFrame) -> pd.DataFrame:
+    def map_df(
+        self, df: DataFrame, categories: dict[str, Categories] | None = None
+    ) -> DataFrame:
         """
         Map df
         """
         if len(df) == 0:
             return df
 
-        aesthetics = {
-            ae
-            for ae in set(self.aesthetics) & set(df.columns)
-            if not is_asis(df[ae])
-        }
-        for ae in aesthetics:
-            df[ae] = self.map(df[ae])
-
-        return df
+        aesthetics = sorted(set(self.aesthetics) & set(df.columns))
+        return frame.assign(
+            df,
+            **{
+                ae: self.map(scale_values(df[ae], categories))
+                for ae in aesthetics
+            },
+        )
 
     def get_labels(self, breaks=None) -> Sequence[str]:
         """

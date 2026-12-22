@@ -1,36 +1,46 @@
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
-import pandas as pd
 
+from .._utils import frame
 from ..doctools import document
 from ..mapping.evaluation import after_stat
-from .density import get_var_type, kde
+from .density import kde, setup_kde_params
 from .stat import stat
 
 if TYPE_CHECKING:
+    from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 
 
 @document
 class stat_pointdensity(stat):
     """
-    Compute density estimation for each point
+    Density estimate at each data point
 
     {usage}
 
     Parameters
     ----------
     {common_parameters}
-    package : Literal["statsmodels", "scipy", "sklearn"], default="statsmodels"
-        Package whose kernel density estimation to use.
-    kde_params : dict, default=None
-        Keyword arguments to pass on to the kde class.
+    package :
+        Choose `"statsmodels"` (the default), `"scipy"` or `"sklearn"`.
+        By default, plotnine evaluates a Gaussian kernel for continuous
+        variables, using one bandwidth per variable. Categorical variables,
+        cross-validated bandwidths and other specialised options require
+        statsmodels.
+    kde_params :
+        Keyword arguments for the density estimator. The default is
+        `None`. For the default estimator, `bw` can be `"normal_reference"`
+        or a bandwidth for each variable.
 
     See Also
     --------
     plotnine.geom_density_2d : The default `geom` for this `stat`.
-    statsmodels.nonparametric.kde.KDEMultivariate
+    statsmodels.nonparametric.kernel_density.KDEMultivariate
     scipy.stats.gaussian_kde
     sklearn.neighbors.KernelDensity
     """
@@ -54,34 +64,25 @@ class stat_pointdensity(stat):
     }
     CREATES = {"density"}
 
-    def setup_params(self, data):
-        params = self.params
-        if params["kde_params"] is None:
-            params["kde_params"] = {}
-
-        kde_params = params["kde_params"]
-        if params["package"] == "statsmodels":
-            params["package"] = "statsmodels-m"
-            if "var_type" not in kde_params:
-                x_type = get_var_type(data["x"])
-                y_type = get_var_type(data["y"])
-                kde_params["var_type"] = f"{x_type}{y_type}"
+    def _setup_aesthetics(
+        self, data: DataFrame, categories: dict[str, Categories]
+    ) -> None:
+        setup_kde_params(self.params, data, categories)
 
     def compute_group(self, data, scales):
         package = self.params["package"]
         kde_params = self.params["kde_params"]
-        x = cast("FloatArray", data["x"].to_numpy())
-        y = cast("FloatArray", data["y"].to_numpy())
 
+        x = cast("FloatArray", frame.to_numpy(data["x"]))
+        y = cast("FloatArray", frame.to_numpy(data["y"]))
         var_data = np.array([x, y]).T
         density = kde(var_data, var_data, package, **kde_params)
 
-        data = pd.DataFrame(
+        return frame.frame_like(
+            data,
             {
                 "x": data["x"],
                 "y": data["y"],
                 "density": density.flatten(),
-            }
+            },
         )
-
-        return data

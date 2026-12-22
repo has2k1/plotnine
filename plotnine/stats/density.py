@@ -15,12 +15,13 @@ import typing
 import numpy as np
 
 from .._utils import array_kind
+from ..exceptions import PlotnineError
 
 if typing.TYPE_CHECKING:
-    from typing import Any, Literal
+    from typing import Any
 
-    import pandas as pd
-
+    from plotnine._utils.frame import DataFrame
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 
 
@@ -53,55 +54,34 @@ def kde_scipy(data: FloatArray, grid: FloatArray, **kwargs: Any) -> FloatArray:
 def kde_statsmodels_u(
     data: FloatArray, grid: FloatArray, **kwargs: Any
 ) -> FloatArray:
-    """
-    Univariate Kernel Density Estimation with Statsmodels
+    """Evaluate a univariate density directly at the supplied grid points"""
+    from ._kde import KDEUnivariate
 
-    Parameters
-    ----------
-    data :
-        Data points used to compute a density estimator. It
-        has `n x 1` dimensions, representing n points and p
-        variables.
-    grid :
-        Data points at which the desity will be estimated. It
-        has `m x 1` dimensions, representing m points and p
-        variables.
-
-    Returns
-    -------
-    out : numpy.array
-        Density estimate. Has `m x 1` dimensions
-    """
-    from statsmodels.nonparametric.kde import KDEUnivariate
-
+    # Older callers may still supply grid settings for FFT evaluation.
+    kwargs.pop("fft", None)
+    kwargs.pop("gridsize", None)
     kde = KDEUnivariate(data)
     kde.fit(**kwargs)
-    return kde.evaluate(grid)  # type: ignore
+    return kde.evaluate(grid)
 
 
 def kde_statsmodels_m(
     data: FloatArray, grid: FloatArray, **kwargs: Any
 ) -> FloatArray:
-    """
-    Multivariate Kernel Density Estimation with Statsmodels
+    """Estimate multivariate density with optional statsmodels support"""
+    from ._kde import can_use_multivariate, kde_multivariate
 
-    Parameters
-    ----------
-    data :
-        Data points used to compute a density estimator. It
-        has `n x p` dimensions, representing n points and p
-        variables.
-    grid :
-        Data points at which the desity will be estimated. It
-        has `m x p` dimensions, representing m points and p
-        variables.
+    if can_use_multivariate(kwargs):
+        return kde_multivariate(data, grid, **kwargs)
 
-    Returns
-    -------
-    out :
-        Density estimate. Has `m x 1` dimensions
-    """
-    from statsmodels.nonparametric.kernel_density import KDEMultivariate
+    try:
+        from statsmodels.nonparametric.kernel_density import KDEMultivariate
+    except ImportError as err:
+        raise PlotnineError(
+            "This kernel density estimate requires statsmodels "
+            "(which requires pandas). Install 'plotnine[statsmodels]' "
+            "or use continuous variables with the default bandwidth."
+        ) from err
 
     kde = KDEMultivariate(data, **kwargs)
     return kde.pdf(grid)
@@ -215,31 +195,28 @@ def kde(
     return func(data, grid, **kwargs)
 
 
-def get_var_type(col: pd.Series) -> Literal["c", "o", "u"]:
+def setup_kde_params(
+    params: dict[str, Any],
+    data: DataFrame,
+    categories: dict[str, Categories],
+) -> None:
     """
-    Return var_type (for KDEMultivariate) of the column
+    Infer the KDE variable types unless the layer specifies `var_type`
 
-    Parameters
-    ----------
-    col :
-        A dataframe column.
-
-    Returns
-    -------
-    out :
-        Character that denotes the type of column.
-        `c` for continuous, `o` for ordered categorical and
-        `u` for unordered categorical or if not sure.
-
-    See Also
-    --------
-    statsmodels.nonparametric.kernel_density.KDEMultivariate : For the origin
-        of the character codes.
+    A factor's declared order takes precedence over its storage dtype.
     """
-    if array_kind.continuous(col):
-        return "c"
-    elif array_kind.discrete(col):
-        return "o" if array_kind.ordinal else "u"
-    else:
-        # unordered if unsure
-        return "u"
+    kde_params = dict(params["kde_params"] or {})
+    params["kde_params"] = kde_params
+    if params["package"] != "statsmodels":
+        return
+
+    params["package"] = "statsmodels-m"
+    if "var_type" in kde_params:
+        return
+
+    def var_type(ae: str) -> str:
+        if ae in categories:
+            return "o" if categories[ae].ordered else "u"
+        return "u" if array_kind.discrete(data[ae]) else "c"
+
+    kde_params["var_type"] = var_type("x") + var_type("y")

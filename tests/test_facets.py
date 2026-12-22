@@ -95,6 +95,30 @@ def test_facet_grid_margins():
     assert p == "facet_grid_margins"
 
 
+@pytest.mark.parametrize("colour", ["g", "factor(g)"])
+def test_facet_grid_margin_colours(colour: str) -> None:
+    import polars as pl
+
+    from plotnine import scale_color_discrete, scale_fill_ordinal
+
+    df = pl.DataFrame({"x": [1, 2], "g": [10, 2]})
+    p = (
+        ggplot(df, aes("x", "x"))
+        + geom_point(aes(color=colour, fill="factor(g, ordered=True)"))
+        + facet_grid("g", margins=True)
+    )
+    scales = p.build().scales
+    colour_scale = scales.get_scales("color")
+    fill_scale = scales.get_scales("fill")
+    assert isinstance(colour_scale, scale_color_discrete)
+    assert isinstance(fill_scale, scale_fill_ordinal)
+    assert (
+        colour_scale.final_limits
+        == fill_scale.final_limits
+        == (2, 10, "(all)")
+    )
+
+
 def test_facet_grid_scales_free_y():
     p = g + facet_grid("var1>2", "x%2", scales="free_y")
     assert p == "facet_grid_scales_free_y"
@@ -220,6 +244,29 @@ def test_facetting_with_unused_categories():
 
     # No exception
     p.draw_test()  # pyright: ignore
+
+
+@pytest.mark.pandas_only
+@pytest.mark.parametrize(
+    "key",
+    [
+        pd.Series(["a", pd.NA, "b"], dtype="string"),
+        pd.Series([False, pd.NA, True], dtype="boolean"),
+    ],
+    ids=["string", "boolean"],
+)
+def test_nullable_facet_and_colour(key: pd.Series) -> None:
+    df = pd.DataFrame({"x": [1, 2, 3], "g": key})
+    p = ggplot(df, aes("x", "x", color="g")) + geom_point() + facet_wrap("g")
+    built = p.build()
+    data = built.layers[0].data.sort("x")
+    assert data["group"].to_list() == [1, 3, 2]
+    assert data["PANEL"].to_list() == [1, 3, 2]
+    scale = built.scales.get_scales("color")
+    assert scale is not None
+    colours = data["color"].to_list()
+    assert colours[1] == scale.na_value
+    assert len(set(colours)) == 3
 
 
 def test_facet_grid_with_missing_categorical_values():

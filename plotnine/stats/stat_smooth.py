@@ -1,8 +1,8 @@
 import warnings
 
 import numpy as np
-import pandas as pd
 
+from .._utils import frame
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .smoothers import predictdf
@@ -12,17 +12,19 @@ from .stat import stat
 @document
 class stat_smooth(stat):
     """
-    Calculate a smoothed conditional mean
+    A smoothed conditional mean
 
     {usage}
 
     Parameters
     ----------
     {common_parameters}
-    method : str | callable, default="auto"
-        The available methods are:
+    method :
+        Choose a smoothing method or supply a function. The default
+        is `"auto"`.
+
         ```python
-        "auto"       # Use loess if (n<1000), glm otherwise
+        "auto"       # Choose one method for the whole layer
         "lm", "ols"  # Linear Model
         "wls"        # Weighted Linear Model
         "rlm"        # Robust Linear Model
@@ -34,75 +36,61 @@ class stat_smooth(stat):
         "gpr"        # Gaussian Process Regressor
         ```
 
-        If a `callable` is passed, it must have the signature:
+        With `method="auto"`, plotnine uses a Gaussian GLM if the
+        largest group has at least 2,000 observations. For smaller
+        groups it uses LOESS if scikit-misc is installed, then LOWESS
+        if statsmodels and pandas are installed. If neither smoother
+        is available, it uses a Gaussian GLM. LOWESS does not provide
+        a confidence band. Changing `se` does not change the method.
+
+        A custom smoother receives the plot data in its native dataframe
+        library, the values of `x` at which to predict and the stat
+        parameters. Return a new dataframe with `x` and the predicted
+        `y`. To draw a confidence band, include `ymin` and `ymax`.
+        This example uses pandas data and statsmodels.
 
         ```python
         def my_smoother(data, xseq, params):
-            # * data - has the x and y values for the model
-            # * xseq - x values to be predicted
-            # * params - stat parameters
-            #
-            # It must return a new dataframe. Below is the
-            # template used internally by Plotnine
+            import pandas as pd
+            import statsmodels.formula.api as smf
 
-            # Input data into the model
-            x, y = data["x"], data["y"]
+            model = smf.ols("y ~ x", data=data).fit()
+            result = pd.DataFrame({"x": xseq})
+            prediction = model.get_prediction(result)
+            result["y"] = prediction.predicted_mean
 
-            # Create and fit a model
-            model = Model(x, y)
-            results = Model.fit()
-
-            # Create output data by getting predictions on
-            # the xseq values
-            data = pd.DataFrame({
-                "x": xseq,
-                "y": results.predict(xseq)})
-
-            # Compute confidence intervals, this depends on
-            # the model. However, given standard errors and the
-            # degrees of freedom we can compute the confidence
-            # intervals using the t-distribution.
-            #
-            # For an alternative, implement confidence intervals by
-            # the bootstrap method
             if params["se"]:
-                from plotnine.utils.smoothers import tdist_ci
-                y = data["y"]            # The predicted value
-                df = 123                 # Degrees of freedom
-                stderr = results.stderr  # Standard error
-                level = params["level"]  # The parameter value
-                low, high = tdist_ci(y, df, stderr, level)
-                data["se"] = stderr
-                data["ymin"] = low
-                data["ymax"] = high
+                alpha = 1 - params["level"]
+                result["se"] = prediction.se_mean
+                result["ymin"], result["ymax"] = prediction.conf_int(
+                    alpha=alpha
+                ).T
 
-            return data
+            return result
         ```
 
-        For *loess* smoothing you must install the `scikit-misc` package.
-        You can install it using with `pip install scikit-misc` or
-        `pip install plotnine[all]`.
-    formula : formula_like, default=None
-        An object that can be used to construct a patsy design matrix.
-        This is usually a string. You can only use a formula if `method`
-        is one of *lm*, *ols*, *wls*, *glm*, *rlm* or *gls*, and in the
-        [formula](https://patsy.readthedocs.io/en/stable/formulas.html)
-        you may refer to the `x` and `y` aesthetic variables.
-    se : bool, default=True
-        If `True`{.py} draw confidence interval around the smooth line.
-    n : int, default=80
-        Number of points to evaluate the smoother at. Some smoothers
-        like *mavg* do not support this.
-    fullrange : bool, default: False
-        If `True`{.py} the fit will span the full range of the plot.
-    level : float, default=0.95
-        Level of confidence to use if `se=True`{.py}.
-    span : float, default=2/3.
-        Controls the amount of smoothing for the *loess* smoother.
-        Larger number means more smoothing. It should be in the
-        `(0, 1)` range.
-    method_args : dict, default={}
-        Additional arguments passed on to the modelling method.
+        Install `scikit-misc` or `plotnine[all]` to use LOESS.
+    formula :
+        A [Patsy formula](https://patsy.readthedocs.io/en/stable/formulas.html)
+        can refer to the `x` and `y` aesthetics. Use a formula with `"lm"`,
+        `"ols"`, `"wls"`, `"glm"`, `"rlm"` or `"gls"`. The default is `None`.
+    se :
+        Draw a confidence band when the method supports it. The default
+        is `True`.
+    n :
+        Number of points at which to evaluate the smoother. The default
+        is `80`. Some methods, including `"mavg"`, ignore this setting.
+    fullrange :
+        Set to `True` to extend the fit across the full range of the plot.
+        The default is `False`.
+    level :
+        Confidence level for the band when `se=True`. The default is `0.95`.
+    span :
+        Fraction of observations used for each local fit in LOESS and
+        LOWESS. Choose a value between 0 and 1. Larger values give a
+        smoother curve. The default is `0.75`.
+    method_args :
+        Additional arguments for the modelling method. The default is `{}`.
 
     See Also
     --------
@@ -159,24 +147,25 @@ class stat_smooth(stat):
         """
         Override to modify data before compute_layer is called
         """
-        data = data[np.isfinite(data["x"]) & np.isfinite(data["y"])]
-        return data
+        return data.filter(
+            frame.is_finite(data["x"]) & frame.is_finite(data["y"])
+        )
 
     def setup_params(self, data):
         params = self.params
-        # Use loess/lowess for small datasets
-        # and glm for large
         if params["method"] == "auto":
-            max_group = data["group"].value_counts().max()
-            if max_group < 1000:
+            max_group = data["group"].value_counts()["count"].max()
+            params["method"] = "glm"
+            if max_group < 2000:
                 try:
                     from skmisc.loess import loess  # noqa: F401
-
-                    params["method"] = "loess"
                 except ImportError:
-                    params["method"] = "lowess"
-            else:
-                params["method"] = "glm"
+                    if frame.is_installed("pandas") and frame.is_installed(
+                        "statsmodels"
+                    ):
+                        params["method"] = "lowess"
+                else:
+                    params["method"] = "loess"
 
         if (
             params["method"] == "mavg"
@@ -203,10 +192,11 @@ class stat_smooth(stat):
             params["environment"] = self.environment
 
     def compute_group(self, data, scales):
-        data = data.sort_values("x")
+        data = frame.sort(data, "x")
         n = self.params["n"]
 
-        x_unique = data["x"].unique()
+        x = frame.to_numpy(data["x"])
+        x_unique = np.unique(x)
 
         if len(x_unique) < 2:
             warnings.warn(
@@ -217,18 +207,18 @@ class stat_smooth(stat):
                 PlotnineWarning,
             )
             # Not enough data to fit
-            return pd.DataFrame()
+            return frame.empty_like(data)
 
-        if data["x"].dtype.kind == "i":
+        if x.dtype.kind == "i":
             if self.params["fullrange"]:
                 xseq = scales.x.dimension()
             else:
-                xseq = np.sort(x_unique)
+                xseq = x_unique
         else:
             if self.params["fullrange"]:
                 rangee = scales.x.dimension()
             else:
-                rangee = [data["x"].min(), data["x"].max()]
+                rangee = [x.min(), x.max()]
             xseq = np.linspace(rangee[0], rangee[1], n)
 
         return predictdf(data, xseq, self.params)

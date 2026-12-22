@@ -8,16 +8,19 @@ from dataclasses import fields
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 from mizani._colors.utils import is_color_tuple
 
+from .._utils import frame
 from ..iapi import labels_view
 from ._asis import is_asis, is_literal_expression
 from .evaluation import after_stat, stage
 
 if TYPE_CHECKING:
     from typing import Protocol, TypeVar
+
+    from plotnine._utils.frame import DataFrame
 
     class ColorOrColour(Protocol):
         color: Any
@@ -90,23 +93,23 @@ DOTS_RE = re.compile(r"\.\.([a-zA-Z0-9_]+)\.\.")
 
 class aes(dict[str, Any]):
     """
-    Create aesthetic mappings
+    Mappings from data to plot aesthetics
 
     Parameters
     ----------
-    x : str | array_like | scalar
-        x aesthetic mapping
-    y : str | array_like | scalar
-        y aesthetic mapping
-    **kwargs : Any
-        Other aesthetic mappings
+    x :
+        Mapping for the horizontal position.
+    y :
+        Mapping for the vertical position.
+    **kwargs :
+        Other aesthetic mappings.
 
     Notes
     -----
     Only the **x** and **y** aesthetic mappings can be specified as
     positional arguments. All the rest must be keyword arguments.
 
-    The value of each mapping must be one of:
+    Each mapping accepts the following values.
 
     - **str**
 
@@ -135,6 +138,16 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=[4, 5, 6]))
       ```
 
+      When you pass a pandas `Series` directly to `aes()`, plotnine
+      matches its values to rows by position. To match by index label,
+      align the Series with the dataframe first.
+
+      ```python
+      series = pd.Series([5, 6, 7], index=[1, 2, 0])
+      ggplot(df, aes(x="alpha", y=series))                    # 5, 6, 7
+      ggplot(df, aes(x="alpha", y=series.reindex(df.index)))  # 7, 5, 6
+      ```
+
     - **scalar**
 
       ```python
@@ -145,11 +158,25 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=[4, 4, 4]))
       ```
 
+    - **Narwhals expression**
+
+      ```python
+      import narwhals as nw
+
+      ggplot(df, aes(x="alpha", y=nw.col("beta") * 2))
+      ggplot(df, aes(x="alpha", y=nw.col("beta").cum_sum()))
+      ```
+
+      A [Narwhals expression](https://narwhals-dev.github.io/narwhals/api-reference/expr/)
+      works with any dataframe library that Narwhals supports,
+      including pandas and Polars.
+
     - **String expression**
 
       ```python
       ggplot(df, aes(x="alpha", y="2*beta"))
       ggplot(df, aes(x="alpha", y="np.sin(beta)"))
+      # Only for pandas dataframes, which have an index
       ggplot(df, aes(x="df.index", y="beta"))
 
       # If `count` is an aesthetic calculated by a stat
@@ -157,28 +184,33 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=after_stat("count/np.max(count)")))
       ```
 
-      The strings in the expression can refer to;
+      Expressions can refer to dataframe columns, variables in the
+      namespace and aesthetics calculated by the stat. Column names
+      take precedence over variables. Within a Python expression,
+      column names must be valid Python identifiers.
 
-        1. columns in the dataframe
-        2. variables in the namespace
-        3. aesthetic values (columns) calculated by the `stat`
+      In `aes(y="f(x + 1)")`, plotnine adds one to each value of
+      `x` and calls `f` once each time it evaluates the mapping.
+      With pandas or Polars data, `f` receives a `Series` from that
+      library. With a PyArrow table, it receives a `ChunkedArray`.
+      If `f` raises an exception, plotnine passes it on without
+      retrying the call.
 
-      with the column names having precedence over the variables.
-      For expressions, columns in the dataframe that are mapped to
-      must have names that would be valid python variable names.
+      Use `aes(y="f(np.asarray(x))")` if `f` needs a NumPy array.
+      You can also use native column methods, such as
+      `aes(label="name.str.upper()")` with pandas.
 
-      This is okay:
+      You can map a column with spaces in its name directly.
 
       ```python
       # "gam ma" is a column in the dataframe
       ggplot(df, aes(x="df.index", y="gam ma"))
       ```
 
-      While this is not:
+      Using that name inside a Python expression raises an error.
 
       ```python
-      # "gam ma" is a column in the dataframe, but not
-      # valid python variable name
+      # "gam ma" is not a valid Python identifier
       ggplot(df, aes(x="df.index", y="np.sin(gam ma)"))
       ```
 
@@ -524,8 +556,10 @@ def make_labels(mapping: dict[str, Any] | aes) -> labels_view:
             return None
         elif isinstance(value, str):
             return value
-        elif isinstance(value, pd.Series):
-            return value.name  # pyright: ignore
+        elif isinstance(value, nw.Expr):
+            return _expr_label(value)
+        elif (s := frame.as_series(value)) is not None:
+            return s.name or None
         elif not isinstance(value, Iterable):
             return str(value)
         elif isinstance(value, Sequence) and len(value) == 1:
@@ -533,26 +567,25 @@ def make_labels(mapping: dict[str, Any] | aes) -> labels_view:
         else:
             return None
 
-    def _make_label(ae: str, value: Any) -> str | None:
+    def _make_label(value: Any) -> str | None:
         if not isinstance(value, stage):
             return _nice_label(value)
-        elif value.start is None:
-            if value.after_stat is not None:
-                return value.after_stat
-            elif value.after_scale is not None:
-                return value.after_scale
-            else:
-                raise ValueError("Unknown mapping")
-        else:
-            if value.after_stat is not None:
-                return value.after_stat
-            else:
+        if value.after_stat is not None:
+            value = value.after_stat
+        elif value.start is not None:
+            if not isinstance(value.start, nw.Expr):
                 return _nice_label(value)
+            value = value.start
+        elif value.after_scale is not None:
+            value = value.after_scale
+        else:
+            raise ValueError("Unknown mapping")
+        return _expr_label(value) if isinstance(value, nw.Expr) else value
 
     valid_names = {f.name for f in fields(labels_view)}
     return labels_view(
         **{
-            str(ae): _make_label(ae, label)
+            str(ae): _make_label(label)
             for ae, label in mapping.items()
             if ae in valid_names
         }
@@ -661,7 +694,92 @@ def is_shape_points(obj: Any) -> bool:
         return False
 
 
-def has_groups(data: pd.DataFrame) -> bool:
+def _expr_label(expr: nw.Expr) -> str | None:
+    """
+    Infer a label without evaluating a Narwhals expression
+
+    Show sums and products in operand order. An alias replaces the
+    expression it names. Leave the label unset when it would require
+    data or a user callback.
+    """
+    operators = {"__add__": ("+", 1), "__mul__": ("*", 2)}
+    numeric = (int, float, np.integer, np.floating)
+    atom = 3
+
+    def parse(value: object) -> tuple[str | None, int]:
+        if isinstance(value, numeric):
+            return str(value), atom
+        if not isinstance(value, nw.Expr):
+            return None, atom
+
+        nodes = value._nodes
+        root = None
+        if nodes and nodes[0].name == "col":
+            match nodes[0].kwargs.get("names"):
+                case [str() as column]:
+                    root = column
+
+        name = root
+        label = (root, atom)
+        remaining = enumerate(nodes[1:], start=1)
+        for i, node in remaining:
+            op = node.name
+            if op in operators:
+                symbol, level = operators[op]
+                (other,) = node.exprs
+                lhs, rhs = label, parse(other)
+                # Narwhals records 2 * x as (x * 2).alias("literal").
+                if (
+                    isinstance(other, numeric)
+                    and i + 1 < len(nodes)
+                    and nodes[i + 1].name == "alias"
+                    and nodes[i + 1].kwargs["name"] == "literal"
+                ):
+                    next(remaining)
+                    name = "literal"
+                    lhs, rhs = rhs, lhs
+                left, left_level = lhs
+                right, right_level = rhs
+                if left is None or right is None:
+                    label = (None, atom)
+                    continue
+                if left_level < level:
+                    left = f"({left})"
+                if right_level <= level:
+                    right = f"({right})"
+                label = (f"{left} {symbol} {right}", level)
+                continue
+
+            if op == "alias":
+                alias = node.kwargs["name"]
+                name = alias if isinstance(alias, str) else None
+            elif op == "name.keep":
+                name = root
+            elif op in ("name.prefix", "name.suffix"):
+                # Older Polars versions apply these to the original name.
+                if name != root or name is None:
+                    name = None
+                elif op == "name.prefix":
+                    name = node.kwargs["prefix"] + name
+                else:
+                    name = name + node.kwargs["suffix"]
+            elif node.kind.name not in (
+                "AGGREGATION",
+                "ORDERABLE_AGGREGATION",
+            ):
+                name = None
+            label = (name, atom)
+        return label
+
+    # The display text loses punctuation. If the private node format
+    # changes, an optional title must not prevent the plot from drawing.
+    try:
+        return parse(expr)[0]
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
+
+
+def has_groups(data: DataFrame) -> bool:
     """
     Check if data is grouped
 
@@ -677,4 +795,6 @@ def has_groups(data: pd.DataFrame) -> bool:
     """
     # If any row in the group column is equal to NO_GROUP, then
     # the data all of them are and the data has no groups
-    return data["group"].iloc[0] != NO_GROUP
+    group = frame.as_series(data["group"])
+    assert group is not None
+    return group.item(0) != NO_GROUP

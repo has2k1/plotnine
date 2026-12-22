@@ -3,18 +3,22 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 from mizani.utils import min_max
 
-from .._utils import groupby_apply, is_scalar
+from .._utils import frame, is_scalar
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .contours import contour_breaks, contour_lines, xyz_to_grid
-from .density import get_var_type, kde
+from .density import kde, setup_kde_params
 from .stat import restore_constant_columns, stat
 
 if TYPE_CHECKING:
+    from typing import Any
+
+    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray, FloatArrayLike
 
 # Do not restore columns created during density estimation after
@@ -39,9 +43,8 @@ class stat_density_2d(stat):
         Computed variable that sets contour heights. Use `density`,
         `ndensity` or `count`.
     n :
-        Number of equally spaced points at which the density is to
-        be estimated. For efficient computation, it should be a power
-        of two.
+        Number of equally spaced points along each axis of the
+        `n` by `n` evaluation grid.
     bins :
         Number of contour bands. Takes precedence over `binwidth`.
     binwidth :
@@ -57,9 +60,15 @@ class stat_density_2d(stat):
         to set the number of bands or `breaks` to set contour values
         directly. Explicit `bins` or `breaks` takes precedence.
     package :
-        Package whose kernel density estimation to use.
+        Density estimator to use. With the default `"statsmodels"`,
+        plotnine evaluates a Gaussian kernel directly for continuous
+        variables, using one bandwidth per variable. Categorical variables,
+        cross-validated bandwidths and other specialised options require
+        statsmodels.
     kde_params :
-        Keyword arguments to pass on to the kde class.
+        Keyword arguments for the density estimator. For the default
+        estimator, `bw` can be `"normal_reference"` or a bandwidth
+        for each variable.
 
     See Also
     --------
@@ -103,7 +112,12 @@ class stat_density_2d(stat):
     CREATES = {"y", "density", "ndensity", "count", "n"}
     DROPPED_AES = ["density", "ndensity", "count"]
 
-    def setup_params(self, data):
+    def _setup_aesthetics(
+        self, data: DataFrame, categories: dict[str, Categories]
+    ) -> None:
+        setup_kde_params(self.params, data, categories)
+
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
 
         if params["levels"] is not None:
@@ -134,23 +148,12 @@ class stat_density_2d(stat):
                 f"'count'; got {params['contour_var']!r}."
             )
 
-        if params["kde_params"] is None:
-            params["kde_params"] = {}
-
-        kde_params = params["kde_params"]
-        if params["package"] == "statsmodels":
-            params["package"] = "statsmodels-m"
-            if "var_type" not in kde_params:
-                x_type = get_var_type(data["x"])
-                y_type = get_var_type(data["y"])
-                kde_params["var_type"] = f"{x_type}{y_type}"
-
     def compute_group(self, data, scales):
         params = self.params
         package = params["package"]
         kde_params = params["kde_params"]
 
-        group = data["group"].iloc[0]
+        group = data["group"].item(0)
         range_x = scales.x.dimension()
         range_y = scales.y.dimension()
         _x = np.linspace(range_x[0], range_x[1], params["n"])
@@ -158,14 +161,15 @@ class stat_density_2d(stat):
 
         # The grid must have a "similar" shape (n, p) to the var_data
         X, Y = np.meshgrid(_x, _y)
-        x = cast("FloatArrayLike", data["x"].to_numpy())
-        y = cast("FloatArrayLike", data["y"].to_numpy())
+        x = cast("FloatArrayLike", frame.to_numpy(data["x"]))
+        y = cast("FloatArrayLike", frame.to_numpy(data["y"]))
         var_data = np.array([x, y]).T
         grid = np.array([X.flatten(), Y.flatten()]).T
         density = kde(var_data, grid, package, **kde_params)
 
         n_obs = len(data)
-        return pd.DataFrame(
+        return frame.frame_like(
+            data,
             {
                 "x": X.flatten(),
                 "y": Y.flatten(),
@@ -176,7 +180,7 @@ class stat_density_2d(stat):
                 "group": group,
                 "level": 1,
                 "piece": 1,
-            }
+            },
         )
 
     def compute_layer(self, data, layout):
@@ -187,35 +191,46 @@ class stat_density_2d(stat):
         if not params["contour"] or not len(data):
             return data
 
-        data["z"] = data[params["contour_var"]]
+        data = data.with_columns(z=nw.col(params["contour_var"]))
         breaks = contour_breaks(
-            min_max(data["z"], na_rm=True, finite=True),
+            min_max(frame.to_numpy(data["z"]), na_rm=True, finite=True),
             params["bins"],
             params["binwidth"],
             params["breaks"],
         )
-        return groupby_apply(
+        return frame.group_apply(
             data, ["PANEL", "group"], self._contour_group, breaks
         )
 
-    def _contour_group(
-        self, data: pd.DataFrame, breaks: FloatArray
-    ) -> pd.DataFrame:
+    def _contour_group(self, data: DataFrame, breaks: FloatArray) -> DataFrame:
         """
         Contour one panel group and restore its original constant columns
         """
         res = self.compute_contours(
-            *xyz_to_grid(data), breaks, data["group"].iloc[0]
+            *xyz_to_grid(data),
+            breaks,
+            data["group"].item(0),
+            backend=data.implementation,
         )
 
         # Contouring follows panel computation. Restore original constant
         # columns, but exclude columns created during density estimation.
         return restore_constant_columns(
-            res, data.drop(columns=list(_DENSITY_PHASE_COLUMNS))
+            res,
+            data.drop(*_DENSITY_PHASE_COLUMNS, strict=False),
         )
 
-    def compute_contours(self, x, y, Z, breaks, group):
+    def compute_contours(
+        self,
+        x: FloatArray,
+        y: FloatArray,
+        Z: FloatArray,
+        breaks: FloatArray,
+        group: Any,
+        *,
+        backend: Implementation | None = None,
+    ) -> DataFrame:
         """
         Trace one contour line at every break on an axis-aligned grid
         """
-        return contour_lines(x, y, Z, breaks, group)
+        return contour_lines(x, y, Z, breaks, group, backend=backend)

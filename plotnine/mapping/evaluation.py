@@ -1,18 +1,23 @@
 from __future__ import annotations
 
+import datetime
 import numbers
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
-import pandas.api.types as pdtypes
 
+from .._utils import frame
+from .._utils.frame import is_native_series
 from ..exceptions import PlotnineError
-from ._asis import I
-from ._eval_environment import factor, reorder
+from ._asis import I, is_asis
+from ._eval_environment import Categorical, Categories, factor, reorder
+from ._expression import eval_narwhals, eval_string
 
 if TYPE_CHECKING:
-    from typing import Any
+    from collections.abc import Mapping
+
+    from plotnine._utils.frame import DataFrame
 
     from . import aes
     from ._env import Environment
@@ -22,15 +27,6 @@ __all__ = ("after_stat", "after_scale", "stage")
 
 
 EVAL_ENVIRONMENT = {"factor": factor, "reorder": reorder, "I": I}
-
-_TPL_EVAL_FAIL = """\
-Could not evaluate the '{}' mapping: '{}' \
-(original error: {})"""
-
-_TPL_BAD_EVAL_TYPE = """\
-The '{}' mapping: '{}' produced a value of type '{}',\
-but only single items and lists/arrays can be used. \
-(original error: {})"""
 
 
 class stage:
@@ -114,35 +110,70 @@ def after_scale(x):
 
 
 def evaluate(
-    aesthetics: aes | dict[str, Any], data: pd.DataFrame, env: Environment
-) -> pd.DataFrame:
+    aesthetics: aes | dict[str, Any], data: DataFrame, env: Environment
+) -> DataFrame:
+    """
+    Evaluate aesthetics
+
+    See `evaluate_aesthetics` for the details.
+    """
+    return evaluate_aesthetics(aesthetics, data, env)[0]
+
+
+def evaluate_aesthetics(
+    aesthetics: aes | dict[str, Any],
+    data: DataFrame,
+    env: Environment,
+    sources: Mapping[str, Categories] | None = None,
+) -> tuple[DataFrame, set[str], dict[str, Categories]]:
     """
     Evaluate aesthetics
 
     Parameters
     ----------
     aesthetics :
-        Aesthetics to evaluate. They must be of the form {name: expr}
+        Mappings of the form `{name: expr}`. Each expression can be a
+        column name, a Narwhals expression, a string containing a Python
+        expression, a sequence of values or a single value.
     data :
-        Dataframe whose columns are/may-be variables in the aesthetic
-        expressions i.e. it is a namespace with variables.
+        Eager Narwhals dataframe whose columns are available to the
+        aesthetic expressions.
     env :
-        Environment in which the aesthetics are evaluated
+        Environment in which the aesthetics are evaluated.
+    sources :
+        Categories of input columns after faceting or statistics.
 
     Returns
     -------
-    pd.DataFrame
-        Dataframe of the form {name: result}, where each column is the
-        result from evaluating an expression.
+    data :
+        Eager Narwhals dataframe with one column per evaluated aesthetic.
+    asis :
+        The aesthetics whose values are literal, i.e. they were
+        marked with `I()`.
+    categories :
+        Levels and ordinal status by output aesthetic.
+
+    Notes
+    -----
+    Each string mapping runs once per evaluation. In `"f(x + 1)"`,
+    `f` receives the resulting column in the dataframe's native
+    format. In `"f(x.mean())"`, it receives a scalar. If `f` raises
+    an exception, evaluation stops and the exception propagates.
+
+    Use `"f(np.asarray(x))"` to pass a NumPy array. To evaluate a
+    Narwhals expression, pass it directly, as in `{"y": nw.col("x") + 1}`.
 
     Examples
     --------
+    >>> import narwhals as nw
+    >>> import pandas as pd
     >>> from plotnine.mapping import Environment
     >>> var1 = 2
     >>> env = Environment.capture()
     >>> df = pd.DataFrame({'x': range(1, 6)})
+    >>> df = nw.from_native(df, eager_only=True)
     >>> aesthetics = {'y': 'x**var1'}
-    >>> evaluate(aesthetics, df, env)
+    >>> evaluate_aesthetics(aesthetics, df, env)[0].to_native()
         y
     0   1
     1   4
@@ -152,31 +183,22 @@ def evaluate(
     """
     env = env.with_outer_namespace(EVAL_ENVIRONMENT)
 
-    # Store evaluation results in a dict column in a dict
     evaled = {}
+    categories: dict[str, Categories] = {}
 
     # If a column name is not in the data, it is evaluated/transformed
     # in the environment of the call to ggplot
     for ae, col in aesthetics.items():
-        if isinstance(col, str):
-            if col in data:
+        if isinstance(col, nw.Expr):
+            evaled[ae] = eval_narwhals(col, data, ae)
+        elif isinstance(col, str):
+            if col in data.columns:
                 evaled[ae] = data[col]
+                if sources and col in sources:
+                    categories[ae] = sources[col]
             else:
-                try:
-                    new_val = env.eval(col, inner_namespace=data)
-                except Exception as e:
-                    msg = _TPL_EVAL_FAIL.format(ae, col, str(e))
-                    raise PlotnineError(msg) from e
-
-                try:
-                    evaled[ae] = new_val
-                except Exception as e:
-                    msg = _TPL_BAD_EVAL_TYPE.format(
-                        ae, col, str(type(new_val)), str(e)
-                    )
-                    raise PlotnineError(msg) from e
-
-        elif pdtypes.is_list_like(col):
+                evaled[ae] = eval_string(col, data, env, ae, sources)
+        elif is_list_like(col) or is_asis(col):
             n = len(col)
             if len(data) and n != len(data) and n != 1:
                 msg = (
@@ -193,22 +215,55 @@ def evaluate(
             msg = f"Do not know how to deal with aesthetic '{ae}'"
             raise PlotnineError(msg)
 
-    # Using `type` preserves the subclass of pd.DataFrame
-    index = data.index if len(data.index) and evaled else None
-    evaled = type(data)(data=evaled, index=index)
-    return evaled
+    # Literal values are unwrapped
+    asis = {ae for ae, value in evaled.items() if is_asis(value)}
+    for ae in asis:
+        evaled[ae] = evaled[ae].to_numpy()
+
+    for ae, value in evaled.items():
+        if ae in categories or ae in asis:
+            continue
+        if (cat := Categorical.make(value)) is not None:
+            evaled[ae] = cat.to_series(data.implementation)
+            categories[ae] = cat.categories
+
+    n = len(data) if len(data) and evaled else None
+    try:
+        result = frame.frame(evaled, backend=data.implementation, n=n)
+    except ValueError as e:
+        raise PlotnineError(
+            "Aesthetics must either be length one, "
+            f"or the same length as the data. {e}"
+        ) from e
+    return result, asis, categories
 
 
 def is_known_scalar(value):
     """
     Return True if value is a type we expect in a dataframe
     """
+    return not np.iterable(value) and isinstance(
+        value,
+        (
+            numbers.Number,
+            datetime.date,
+            datetime.timedelta,
+            np.datetime64,
+            np.timedelta64,
+        ),
+    )
 
-    def _is_datetime_or_timedelta(value):
-        # Using pandas.Series helps catch python, numpy and pandas
-        # versions of these types
-        return pd.Series(value).dtype.kind in ("M", "m")
 
-    return not np.iterable(value) and (
-        isinstance(value, numbers.Number) or _is_datetime_or_timedelta(value)
+def is_list_like(obj: Any) -> bool:
+    """
+    Return True if *obj* is a list, tuple, series or array
+    """
+    if isinstance(
+        obj, (list, tuple, range, np.ndarray, nw.Series, Categorical)
+    ):
+        return True
+    return is_native_series(obj) or (
+        hasattr(obj, "__len__")
+        and hasattr(obj, "dtype")
+        and not isinstance(obj, (str, bytes))
     )

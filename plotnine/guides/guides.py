@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Literal, cast
 from warnings import warn
 
 import numpy as np
-import pandas as pd
 
 from .._utils import ensure_xy_location
 from .._utils.registry import Registry
@@ -39,7 +38,7 @@ if TYPE_CHECKING:
     from plotnine._mpl.offsetbox import FlexibleAnchoredOffsetbox
     from plotnine.composition import Compose
     from plotnine.iapi import labels_view
-    from plotnine.scales.scale import scale
+    from plotnine.scales.scale import scale as Scale
     from plotnine.scales.scales import Scales
     from plotnine.themes.theme import theme as Theme
     from plotnine.typing import (
@@ -144,7 +143,7 @@ class guides:
         self.elements: GuidesElements
         self._owner: LegendOwner | None = None
         self._lookup: dict[
-            tuple[str, ScaledAestheticsName], tuple[scale, guide]
+            tuple[str, ScaledAestheticsName], tuple[Scale, guide]
         ] = {}
         if self.colour is not None and self.color is not None:
             raise ValueError("Got a guide for color and colour, choose one.")
@@ -552,13 +551,12 @@ def _merge_guides(gdefs: Sequence[guide]) -> list[guide]:
     """
     if not gdefs:
         return []
-    definitions = pd.DataFrame(
-        {"gdef": list(gdefs), "hash": [g.hash for g in gdefs]}
-    )
-    grouped = definitions.groupby("hash", sort=False)
+    grouped: dict[str, list[guide]] = {}
+    for g in gdefs:
+        grouped.setdefault(g.hash, []).append(g)
+
     out: list[guide] = []
-    for _, group in grouped:
-        gs = list(group["gdef"])
+    for gs in grouped.values():
         survivor = gs[0]
         for other in gs[1:]:
             survivor = survivor.merge(other)

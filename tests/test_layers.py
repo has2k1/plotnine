@@ -90,10 +90,10 @@ def test_inserting_layers():
     assert p == "inserting_layers"
 
 
-def test_layer_with_nodata():
+def test_layer_with_nodata() -> None:
     # no data but good mappings
-    p = ggplot() + geom_point(aes([1, 2], [1, 2]))
-    p.build()
+    p = ggplot() + geom_point(aes([0, 1.5], [1, 2]))
+    assert list(p.layer_data()["x"]) == [0, 1.5]
 
     # no data, and unresolvable mappings
     p = ggplot(aes("x", "y")) + geom_point()

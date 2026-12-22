@@ -1,3 +1,6 @@
+import sys
+
+import narwhals as nw
 import numpy as np
 import pandas as pd
 import pytest
@@ -45,6 +48,29 @@ x = np.arange(1, 1 + n)
 y = x + 11
 y_noisy = y + random_state.rand(n)
 linear_data_gtz = pd.DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
+
+
+@pytest.mark.parametrize("se", [False, True])
+@pytest.mark.parametrize("local", ["loess", "lowess"])
+@pytest.mark.parametrize("largest", [1999, 2000])
+def test_auto_method(
+    largest: int, local: str, se: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if local == "lowess":
+        monkeypatch.setitem(sys.modules, "skmisc.loess", None)
+
+    x = np.linspace(0, 6, largest + 150)
+    data = pd.DataFrame(
+        {"x": x, "y": np.sin(x), "g": np.arange(len(x)) < largest}
+    )
+    plot = ggplot(data, aes("x", "y", group="g")) + geom_smooth(se=se)
+    expected = local if largest == 1999 else "glm"
+    if expected == "lowess" and se:
+        with pytest.warns(PlotnineWarning, match="Confidence intervals"):
+            layer = plot.build().layers[0]
+    else:
+        layer = plot.build().layers[0]
+    assert layer.stat.params["method"] == expected
 
 
 def test_linear_smooth():
@@ -198,6 +224,36 @@ class TestOther:
             p.draw_test()
 
 
+@pytest.mark.parametrize("pyarrow", [False, True])
+@pytest.mark.parametrize("se", [False, True])
+def test_mavg_large_offset(pyarrow: bool, se: bool) -> None:
+    x = np.arange(7)
+    offset = 1e10
+    values = {"x": x, "y": offset + x}
+    if pyarrow:
+        df = pytest.importorskip("pyarrow").table(values)
+    else:
+        df = pd.DataFrame(values)
+    p = ggplot(df, aes("x", "y")) + geom_smooth(
+        method="mavg", method_args={"window": 3}, se=se
+    )
+    out = nw.from_native(p.layer_data())
+
+    np.testing.assert_array_equal(out["x"], x[3:])
+    means = np.arange(2, 6)
+    np.testing.assert_allclose(out["y"] - offset, means, atol=2e-6, rtol=0)
+    if not se:
+        assert {"se", "ymin", "ymax"}.isdisjoint(out.columns)
+        return
+
+    np.testing.assert_allclose(out["se"], 1)
+    # The 95% interval uses four degrees of freedom.
+    for column, delta in (("ymin", -2.776445), ("ymax", 2.776445)):
+        np.testing.assert_allclose(
+            out[column] - offset, means + delta, atol=2e-6, rtol=0
+        )
+
+
 def test_sorts_by_x():
     data = pd.DataFrame({"x": [5, 0, 1, 2, 3, 4], "y": range(6)})
     p = ggplot(data, aes("x", "y")) + geom_smooth(stat="identity")
@@ -253,12 +309,22 @@ data = pd.DataFrame(
 )
 
 
+@pytest.mark.filterwarnings(
+    "error:Using dict data structures with formula:DeprecationWarning"
+)
+@pytest.mark.filterwarnings(
+    "error:EvalEnvironment is deprecated:FutureWarning"
+)
 class TestFormula:
     p = ggplot(data, aes("x", "y")) + geom_point()
 
-    def test_lm(self):
-        p = self.p + stat_smooth(
-            method="lm", formula="y ~ np.sin(x)", fill="red", se=True
+    def test_lm(self) -> None:
+        def sine(x: pd.Series) -> np.ndarray:
+            return np.sin(np.asarray(x))
+
+        p = ggplot(data, aes("x", "y")) + geom_point()
+        p += stat_smooth(
+            method="lm", formula="y ~ sine(x)", fill="red", se=True
         )
         assert p == "lm_formula"
 

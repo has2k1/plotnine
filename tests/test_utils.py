@@ -2,9 +2,12 @@ import itertools
 import random
 import string
 import warnings
+from unittest.mock import patch
 
+import narwhals as nw
 import numpy as np
 import pandas as pd
+import pytest
 
 from plotnine._utils import (
     _margins,
@@ -12,15 +15,15 @@ from plotnine._utils import (
     join_keys,
     match,
     ninteraction,
-    pivot_apply,
     remove_missing,
     uniquecols,
 )
+from plotnine._utils.frame import to_frame
 from plotnine.data import mtcars
 
 
 def test__margins():
-    vars = [("vs", "am"), ("gear",)]
+    vars = (("vs", "am"), ("gear",))
     lst = _margins(vars, True)
     assert lst == [
         [],
@@ -52,8 +55,8 @@ def test_add_margins():
     n = len(data)
     all_lst = ["(all)"] * n
 
-    vars = [("vs", "am"), ("gear",)]
-    datax = add_margins(data, vars, True)
+    vars = (("vs", "am"), ("gear",))
+    datax = add_margins(to_frame(data), vars, True).to_native()
 
     assert datax["vs"].dtype == "category"
     assert datax["am"].dtype == "category"
@@ -102,7 +105,7 @@ def test_ninteraction():
         data = pd.DataFrame(case)
         rank = data.rank(method="min")
         rank = rank[0].astype(int).tolist()
-        rank_data = ninteraction(data)
+        rank_data = ninteraction(to_frame(data))
         assert rank == rank_data
 
     # duplicates are numbered sequentially
@@ -111,24 +114,26 @@ def test_ninteraction():
     for case in simple_vectors:
         rank = pd.DataFrame(case).rank(method="min")
         rank = rank[0].astype(int).repeat(2).tolist()
-        rank_data = ninteraction(pd.DataFrame(np.array(case).repeat(2)))
+        data = pd.DataFrame(np.array(case).repeat(2))
+        rank_data = ninteraction(to_frame(data))
         assert rank == rank_data
 
     # grids are correctly ranked
     data = pd.DataFrame(list(itertools.product([1, 2], range(1, 11))))
-    assert ninteraction(data) == list(range(1, len(data) + 1))
-    assert ninteraction(data, drop=True) == list(range(1, len(data) + 1))
+    df = to_frame(data)
+    assert ninteraction(df) == list(range(1, len(data) + 1))
+    assert ninteraction(df, drop=True) == list(range(1, len(data) + 1))
 
     # zero length dataframe
     data = pd.DataFrame()
-    assert ninteraction(data) == []
+    assert ninteraction(to_frame(data)) == []
 
     # dataframe with single variable
     data = pd.DataFrame({"a": ["a"]})
-    assert ninteraction(data) == [1]
+    assert ninteraction(to_frame(data)) == [1]
 
     data = pd.DataFrame({"a": ["b"]})
-    assert ninteraction(data) == [1]
+    assert ninteraction(to_frame(data)) == [1]
 
 
 def test_ninteraction_drops_unused_categorical_levels_with_missing():
@@ -141,7 +146,7 @@ def test_ninteraction_drops_unused_categorical_levels_with_missing():
         }
     )
 
-    assert ninteraction(data, drop=True) == [1, 2, 3, 1]
+    assert ninteraction(to_frame(data), drop=True) == [1, 2, 3, 1]
 
 
 def test_ninteraction_categorical_missing_values_get_highest_id():
@@ -154,7 +159,7 @@ def test_ninteraction_categorical_missing_values_get_highest_id():
         }
     )
 
-    assert ninteraction(data, drop=False) == [1, 3, 4, 1]
+    assert ninteraction(to_frame(data), drop=False) == [1, 3, 4, 1]
 
 
 def test_ninteraction_datetime_series():
@@ -175,7 +180,7 @@ def test_ninteraction_datetime_series():
         }
     )
 
-    assert ninteraction(data1) == ninteraction(data2)
+    assert ninteraction(to_frame(data1)) == ninteraction(to_frame(data2))
 
 
 def test_join_keys():
@@ -188,9 +193,10 @@ def test_join_keys():
     )
 
     # same array and columns the keys should be the same
+    data1 = to_frame(data1)
     keys = join_keys(data1, data1, ["a", "b"])
     assert list(keys["x"]) == [1, 2, 3, 4, 5, 6]
-    assert list(keys["x"]) == [1, 2, 3, 4, 5, 6]
+    assert list(keys["y"]) == [1, 2, 3, 4, 5, 6]
 
     # Every other element of data2['b'] is changed
     # so every other key should be different
@@ -202,7 +208,7 @@ def test_join_keys():
         }
     )
 
-    keys = join_keys(data1, data2, ["a", "b"])
+    keys = join_keys(data1, to_frame(data2), ["a", "b"])
     assert list(keys["x"]) == [1, 2, 4, 5, 7, 8]
     assert list(keys["y"]) == [1, 3, 4, 6, 7, 9]
 
@@ -217,6 +223,10 @@ def test_match():
     assert list(match(v1, v2, incomparables=c)) == [-1, -1, 1, 1, 2, 2]
     assert list(match(v1, v3)) == [1, 1, 2, 2, -1, -1]
 
+    missing = [None, np.nan, pd.NA]
+    assert list(match(missing, [pd.NA, None], start=1)) == [1, 1, 1]
+    assert list(match(missing, [np.nan], incomparables=[None])) == [-1] * 3
+
 
 def test_uniquecols():
     data = pd.DataFrame(
@@ -228,39 +238,49 @@ def test_uniquecols():
         }
     )
     data2 = pd.DataFrame({"z": [8], "other": ["same"]})
-    result = uniquecols(data)
+    result = uniquecols(to_frame(data)).to_native()
     assert result.equals(data2)
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars", "pyarrow"])
+def test_uniquecols_lists(backend: str) -> None:
+    values = {"constant": [[1], [1]], "varying": [[1], [2]]}
+    if backend == "polars":
+        pl = pytest.importorskip("polars")
+        data = pl.DataFrame(
+            values, schema_overrides=dict.fromkeys(values, pl.Object)
+        )
+    elif backend == "pyarrow":
+        data = pytest.importorskip("pyarrow").table(values)
+    else:
+        data = pd.DataFrame(values)
+
+    result = uniquecols(to_frame(data))
+    assert result.columns == ["constant"]
+    assert result["constant"].to_list() == [[1]]
+
+
+def test_uniquecols_error() -> None:
+    error = RuntimeError("cannot count values")
+    with (
+        patch.object(nw.Series, "n_unique", side_effect=error),
+        pytest.raises(RuntimeError) as exc,
+    ):
+        uniquecols(to_frame(pd.DataFrame({"x": [1, 1]})))
+    assert exc.value is error
 
 
 def test_remove_missing():
     data = pd.DataFrame({"a": [1.0, np.nan, 3, np.inf], "b": [1, 2, 3, 4]})
-    data2 = pd.DataFrame({"a": [1.0, 3, np.inf], "b": [1, 3, 4]})
-    data3 = pd.DataFrame({"a": [1.0, 3], "b": [1, 3]})
 
+    df = to_frame(data)
     with warnings.catch_warnings(record=True) as w:
-        res = remove_missing(data, na_rm=True, vars=["b"])
-        res.equals(data)
+        res = remove_missing(df, na_rm=True, vars=["b"])
+        assert res.to_native().equals(data)
 
-        res = remove_missing(data)
-        res.equals(data2)
+        res = remove_missing(df)
+        assert res.rows() == [(1, 1), (3, 3), (np.inf, 4)]
 
-        res = remove_missing(data, na_rm=True, finite=True)
-        res.equals(data3)
+        res = remove_missing(df, na_rm=True, finite=True)
+        assert res.rows() == [(1, 1), (3, 3)]
         assert len(w) == 1
-
-
-def test_pivot_apply():
-    data = pd.DataFrame(
-        {
-            "id": list("abcabc"),
-            "x": [1, 2, 3, 11, 22, 33],
-            "y": [1, 2, 3, 11, 22, 33],
-        }
-    )
-
-    res1 = pivot_apply(data, "x", "id", np.min)
-    res2 = pivot_apply(data, "y", "id", np.max)
-
-    assert res1.index.tolist() == list("abc")
-    assert res1.index.name == "id"
-    assert (res1 + res2 == [12, 24, 36]).all()

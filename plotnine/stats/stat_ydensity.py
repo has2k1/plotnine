@@ -1,8 +1,9 @@
 from contextlib import suppress
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 
+from .._utils import frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .stat import stat
@@ -12,15 +13,15 @@ from .stat_density import compute_density, stat_density
 @document
 class stat_ydensity(stat):
     """
-    Density estimate
+    Kernel density estimate along the `y` axis
 
     {usage}
 
     Parameters
     ----------
     {common_parameters}
-    kernel : str, default="gaussian"
-        Kernel used for density estimation. One of:
+    kernel :
+        Kernel for density estimation. The default is `"gaussian"`.
 
         ```python
         "biweight"
@@ -32,24 +33,18 @@ class stat_ydensity(stat):
         "triweight"
         "uniform"
         ```
-    adjust : float, default=1
-        An adjustment factor for the `bw`. Bandwidth becomes
-        `bw * adjust`{.py}.
-        Adjustment of the bandwidth.
-    trim : bool, default=False
-        This parameter only matters if you are displaying multiple
-        densities in one plot. If `False`{.py}, the default, each
-        density is computed on the full range of the data. If
-        `True`{.py}, each density is computed over the range of that
-        group; this typically means the estimated x values will not
-        line-up, and hence you won't be able to stack density values.
-    n : int, default=1024
-        Number of equally spaced points at which the density is to
-        be estimated. For efficient computation, it should be a power
-        of two.
-    bw : str | float, default="nrd0"
-        The bandwidth to use, If a float is given, it is the bandwidth.
-        The `str` choices are:
+    adjust :
+        Multiply the bandwidth by this factor. The default is `1`.
+    trim :
+        By default (`True`), estimate each density over the range of `y`
+        in its group. Set `trim=False` to use the full panel range.
+    n :
+        Number of equally spaced points at which plotnine evaluates
+        the kernel density directly. The default is `1024`. This does
+        not require statsmodels.
+    bw :
+        Supply a bandwidth or choose a rule for estimating it.
+        The default is `"nrd0"`.
 
         ```python
         "nrd0"
@@ -58,20 +53,18 @@ class stat_ydensity(stat):
         "silverman"
         ```
 
-        `nrd0` is a port of `stats::bw.nrd0` in R; it is eqiuvalent
-        to `silverman` when there is more than 1 value in a group.
-    scale : Literal["area", "count", "width"], default="area"
-        How to scale the violins. The options are:
-        If `area` all violins have the same area, before trimming the tails.
-        If `count` the areas are scaled proportionally to the number of
-        observations.
-        If `width` all violins have the same maximum width.
+        `nrd0` and `silverman` use the same rule when the interquartile
+        range is positive. If it is zero, `nrd0` uses the magnitude of
+        the first observation (or 1 if it is zero) to estimate spread,
+        while `silverman` uses the standard deviation.
+    scale :
+        With `"area"` (the default), violins have equal areas before
+        trimming. Use `"count"` to scale areas in proportion to the
+        number of observations or `"width"` for equal maximum widths.
 
     See Also
     --------
     plotnine.geom_violin : The default `geom` for this `stat`.
-    statsmodels.nonparametric.kde.KDEUnivariate
-    statsmodels.nonparametric.kde.KDEUnivariate.fit
     """
 
     _aesthetics_doc = """
@@ -104,8 +97,8 @@ class stat_ydensity(stat):
     DROPPED_AES = ["weight"]
 
     def setup_data(self, data):
-        if "x" not in data:
-            data["x"] = 0
+        if "x" not in data.columns:
+            data = frame.assign(data, x=0)
         return data
 
     def setup_params(self, data):
@@ -143,34 +136,31 @@ class stat_ydensity(stat):
 
     def compute_panel(self, data, scales):
         params = self.params
-        data = super().compute_panel(data, scales)
+        data = self._compute_groups(data, scales)
 
         if not len(data):
             return data
 
+        density = nw.col("density")
         if params["scale"] == "area":
-            data["violinwidth"] = data["density"] / data["density"].max()
+            violinwidth = density / density.max()
         elif params["scale"] == "count":
-            data["violinwidth"] = (
-                data["density"]
-                / data["density"].max()
-                * data["n"]
-                / data["n"].max()
-            )
+            n = nw.col("n")
+            violinwidth = density / density.max() * n / n.max()
         elif params["scale"] == "width":
-            data["violinwidth"] = data["scaled"]
+            violinwidth = nw.col("scaled")
         else:
             msg = "Unknown scale value '{}'"
             raise PlotnineError(msg.format(params["scale"]))
 
-        return data
+        return data.with_columns(violinwidth=violinwidth)
 
     def compute_group(self, data, scales):
         n = len(data)
         if n == 0:
-            return pd.DataFrame()
+            return frame.empty_like(data)
 
-        weight = data.get("weight")
+        weight = data["weight"] if "weight" in data.columns else None
 
         if self.params["trim"]:
             range_y = data["y"].min(), data["y"].max()
@@ -182,11 +172,12 @@ class stat_ydensity(stat):
         if not len(dens):
             return dens
 
-        dens["y"] = dens["x"]
-        dens["x"] = np.mean([data["x"].min(), data["x"].max()])
+        x = frame.to_numpy(data["x"])
+        dens = dens.with_columns(y=nw.col("x"))
+        dens = frame.assign(dens, x=np.mean([x.min(), x.max()]))
 
         # Compute width if x has multiple values
-        if len(np.unique(data["x"])) > 1:
-            dens["width"] = np.ptp(data["x"]) * 0.9
+        if len(np.unique(x)) > 1:
+            dens = frame.assign(dens, width=np.ptp(x) * 0.9)
 
         return dens
