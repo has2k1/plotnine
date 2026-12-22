@@ -573,26 +573,25 @@ def make_labels(mapping: dict[str, Any] | aes) -> labels_view:
         else:
             return None
 
-    def _make_label(ae: str, value: Any) -> str | None:
+    def _make_label(value: Any) -> str | None:
         if not isinstance(value, stage):
             return _nice_label(value)
-        elif value.start is None:
-            if value.after_stat is not None:
-                return value.after_stat
-            elif value.after_scale is not None:
-                return value.after_scale
-            else:
-                raise ValueError("Unknown mapping")
-        else:
-            if value.after_stat is not None:
-                return value.after_stat
-            else:
+        if value.after_stat is not None:
+            value = value.after_stat
+        elif value.start is not None:
+            if not isinstance(value.start, nw.Expr):
                 return _nice_label(value)
+            value = value.start
+        elif value.after_scale is not None:
+            value = value.after_scale
+        else:
+            raise ValueError("Unknown mapping")
+        return _expr_label(value) if isinstance(value, nw.Expr) else value
 
     valid_names = {f.name for f in fields(labels_view)}
     return labels_view(
         **{
-            str(ae): _make_label(ae, label)
+            str(ae): _make_label(label)
             for ae, label in mapping.items()
             if ae in valid_names
         }
@@ -703,17 +702,87 @@ def is_shape_points(obj: Any) -> bool:
 
 def _expr_label(expr: nw.Expr) -> str | None:
     """
-    Return the name of the column that an expression creates
+    Infer a label without evaluating a Narwhals expression
 
-    Like polars, the name is the alias of the expression or the
-    name of the first column in it.
+    Show sums and products in operand order. An alias replaces the
+    expression it names. Leave the label unset when it would require
+    data or a user callback.
     """
-    text = repr(expr)
-    if m := re.search(r"\.alias\(name=(.+)\)$", text):
-        return m.group(1)
-    if m := re.search(r"col\((.+?)\)", text):
-        return m.group(1)
-    return None
+    operators = {"__add__": ("+", 1), "__mul__": ("*", 2)}
+    numeric = (int, float, np.integer, np.floating)
+    atom = 3
+
+    def parse(value: object) -> tuple[str | None, int]:
+        if isinstance(value, numeric):
+            return str(value), atom
+        if not isinstance(value, nw.Expr):
+            return None, atom
+
+        nodes = value._nodes
+        root = None
+        if nodes and nodes[0].name == "col":
+            match nodes[0].kwargs.get("names"):
+                case [str() as column]:
+                    root = column
+
+        name = root
+        label = (root, atom)
+        remaining = enumerate(nodes[1:], start=1)
+        for i, node in remaining:
+            op = node.name
+            if op in operators:
+                symbol, level = operators[op]
+                (other,) = node.exprs
+                lhs, rhs = label, parse(other)
+                # Narwhals records 2 * x as (x * 2).alias("literal").
+                if (
+                    isinstance(other, numeric)
+                    and i + 1 < len(nodes)
+                    and nodes[i + 1].name == "alias"
+                    and nodes[i + 1].kwargs["name"] == "literal"
+                ):
+                    next(remaining)
+                    name = "literal"
+                    lhs, rhs = rhs, lhs
+                left, left_level = lhs
+                right, right_level = rhs
+                if left is None or right is None:
+                    label = (None, atom)
+                    continue
+                if left_level < level:
+                    left = f"({left})"
+                if right_level <= level:
+                    right = f"({right})"
+                label = (f"{left} {symbol} {right}", level)
+                continue
+
+            if op == "alias":
+                alias = node.kwargs["name"]
+                name = alias if isinstance(alias, str) else None
+            elif op == "name.keep":
+                name = root
+            elif op in ("name.prefix", "name.suffix"):
+                # Older Polars versions apply these to the original name.
+                if name != root or name is None:
+                    name = None
+                elif op == "name.prefix":
+                    name = node.kwargs["prefix"] + name
+                else:
+                    name = name + node.kwargs["suffix"]
+            elif node.kind.name not in (
+                "AGGREGATION",
+                "ORDERABLE_AGGREGATION",
+            ):
+                name = None
+            label = (name, atom)
+        return label
+
+    # The display text loses punctuation. If the private node format
+    # changes, an optional title must not prevent the plot from drawing.
+    try:
+        return parse(expr)[0]
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
 
 
 def has_groups(data: DataFrame) -> bool:
