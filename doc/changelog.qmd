@@ -313,6 +313,9 @@ title: Changelog
   ggplot2. It used the `scipy.stats.mstats.mquantiles` defaults, which placed
   the line differently, most visibly for small samples.
 
+- The `area` computed by [](:class:`~plotnine.stat_hull`) is now the area of the
+  convex hull, as documented. It was the perimeter of the hull.
+
 ### Enhancements
 
 - The `factor` function available when evaluating expressions in

@@ -58,7 +58,8 @@ class stat_hull(stat):
             {
                 "x": data["x"].iloc[idx].to_numpy(),
                 "y": data["y"].iloc[idx].to_numpy(),
-                "area": hull.area,
+                # For 2D input, ConvexHull.area is the perimeter
+                "area": hull.volume,
             }
         )
         return new_data
