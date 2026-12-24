@@ -165,7 +165,7 @@ def _use_polars_data() -> None:
 
     original = layer._make_layer_data
 
-    def _make_layer_data(self: layer, plot_data: "DataLike | None") -> None:
+    def _make_layer_data(self: layer, plot_data: "DataLike") -> None:
         self._data = pandas_to_polars(self._data)
         original(self, pandas_to_polars(plot_data))
 

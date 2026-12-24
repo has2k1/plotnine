@@ -9,7 +9,7 @@ from .. import _frame as frame
 from .._utils import array_kind
 from ..exceptions import PlotnineError
 from ..geoms import geom_blank
-from ..layer import GeneratedData, _plot_backend
+from ..layer import GeneratedData
 from ..mapping.aes import ALL_AESTHETICS, aes
 from ..scales.scales import make_scale
 
@@ -48,7 +48,7 @@ class _lim:
             v.astype("M8[us]").item() if isinstance(v, np.datetime64) else v
             for v in limits
         ]
-        series = frame.series(values, backend=_plot_backend(plot))
+        series = frame.series(values, backend=plot._frame_backend)
 
         if not any(x is None for x in limits) and limits[0] > limits[1]:
             trans = "reverse"

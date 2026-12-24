@@ -131,7 +131,7 @@ class guide(ABC, metaclass=Register):
     def _backend(self) -> Implementation:
         """Use the plot's backend or the default for standalone guides"""
         if hasattr(self, "plot_layers"):
-            return self.plot_layers[0]._backend
+            return self.plot_layers._frame_backend
         return frame.default_backend()
 
     def _resolve_theme(self, owner: LegendOwner) -> Theme:

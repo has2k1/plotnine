@@ -3,7 +3,6 @@ from __future__ import annotations
 import decimal
 import typing
 from collections.abc import Iterable
-from contextlib import suppress
 from dataclasses import dataclass
 from typing import cast, overload
 
@@ -96,9 +95,6 @@ class layer:
 
     Each build creates a fresh instance during layer setup.
     """
-
-    # The dataframe library to use when the layer has no data
-    _backend: Implementation
 
     def __init__(
         self,
@@ -220,30 +216,35 @@ class layer:
         """
         return self.evaluated.frame
 
-    def setup(self, plot: ggplot):
+    def setup(self, plot: ggplot, backend: Implementation) -> None:
         """
-        Prepare layer for the plot building
+        Prepare the layer for this plot build
 
-        Give the layer access to the data, mapping and environment
+        Parameters
+        ----------
+        plot :
+            Plot that supplies the default data, mapping and environment.
+        backend :
+            Dataframe library to use when the plot has no data.
         """
-        self._backend = _plot_backend(plot)
-        self._make_layer_data(plot.data)
+        plot_data = plot.data
+        if plot_data is None:
+            plot_data = frame.new(backend=backend)
+
+        self._make_layer_data(plot_data)
         self._make_layer_mapping(plot.mapping)
         self._make_layer_environments(plot.environment)
         self._share_layer_params()
 
-    def _make_layer_data(self, plot_data: DataLike | None) -> None:
+    def _make_layer_data(self, plot_data: DataLike) -> None:
         """
-        Generate data to be used by this layer
+        Prepare the data for this layer
 
         Parameters
         ----------
         plot_data :
-            ggplot object data
+            Plot data or an empty dataframe if the plot has no data.
         """
-        if plot_data is None:
-            plot_data = frame.new(backend=self._backend)
-
         if self._data is None:
             data = plot_data
         elif callable(self._data):
@@ -521,6 +522,9 @@ class Layers(list[layer]):
     tasks easier.
     """
 
+    _frame_backend: Implementation
+    """Dataframe library for generated data and guide keys in this build"""
+
     @overload
     def __radd__(self, other: Iterable[layer]) -> Layers: ...
 
@@ -559,11 +563,12 @@ class Layers(list[layer]):
     def data(self) -> list[DataFrame]:
         return [l.data for l in self]
 
-    def setup(self, plot: ggplot):
+    def setup(self, plot: ggplot) -> None:
+        self._frame_backend = plot._frame_backend
         # If zorder is 0, it is left to MPL
         for i, l in enumerate(self, start=1):
             l.zorder = i
-            l.setup(plot)
+            l.setup(plot, self._frame_backend)
 
     def setup_data(self):
         for l in self:
@@ -921,17 +926,3 @@ def _decimal_columns_to_float(data: DataFrame) -> DataFrame:
         )
         for name in cols
     )
-
-
-def _plot_backend(plot: ggplot) -> Implementation:
-    """
-    Library of the dataframes that plotnine creates for a plot
-
-    It is the library of the plot data or the first layer with data.
-    """
-    candidates = [plot.data] + [l._data for l in plot.layers]
-    for data in candidates:
-        if data is not None and not callable(data):
-            with suppress(TypeError):
-                return frame.wrap(data).implementation
-    return frame.default_backend()
