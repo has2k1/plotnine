@@ -2,7 +2,8 @@ import warnings
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
+from .._dependencies import is_installed
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .smoothers import predictdf
@@ -160,9 +161,7 @@ class stat_smooth(stat):
                 try:
                     from skmisc.loess import loess  # noqa: F401
                 except ImportError:
-                    if frame.is_installed("pandas") and frame.is_installed(
-                        "statsmodels"
-                    ):
+                    if is_installed("pandas") and is_installed("statsmodels"):
                         params["method"] = "lowess"
                 else:
                     params["method"] = "loess"
@@ -207,7 +206,7 @@ class stat_smooth(stat):
                 PlotnineWarning,
             )
             # Not enough data to fit
-            return frame.empty_like(data)
+            return frame.new(backend=data.implementation)
 
         if x.dtype.kind == "i":
             if self.params["fullrange"]:

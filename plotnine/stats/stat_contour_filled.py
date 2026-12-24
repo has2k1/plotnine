@@ -10,7 +10,9 @@ from .stat_contour import stat_contour
 if TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame, Implementation
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame
     from plotnine.typing import FloatArray
 
 

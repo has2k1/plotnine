@@ -7,7 +7,8 @@ import narwhals as nw
 import numpy as np
 from mizani.utils import min_max
 
-from .._utils import frame, is_scalar
+from .. import _frame as frame
+from .._utils import is_scalar
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .contours import contour_breaks, contour_lines, xyz_to_grid
@@ -17,7 +18,9 @@ from .stat import restore_constant_columns, stat
 if TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame, Implementation
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray, FloatArrayLike
 
@@ -168,8 +171,7 @@ class stat_density_2d(stat):
         density = kde(var_data, grid, package, **kde_params)
 
         n_obs = len(data)
-        return frame.frame_like(
-            data,
+        return frame.new(
             {
                 "x": X.flatten(),
                 "y": Y.flatten(),
@@ -181,6 +183,7 @@ class stat_density_2d(stat):
                 "level": 1,
                 "piece": 1,
             },
+            backend=data.implementation,
         )
 
     def compute_layer(self, data, layout):

@@ -8,7 +8,8 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import check_required_aesthetics, frame
+from .. import _frame as frame
+from .._utils import check_required_aesthetics
 from .._utils.registry import Register
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.aes import X_AESTHETICS, Y_AESTHETICS
@@ -16,7 +17,7 @@ from ..mapping.aes import X_AESTHETICS, Y_AESTHETICS
 if typing.TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.facets.layout import Layout
     from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArrayLike, TransformCol

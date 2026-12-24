@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..mapping.evaluation import after_stat
 from .stat import stat
@@ -64,7 +64,9 @@ class stat_ecdf(stat):
         if pad:
             x = np.hstack([-np.inf, x, np.inf])
 
-        return frame.frame_like(data, {"x": x, "ecdf": ecdf(values, x)})
+        return frame.new(
+            {"x": x, "ecdf": ecdf(values, x)}, backend=data.implementation
+        )
 
 
 def ecdf(values: FloatArrayLike, x: FloatArrayLike) -> FloatArray:

@@ -6,7 +6,7 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.evaluation import after_stat
@@ -19,7 +19,9 @@ from .binning import (
 from .stat import stat
 
 if typing.TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame, Implementation, Series
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame, Series
     from plotnine.typing import CoordRange, FloatArrayLike
 
 
@@ -207,13 +209,13 @@ class stat_bindot(stat):
 
             # Collapse each bin and get a count
             def func(df):
-                return frame.frame_like(
-                    df,
+                return frame.new(
                     {
                         "binwidth": [df["binwidth"].item(0)],
                         "bincenter": [df["bincenter"].item(0)],
                         "count": [int(df["weight"].sum())],
                     },
+                    backend=df.implementation,
                 )
 
             # plyr::ddply + plyr::summarize
@@ -278,14 +280,14 @@ def densitybin(
     if backend is None:
         backend = frame.backend_of(x)
 
-    x = frame.as_numpy(x)
-    if all(frame.isna(x)):
-        return frame.frame(backend=backend)
+    x = frame.to_numpy(x)
+    if all(frame.numpy_missing_mask(x)):
+        return frame.new(backend=backend)
 
     if weight is None:
         weight = np.ones(len(x))
     else:
-        weight = np.array(frame.as_numpy(weight), dtype=float)
+        weight = np.array(frame.to_numpy(weight), dtype=float)
     weight[np.isnan(weight)] = 0
 
     if rangee is None:
@@ -313,7 +315,7 @@ def densitybin(
             cbin = cbin + 1
         bin_ids.append(cbin)
 
-    results = frame.frame(
+    results = frame.new(
         {
             "x": x,
             "bin": bin_ids,

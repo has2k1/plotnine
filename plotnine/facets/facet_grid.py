@@ -5,14 +5,8 @@ import typing
 import narwhals as nw
 import numpy as np
 
-from .._utils import (
-    add_margins,
-    cross_join,
-    frame,
-    join_keys,
-    match,
-    ninteraction,
-)
+from .. import _frame as frame
+from .._utils import add_margins, cross_join, join_keys, match, ninteraction
 from ..exceptions import PlotnineError
 from .facet import (
     add_missing_facets,
@@ -30,7 +24,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.iapi import layout_details
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FacetSpaceRatios
@@ -230,7 +224,7 @@ class facet_grid(facet):
             else 1
         )
 
-        layout = frame.frame(
+        layout = frame.new(
             {"PANEL": panel, "ROW": rows, "COL": cols},
             backend=base.implementation,
             n=n,
@@ -289,7 +283,7 @@ class facet_grid(facet):
         # assign each point to a panel
         if len(facet_vals) and len(facet_vals.columns):
             keys = join_keys(
-                facet_vals, frame.convert(layout, data.implementation), vars
+                facet_vals, frame.to_backend(layout, data.implementation), vars
             )
             panel = match(keys["x"], keys["y"], start=1)
         else:

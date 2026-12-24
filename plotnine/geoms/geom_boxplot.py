@@ -6,13 +6,8 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import (
-    SIZE_FACTOR,
-    copy_missing_columns,
-    frame,
-    resolution,
-    to_rgba,
-)
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, copy_missing_columns, resolution, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from ..positions import position_dodge2
@@ -30,7 +25,7 @@ if typing.TYPE_CHECKING:
     from matplotlib.offsetbox import DrawingArea
 
     from plotnine import aes
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
@@ -206,14 +201,14 @@ class geom_boxplot(geom):
             "shape",
         ]
         # whiskers
-        whiskers = frame.frame_like(
-            data,
+        whiskers = frame.new(
             {
                 "x": flat("x", "x"),
                 "y": flat("upper", "lower"),
                 "yend": flat("ymax", "ymin"),
                 "alpha": 1,
             },
+            backend=data.implementation,
         )
         whiskers = whiskers.with_columns(xend=nw.col("x"))
         whiskers = copy_missing_columns(whiskers, data.select(common_columns))
@@ -242,8 +237,7 @@ class geom_boxplot(geom):
                     return params[oparam]
                 return data[param].item(0)
 
-            outliers_data = frame.frame_like(
-                data,
+            outliers_data = frame.new(
                 {
                     "y": np.asarray(outliers, dtype=float),
                     "x": np.repeat(data["x"].item(0), num_outliers),
@@ -254,6 +248,7 @@ class geom_boxplot(geom):
                     "size": outlier_value("size"),
                     "stroke": outlier_value("stroke"),
                 },
+                backend=data.implementation,
             )
             geom_point.draw_group(
                 outliers_data, panel_params, coord, ax, params

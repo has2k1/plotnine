@@ -5,7 +5,8 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import frame, normalise_random_state
+from .. import _frame as frame
+from .._utils import normalise_random_state
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from ..scales.scale_discrete import scale_discrete
@@ -14,7 +15,7 @@ from .stat import stat
 from .stat_summary import make_summary_fun
 
 if TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 @document

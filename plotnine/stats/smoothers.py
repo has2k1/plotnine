@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from .._utils import frame, get_valid_kwargs
+from .. import _frame as frame
+from .._utils import get_valid_kwargs
 from ..exceptions import PlotnineError, PlotnineWarning
 from . import _formula
 from ._ols import LeastSquaresResults, add_constant, fit_least_squares
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     import statsmodels.api as sm
     from narwhals.typing import IntoDataFrame
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.typing import FloatArray, FloatArrayLike
 
 
@@ -169,7 +170,7 @@ def _predict_linear(
         res["ymin"], res["ymax"] = tdist_ci(
             res["y"], results.df_resid, res["se"], params["level"]
         )
-    return frame.frame_like(data, res)
+    return frame.new(res, backend=data.implementation)
 
 
 def rlm(
@@ -199,7 +200,9 @@ def rlm(
             PlotnineWarning,
         )
 
-    return frame.frame_like(data, {"x": xseq, "y": results.predict(Xseq)})
+    return frame.new(
+        {"x": xseq, "y": results.predict(Xseq)}, backend=data.implementation
+    )
 
 
 def rlm_formula(
@@ -228,7 +231,7 @@ def rlm_formula(
             PlotnineWarning,
         )
 
-    return frame.frame_like(data, {"x": xseq, "y": y})
+    return frame.new({"x": xseq, "y": y}, backend=data.implementation)
 
 
 def gls(
@@ -296,7 +299,7 @@ def glm(
             res["ymin"], res["ymax"] = tdist_ci(
                 res["y"], None, se, params["level"]
             )
-        return frame.frame_like(data, res)
+        return frame.new(res, backend=data.implementation)
 
     sm = _import_statsmodels("glm", "with method_args")
     init_kwargs, fit_kwargs = separate_method_kwargs(
@@ -316,7 +319,7 @@ def glm(
         res["ymin"] = ci[:, 0]
         res["ymax"] = ci[:, 1]
 
-    return frame.frame_like(data, res)
+    return frame.new(res, backend=data.implementation)
 
 
 def glm_formula(data, xseq, params):
@@ -349,7 +352,7 @@ def glm_formula(data, xseq, params):
         ci = prediction.conf_int(alpha=1 - params["level"])
         res["ymin"] = ci[:, 0]
         res["ymax"] = ci[:, 1]
-    return frame.frame_like(data, res)
+    return frame.new(res, backend=data.implementation)
 
 
 def lowess(
@@ -381,7 +384,9 @@ def lowess(
             PlotnineWarning,
         )
 
-    return frame.frame_like(data, {"x": result[:, 0], "y": result[:, 1]})
+    return frame.new(
+        {"x": result[:, 0], "y": result[:, 1]}, backend=data.implementation
+    )
 
 
 def loess(
@@ -430,7 +435,7 @@ def loess(
 
     res["y"] = prediction.values  # noqa: PD011
 
-    return frame.frame_like(data, res)
+    return frame.new(res, backend=data.implementation)
 
 
 def mavg(
@@ -456,7 +461,7 @@ def mavg(
         )
         res["se"] = stderr
 
-    return frame.frame_like(data, res)
+    return frame.new(res, backend=data.implementation)
 
 
 def _rolling_mean_std(
@@ -535,7 +540,7 @@ def gpr(data, xseq, params):
             "FloatArray", regressor.predict(Xseq, return_std=False)
         )
 
-    return frame.frame_like(data, res)
+    return frame.new(res, backend=data.implementation)
 
 
 def tdist_ci(x, dof, stderr, level):

@@ -5,7 +5,7 @@ from itertools import cycle, islice
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..coords import coord_flip
 from ..scales.scale_discrete import scale_discrete
 from .annotate import annotate
@@ -19,7 +19,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.iapi import panel_view
@@ -180,8 +180,7 @@ class _geom_stripes(geom):
         if axis != "x":
             xmin, xmax, ymin, ymax = ymin, ymax, xmin, xmax
 
-        data = frame.frame_like(
-            data,
+        data = frame.new(
             {
                 "xmin": xmin,
                 "xmax": xmax,
@@ -193,6 +192,7 @@ class _geom_stripes(geom):
                 "linetype": params["linetype"],
                 "size": params["size"],
             },
+            backend=data.implementation,
             n=len(fill),
         )
 

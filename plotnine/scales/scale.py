@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Generic, cast
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from .._utils.registry import Register
 from ..exceptions import PlotnineError
 from ..mapping._eval_environment import Categorical
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame, Series
+    from plotnine._frame import DataFrame, Series
     from plotnine.mapping.evaluation import EvaluatedData
     from plotnine.typing import ScaledAestheticsName
 

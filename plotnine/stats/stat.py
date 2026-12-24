@@ -7,10 +7,10 @@ from warnings import warn
 
 import narwhals as nw
 
+from .. import _frame as frame
 from .._utils import (
     check_required_aesthetics,
     data_mapping_as_kwargs,
-    frame,
     remove_missing,
     uniquecols,
 )
@@ -22,7 +22,7 @@ if typing.TYPE_CHECKING:
     from narwhals.typing import IntoDataFrame
 
     from plotnine import ggplot
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.facets.layout import Layout
     from plotnine.iapi import pos_scales
     from plotnine.mapping import Environment
@@ -345,7 +345,7 @@ class stat(ABC, metaclass=Register):
         native dataframe.
         """
         if not len(data):
-            return frame.empty_like(data)
+            return frame.new(backend=data.implementation)
 
         stats = []
         for _, old in frame.group_split(data, "group"):
@@ -405,4 +405,4 @@ def as_frame_of(
     """
     Convert a stat or callback result to the input dataframe's backend
     """
-    return frame.convert(frame.to_frame(result), data.implementation)
+    return frame.to_backend(frame.normalise(result), data.implementation)

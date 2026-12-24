@@ -12,7 +12,8 @@ import numpy as np
 
 from plotnine.iapi import guide_text
 
-from .._utils import frame, remove_missing
+from .. import _frame as frame
+from .._utils import remove_missing
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.aes import rename_aesthetics
 from .guide import GuideElements, guide
@@ -24,7 +25,7 @@ if TYPE_CHECKING:
     from matplotlib.artist import Artist
     from matplotlib.offsetbox import PackerBase
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.geoms.geom import geom
     from plotnine.layer import layer
     from plotnine.typing import Side
@@ -100,7 +101,7 @@ class guide_legend(guide):
         if not breaks:
             return None
 
-        key = frame.frame(
+        key = frame.new(
             {aesthetic: scale.map(breaks), "label": scale.get_labels(breaks)},
             backend=self._backend,
         )

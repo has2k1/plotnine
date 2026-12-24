@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from .. import _frame as frame
 from .._utils import (
     array_kind,
-    frame,
     nextafter_range,
     normalise_random_state,
     resolution,
@@ -27,7 +27,7 @@ from .stat_density import compute_density
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray, IntArray
 
@@ -125,7 +125,7 @@ def estimate_group_density(
     weight = None
 
     if len(data) == 0:
-        return frame.empty_like(data)
+        return frame.new(backend=data.implementation)
 
     y = frame.to_numpy(data["y"])
     if len(data) < 3:

@@ -6,13 +6,8 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import (
-    SIZE_FACTOR,
-    copy_missing_columns,
-    frame,
-    resolution,
-    to_rgba,
-)
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, copy_missing_columns, resolution, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .geom import geom
@@ -26,7 +21,7 @@ if typing.TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.offsetbox import DrawingArea
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
@@ -156,12 +151,14 @@ class geom_crossbar(geom):
             }
 
         middle_data = copy_missing_columns(
-            frame.frame_like(data, middle), data
+            frame.new(middle, backend=data.implementation), data
         )
         middle_data = middle_data.with_columns(
             alpha=nw.lit(1), size=nw.col("size") * params["fatten"]
         )
-        box_data = copy_missing_columns(frame.frame_like(data, box), data)
+        box_data = copy_missing_columns(
+            frame.new(box, backend=data.implementation), data
+        )
         geom_polygon.draw_group(box_data, panel_params, coord, ax, params)
         geom_segment.draw_group(middle_data, panel_params, coord, ax, params)
 

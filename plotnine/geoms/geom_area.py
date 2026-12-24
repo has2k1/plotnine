@@ -8,7 +8,7 @@ from ..doctools import document
 from .geom_ribbon import geom_ribbon
 
 if typing.TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 @document

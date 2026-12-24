@@ -5,7 +5,8 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, remove_missing
+from .. import _frame as frame
+from .._utils import remove_missing
 from ..exceptions import PlotnineWarning
 from .position import position
 

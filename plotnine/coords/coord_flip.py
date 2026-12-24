@@ -10,7 +10,7 @@ from .coord_cartesian import coord_cartesian
 if TYPE_CHECKING:
     from typing import TypeVar
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.scales.scale import scale
     from plotnine.typing import Side
 

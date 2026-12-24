@@ -7,7 +7,6 @@ from __future__ import annotations
 import inspect
 import itertools
 import warnings
-from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from contextlib import suppress
 from copy import deepcopy
@@ -20,15 +19,9 @@ import narwhals as nw
 import numpy as np
 from narwhals.dependencies import get_pandas, get_pyarrow
 
+from .. import _frame as frame
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping import aes
-from . import frame
-from .frame import (
-    as_numpy,
-    as_series,
-    dtype_kind,
-    is_native_series,
-)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -38,7 +31,7 @@ if TYPE_CHECKING:
 
     import numpy.typing as npt
 
-    from plotnine._utils.frame import DataFrame, Series
+    from plotnine._frame import DataFrame, Series
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import (
         AnyArrayLike,
@@ -86,9 +79,9 @@ def to_rgba(colors: Any, alpha: Any) -> Any:
         Alpha value(s). They can be in a series.
     """
     # mizani expects python scalars
-    if (s := as_series(colors)) is not None:
+    if (s := frame.as_series(colors)) is not None:
         colors = s.to_list()
-    if (s := as_series(alpha)) is not None:
+    if (s := frame.as_series(alpha)) is not None:
         alpha = s.to_list()
     elif isinstance(alpha, np.ndarray):
         alpha = alpha.tolist()
@@ -150,9 +143,9 @@ def is_list_like(obj: Any) -> bool:
     """
     Return True if *obj* is a list, tuple, series or array
     """
-    if isinstance(obj, (list, tuple, np.ndarray, nw.Series)):
+    if isinstance(obj, (list, tuple, np.ndarray)):
         return True
-    return is_native_series(obj)
+    return frame.as_series(obj) is not None
 
 
 def identity(*args: Any) -> Any:
@@ -189,7 +182,7 @@ def match(
     """
 
     def key(x: Any) -> Any:
-        return None if frame.is_na_scalar(x) else x
+        return None if frame.is_missing_scalar(x) else x
 
     lookup = {}
     for i, x in enumerate(v2, start):
@@ -198,37 +191,6 @@ def match(
         for x in incomparables:
             lookup.pop(key(x), None)
     return np.array([lookup.get(key(x), nomatch) for x in v1], dtype=np.int64)
-
-
-def multitype_sort(arr: AnyArrayLike) -> list[Any]:
-    """
-    Sort elements of multiple types
-
-    x is assumed to contain elements of different types, such that
-    plain sort would raise a `TypeError`.
-
-    Parameters
-    ----------
-    a : array_like
-        Array of items to be sorted
-
-    Returns
-    -------
-    out : list
-        Items sorted within their type groups.
-    """
-    types = defaultdict(list)
-
-    for x in arr:
-        if isinstance(x, (int, float, complex)):
-            types["number"].append(x)
-        else:
-            types[type(x)].append(x)
-
-    for t, values in types.items():
-        types[t] = sorted(values)
-
-    return list(itertools.chain.from_iterable(types[t] for t in types))
 
 
 def _margins(
@@ -404,27 +366,25 @@ def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
     if len(x) == 0:
         return []
 
-    if is_native_series(x):
-        x = nw.from_native(x, series_only=True)
-
-    if isinstance(x, nw.Series) and frame.is_categorical(x):
-        levels = frame.levels(x)
+    s = frame.as_series(x)
+    if s is not None and frame.is_categorical(s):
+        levels = frame.levels(s)
         if drop:
-            present = set(x.drop_nulls().unique().to_list())
+            present = set(s.drop_nulls().unique().to_list())
             levels = [lvl for lvl in levels if lvl in present]
-        x = x.to_list()
+        x = s.to_list()
     else:
-        if isinstance(x, nw.Series):
-            if x.dtype.is_numeric() and not frame.is_missing(x).any():
-                _, inverse = np.unique(x.to_numpy(), return_inverse=True)
+        if s is not None:
+            if s.dtype.is_numeric() and not frame.is_missing(s).any():
+                _, inverse = np.unique(s.to_numpy(), return_inverse=True)
                 return (inverse + 1).tolist()
-            x = x.to_list()
+            x = s.to_list()
 
-        distinct = {v for v in x if not frame.is_na_scalar(v)}
+        distinct = {v for v in x if not frame.is_missing_scalar(v)}
         try:
             levels = sorted(distinct)
         except TypeError:
-            levels = multitype_sort(list(distinct))
+            levels = frame.multitype_sort(list(distinct))
 
     lookup = {level: i for i, level in enumerate(levels, start=1)}
     missing_id = len(levels) + 1
@@ -735,7 +695,7 @@ def copy_missing_columns(df: DataFrame, ref_df: DataFrame) -> DataFrame:
     else:
         idx = np.repeat(0, l1)
 
-    copied = frame.convert(
+    copied = frame.to_backend(
         frame.take(ref_df.select(cols), idx), df.implementation
     )
     if not df.columns:
@@ -913,7 +873,7 @@ def resolution(x, zero=True):
     """
     from mizani.bounds import zero_range
 
-    x = as_numpy(x)
+    x = frame.to_numpy(x)
 
     # (unsigned) integers or an effective range of zero
     _x = (x.min(), x.max())
@@ -1004,29 +964,29 @@ class array_kind:
         out : bool
             Whether array `arr` is discrete
         """
-        return dtype_kind(arr) in "ObUS"
+        return frame.dtype_kind(arr) in "ObUS"
 
     @staticmethod
     def continuous(arr):
         """
         Return whether the values have a continuous dtype
         """
-        return dtype_kind(arr) in "ifuc"
+        return frame.dtype_kind(arr) in "ifuc"
 
     @staticmethod
     def datetime(arr):
-        return dtype_kind(arr) == "M"
+        return frame.dtype_kind(arr) == "M"
 
     @staticmethod
     def timedelta(arr):
-        return dtype_kind(arr) == "m"
+        return frame.dtype_kind(arr) == "m"
 
     @staticmethod
     def ordinal(arr):
         """
         Return whether the values form an ordered categorical
         """
-        s = as_series(arr)
+        s = frame.as_series(arr)
         return s is not None and frame.is_ordinal(s)
 
     @staticmethod
@@ -1044,7 +1004,7 @@ class array_kind:
         bool
             Whether array `arr` is a categorical
         """
-        s = as_series(arr)
+        s = frame.as_series(arr)
         return s is not None and frame.is_categorical(s)
 
 

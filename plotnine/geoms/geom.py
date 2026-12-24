@@ -8,11 +8,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .._utils import (
-    data_mapping_as_kwargs,
-    frame,
-    remove_missing,
-)
+from .. import _frame as frame
+from .._utils import data_mapping_as_kwargs, remove_missing
 from .._utils.registry import Register, _MergedDefaultParams
 from ..exceptions import PlotnineError
 from ..layer import layer
@@ -26,7 +23,7 @@ if TYPE_CHECKING:
     from matplotlib.offsetbox import DrawingArea
 
     from plotnine import aes, ggplot
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.iapi import panel_view

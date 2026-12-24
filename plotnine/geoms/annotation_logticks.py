@@ -5,7 +5,8 @@ import warnings
 
 import numpy as np
 
-from .._utils import frame, log
+from .. import _frame as frame
+from .._utils import log
 from ..coords import coord_flip
 from ..exceptions import PlotnineWarning
 from ..scales.scale_continuous import scale_continuous as ScaleContinuous
@@ -19,7 +20,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.iapi import panel_view
@@ -194,7 +195,10 @@ class _geom_logticks(geom_rug):
             tick_positions: tuple[AnyArray, AnyArray, AnyArray],
         ):
             for position, length in zip(tick_positions, lengths):
-                ticks = frame.frame_like(data, {axis: position, **_aesthetics})
+                ticks = frame.new(
+                    {axis: position, **_aesthetics},
+                    backend=data.implementation,
+                )
                 stroke_rugs(ticks, panel_params, ax, params, sides, length)
 
         base_x, base_y = self._check_log_scale(

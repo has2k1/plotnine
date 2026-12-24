@@ -17,7 +17,8 @@ from plotnine import (
     labs,
     theme,
 )
-from plotnine._utils import frame
+
+from .. import _frame as frame
 
 __all__ = ("geom", "legend", "plot", "rotate", "tag")
 
@@ -55,7 +56,7 @@ class _Geom:
     Create some simple geoms
     """
 
-    data = frame.frame(
+    data = frame.new(
         {
             "cat": ["a", "b", "c", "d"],
             "cat2": ["r", "r", "s", "s"],

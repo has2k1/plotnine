@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .._utils import array_kind, frame
+from .. import _frame as frame
+from .._utils import array_kind
 from ..exceptions import PlotnineError
 from ..geoms import geom_blank
 from ..layer import GeneratedData, _plot_backend

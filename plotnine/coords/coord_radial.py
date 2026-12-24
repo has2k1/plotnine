@@ -8,8 +8,8 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
+from .. import _frame as frame
 from .._mpl._radial_axes import p9RadialAxes  # noqa: TCH001
-from .._utils import frame
 from .._utils.registry import alias
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..iapi import panel_ranges, radial_panel_view
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.iapi import (
         labels_view,
         layout_details,

@@ -5,12 +5,8 @@ from typing import TYPE_CHECKING
 import narwhals as nw
 import numpy as np
 
-from .._utils import (
-    frame,
-    get_valid_kwargs,
-    normalise_random_state,
-    uniquecols,
-)
+from .. import _frame as frame
+from .._utils import get_valid_kwargs, normalise_random_state, uniquecols
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .stat import as_frame_of, stat
@@ -21,7 +17,7 @@ if TYPE_CHECKING:
 
     from narwhals.typing import IntoDataFrame
 
-    from plotnine._utils.frame import DataFrame, Series
+    from plotnine._frame import DataFrame, Series
 
     T = TypeVar("T")
 
@@ -40,7 +36,7 @@ def bootstrap_statistics(
     if random_state is None:
         random_state = np.random
 
-    a = frame.as_numpy(series)
+    a = frame.to_numpy(series)
     alpha = 1 - confidence_interval
     size = (n_samples, len(a))
     if isinstance(random_state, np.random.Generator):
@@ -102,7 +98,7 @@ def mean_cl_normal(series, confidence_interval=0.95):
     """
     import scipy.stats as stats
 
-    a = frame.as_numpy(series)
+    a = frame.to_numpy(series)
     m = np.mean(a)
     se = stats.sem(a)
     h = se * stats.t._ppf((1 + confidence_interval) / 2, len(a) - 1)
@@ -121,7 +117,7 @@ def mean_sdl(series, mult=2):
         Number of standard deviations on either side of the mean.
         The default is `2`.
     """
-    a = frame.as_numpy(series)
+    a = frame.to_numpy(series)
     m = np.mean(a)
     s = np.std(a, ddof=1)
     return _summary_frame(
@@ -141,7 +137,7 @@ def median_hilow(series, confidence_interval=0.95):
         Central proportion between 0 and 1. The default, `0.95`, selects
         the 2.5th and 97.5th percentiles.
     """
-    a = frame.as_numpy(series)
+    a = frame.to_numpy(series)
     tail = (1 - confidence_interval) / 2
     return _summary_frame(
         series,
@@ -165,7 +161,7 @@ def mean_se(series, mult=1):
         Number of standard errors on either side of the mean.
         The default is `1`.
     """
-    a = frame.as_numpy(series)
+    a = frame.to_numpy(series)
     m = np.mean(a)
     # ddof=1: the standard error of the mean is built from the sample
     # variance. numpy defaults to ddof=0, which is the population
@@ -228,7 +224,7 @@ def make_summary_fun(
             if fun_ymax:
                 kwargs = get_valid_kwargs(fun_ymax, fun_args)
                 d["ymax"] = [_call(fun_ymax, df["y"], kwargs)]
-            return frame.frame_like(df, d)
+            return frame.new(d, backend=df.implementation)
 
     elif summary:
         kwargs = get_valid_kwargs(summary, fun_args)
@@ -389,4 +385,4 @@ def _summary_frame(series: Any, data: dict[str, Any]) -> Any:
     series. For a numpy array, it is of the default library.
     """
     backend = frame.backend_of(series)
-    return frame.frame(data, backend=backend).to_native()
+    return frame.new(data, backend=backend).to_native()

@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, cast
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, interleave, resolution
+from .. import _frame as frame
+from .._utils import interleave, resolution
 from ..doctools import document
 from .geom import geom
 from .geom_path import geom_path
@@ -17,7 +18,7 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
     from plotnine import aes
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.typing import DataLike, FloatArray
@@ -250,11 +251,11 @@ def make_quantile_df(data: DataFrame, draw_quantiles: FloatArray) -> DataFrame:
     violin_xminvs = interp1d(y, frame.to_numpy(data["xminv"]))(ys)
     violin_xmaxvs = interp1d(y, frame.to_numpy(data["xmaxv"]))(ys)
 
-    return frame.frame_like(
-        data,
+    return frame.new(
         {
             "x": interleave(violin_xminvs, violin_xmaxvs),
             "y": np.repeat(ys, 2),
             "group": np.repeat(np.arange(1, len(ys) + 1), 2),
         },
+        backend=data.implementation,
     )

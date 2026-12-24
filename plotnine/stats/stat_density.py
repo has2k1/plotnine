@@ -6,7 +6,7 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.evaluation import after_stat
@@ -15,7 +15,9 @@ from .stat import stat
 if TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame, Implementation, Series
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame, Series
     from plotnine.typing import CoordRange, FloatArray, FloatArrayLike
 
 
@@ -177,7 +179,7 @@ def compute_density(
     if backend is None:
         backend = frame.backend_of(x)
 
-    x = np.asarray(frame.as_numpy(x), dtype=float)
+    x = np.asarray(frame.to_numpy(x), dtype=float)
     not_nan = ~np.isnan(x)
     x = x[not_nan]
     bw = cast("str | float", params["bw"])
@@ -197,10 +199,10 @@ def compute_density(
             "Groups with fewer than 2 data points have been removed.",
             PlotnineWarning,
         )
-        return frame.frame(backend=backend)
+        return frame.new(backend=backend)
 
     if weight is not None:
-        weight = np.asarray(frame.as_numpy(weight), dtype=float)
+        weight = np.asarray(frame.to_numpy(weight), dtype=float)
 
     if bw == "nrd0":
         bw = nrd0(x)
@@ -234,7 +236,7 @@ def compute_density(
     if has_bounds:
         x2, y = fit_density_to_bounds(x2, y, range, bounds)
 
-    return frame.frame(
+    return frame.new(
         {
             "x": x2,
             "density": y,

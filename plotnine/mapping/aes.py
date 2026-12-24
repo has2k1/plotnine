@@ -12,7 +12,7 @@ import narwhals as nw
 import numpy as np
 from mizani._colors.utils import is_color_tuple
 
-from .._utils import frame
+from .. import _frame as frame
 from ..iapi import labels_view
 from ._asis import is_asis, is_literal_expression
 from .evaluation import after_stat, stage
@@ -20,7 +20,7 @@ from .evaluation import after_stat, stage
 if TYPE_CHECKING:
     from typing import Protocol, TypeVar
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
     class ColorOrColour(Protocol):
         color: Any

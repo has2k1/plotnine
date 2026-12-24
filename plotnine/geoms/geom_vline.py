@@ -5,7 +5,8 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import SIZE_FACTOR, frame, order_as_data_mapping, to_rgba
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, order_as_data_mapping, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from ..layer import GeneratedData
@@ -19,7 +20,7 @@ if typing.TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.offsetbox import DrawingArea
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer

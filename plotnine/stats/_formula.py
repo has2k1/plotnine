@@ -10,13 +10,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .._utils import frame
+from .. import _frame as frame
 
 if TYPE_CHECKING:
     import pandas as pd
     from patsy.eval import EvalEnvironment
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.mapping._env import Environment
     from plotnine.typing import FloatArrayLike
 

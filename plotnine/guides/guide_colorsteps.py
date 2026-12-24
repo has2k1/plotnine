@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from mizani.bounds import rescale
 
-from .._utils import frame
+from .. import _frame as frame
 from ..scales.scale_binned import _BinIntervals, scale_binned
 from .guide_colorbar import (
     GuideElementsColorbar,
@@ -67,7 +67,7 @@ class guide_colorsteps(guide_colorbar):
         )
         color_indexes = np.clip(color_indexes, 1, len(colors)) - 1
         backend = self._backend
-        self.key = frame.frame(
+        self.key = frame.new(
             {
                 aesthetic: np.asarray(colors, dtype=object)[color_indexes],
                 "label": labels,
@@ -75,7 +75,7 @@ class guide_colorsteps(guide_colorbar):
             },
             backend=backend,
         )
-        self.bar = frame.frame(
+        self.bar = frame.new(
             {
                 "color": colors,
                 "value": self._intervals.midpoints,

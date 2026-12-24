@@ -16,10 +16,12 @@ import narwhals as nw
 import numpy as np
 from numpy.lib.mixins import NDArrayOperatorsMixin
 
-from .._utils import frame
+from .. import _frame as frame
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+    from narwhals import Implementation
 
 __all__ = (
     "factor",
@@ -73,7 +75,7 @@ class Categorical(NDArrayOperatorsMixin):
         """Recover the keys for the current rows"""
         return frame.category_values(self.series, self.categories.levels)
 
-    def to_series(self, backend: frame.Implementation) -> nw.Series[Any]:
+    def to_series(self, backend: Implementation) -> nw.Series[Any]:
         """Convert to the layer backend with the original keys"""
         if self.series.implementation == backend:
             return self.series
@@ -179,7 +181,7 @@ def reorder(
     else:
         s = frame.as_series(x)
         xs = s.to_list() if s is not None else list(x)
-    ys = frame.as_numpy(y)
+    ys = frame.to_numpy(y)
 
     groups: dict[Any, list[int]] = defaultdict(list)
     for i, value in enumerate(xs):
@@ -190,6 +192,6 @@ def reorder(
     if categorical is not None:
         keys = [k for k in categorical.categories.levels if k in summary]
     else:
-        keys = sorted(summary, key=frame._sort_key)
+        keys = sorted(summary, key=frame.group_sort_key)
     cats = sorted(keys, key=lambda k: summary[k], reverse=not ascending)
     return factor(x, cats)

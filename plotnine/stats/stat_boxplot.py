@@ -1,6 +1,7 @@
 import numpy as np
 
-from .._utils import frame, resolution
+from .. import _frame as frame
+from .._utils import resolution
 from ..doctools import document
 from .stat import stat
 
@@ -129,7 +130,7 @@ class stat_boxplot(stat):
             "relvarwidth": np.sqrt(total_weight),
             "n": n,
         }
-        return frame.frame_like(data, d)
+        return frame.new(d, backend=data.implementation)
 
 
 def weighted_percentile(a, q, weights=None):

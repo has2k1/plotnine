@@ -10,7 +10,7 @@ from .coord import coord, dist_euclidean
 if typing.TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.iapi import scale_position_view
     from plotnine.scales.scale import scale
     from plotnine.typing import (

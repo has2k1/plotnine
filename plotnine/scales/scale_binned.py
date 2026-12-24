@@ -11,7 +11,7 @@ import numpy as np
 from mizani.bounds import squish
 from narwhals.dependencies import get_pandas
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineError, PlotnineWarning
 from ._runtime_typing import MinorBreaksUser, OptionalBinnedGuide
 from .scale_continuous import scale_continuous
@@ -186,7 +186,7 @@ class scale_binned(scale_continuous[OptionalBinnedGuide]):
             self.oob(np.asarray(x, dtype=float), intervals.limits),
             dtype=float,
         )
-        missing = frame.isna(values)
+        missing = frame.numpy_missing_mask(values)
         bin_numbers = np.digitize(
             values,
             intervals.breaks,

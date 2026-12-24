@@ -6,7 +6,8 @@ from warnings import warn
 
 import numpy as np
 
-from ._utils import array_kind, frame
+from . import _frame as frame
+from ._utils import array_kind
 from ._utils.registry import Registry
 from .exceptions import PlotnineError, PlotnineWarning
 from .facets import facet_grid, facet_null, facet_wrap
@@ -125,7 +126,7 @@ def qplot(
         geom = list(geom)
 
     if data is None:
-        data = frame.frame(backend=frame.default_backend()).to_native()
+        data = frame.new(backend=frame.default_backend()).to_native()
 
     # Work out plot data, and modify aesthetics, if necessary
     def replace_auto(lst: Sequence[str], str2: str) -> Sequence[str]:
@@ -145,7 +146,7 @@ def qplot(
 
             if isinstance(aesthetics["x"], str):
                 x = eval_string(
-                    aesthetics["x"], frame.to_frame(data), env, "x"
+                    aesthetics["x"], frame.normalise(data), env, "x"
                 )
             elif not hasattr(aesthetics["x"], "dtype"):
                 x = np.asarray(aesthetics["x"])

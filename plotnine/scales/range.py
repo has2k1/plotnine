@@ -5,7 +5,7 @@ import typing
 import numpy as np
 from mizani.scale import scale_continuous
 
-from .._utils import frame, multitype_sort
+from .. import _frame as frame
 from ..mapping._eval_environment import Categorical
 
 if typing.TYPE_CHECKING:
@@ -54,7 +54,7 @@ class RangeContinuous(Range):
         Train continuous range
         """
         rng = None if self.is_empty() else self.range
-        self.range = scale_continuous.train(frame.as_numpy(x), rng)
+        self.range = scale_continuous.train(frame.to_numpy(x), rng)
 
 
 class RangeDiscrete(Range):
@@ -129,19 +129,21 @@ def train_discrete(
         if values.dtype.kind not in "ObUS":
             raise TypeError("Continuous value supplied to discrete scale")
 
-        nan_bool_idx = frame.isna(values)
+        nan_bool_idx = frame.numpy_missing_mask(values)
         has_na = bool(nan_bool_idx.any())
         values = values[~nan_bool_idx]
 
         try:
             new = list(np.unique(values))
         except TypeError:
-            new = multitype_sort(list(set(values)))
+            new = frame.multitype_sort(list(set(values)))
 
         limits = old + [i for i in new if (i not in old_set)]
 
     # Add nan if required
-    has_na_limits = bool(frame.isna(limits).any()) if limits else False
+    has_na_limits = (
+        bool(frame.numpy_missing_mask(limits).any()) if limits else False
+    )
     if not has_na_limits and not na_rm and has_na:
         limits.append(np.nan)
     return limits

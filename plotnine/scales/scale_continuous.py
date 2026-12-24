@@ -11,7 +11,8 @@ from mizani.bounds import censor, expand_range_distinct, rescale, zero_range
 from mizani.palettes import identity_pal
 from mizani.transforms import datetime_trans
 
-from .._utils import frame, match
+from .. import _frame as frame
+from .._utils import match
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..iapi import range_view, scale_view
 from ._expand import expand_range
@@ -31,7 +32,7 @@ if TYPE_CHECKING:
     from mizani.transforms import trans
     from mizani.typing import PCensor, PRescale
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.typing import (
         CoordRange,
         FloatArrayLike,
@@ -393,7 +394,7 @@ class scale_continuous(
         if limits is None:
             limits = self.final_limits
 
-        x = self.oob(self.rescaler(frame.as_numpy(x), _from=limits))
+        x = self.oob(self.rescaler(frame.to_numpy(x), _from=limits))
         na_value = cast("float", self.na_value)
 
         uniq = np.unique(x)
@@ -402,7 +403,7 @@ class scale_continuous(
         if scaled.dtype.kind == "U":
             scaled = [na_value if x == "nan" else x for x in scaled]
         else:
-            if (missing := frame.isna(scaled)).any():
+            if (missing := frame.numpy_missing_mask(scaled)).any():
                 scaled[missing] = na_value
         return scaled
 

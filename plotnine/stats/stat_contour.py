@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from mizani.utils import min_max
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from .contours import (
     contour_breaks,
@@ -19,7 +19,9 @@ from .stat import stat
 if TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame, Implementation
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame
     from plotnine.typing import FloatArray
 
 

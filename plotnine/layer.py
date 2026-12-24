@@ -10,7 +10,8 @@ from typing import cast, overload
 import narwhals as nw
 import numpy as np
 
-from ._utils import array_kind, check_required_aesthetics, frame, ninteraction
+from . import _frame as frame
+from ._utils import array_kind, check_required_aesthetics, ninteraction
 from ._utils.registry import Registry
 from .exceptions import PlotnineError
 from .mapping.aes import (
@@ -27,10 +28,11 @@ if typing.TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from typing import Any, Literal, SupportsIndex
 
+    from narwhals import Implementation
     from narwhals.typing import IntoDataFrame
 
     from plotnine import ggplot
-    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.geoms.geom import geom
@@ -240,7 +242,7 @@ class layer:
             ggplot object data
         """
         if plot_data is None:
-            plot_data = frame.frame(backend=self._backend)
+            plot_data = frame.new(backend=self._backend)
 
         if self._data is None:
             data = plot_data
@@ -263,7 +265,7 @@ class layer:
             raise PlotnineError(msg)
 
         self.evaluated = EvaluatedData(
-            _decimal_columns_to_float(frame.to_frame(data))
+            _decimal_columns_to_float(frame.normalise(data))
         )
 
     def _make_layer_mapping(self, plot_mapping: aes):
@@ -438,11 +440,11 @@ class layer:
             (columns & X_AESTHETICS, "x"),
             (columns & Y_AESTHETICS, "y"),
         )
-        panels = frame.as_numpy(data["PANEL"])
+        panels = frame.to_numpy(data["PANEL"])
         resolved = {}
         for col in columns:
             # Integer fractions become floats when they are resolved
-            resolved[col] = frame.as_numpy(data[col]).astype(float)
+            resolved[col] = frame.to_numpy(data[col]).astype(float)
 
         for pid in np.unique(panels):
             idx = panels == pid
@@ -669,7 +671,9 @@ class GeneratedData:
     # A layer calls its `data` function during setup. Making this object
     # callable defers dataframe creation until the plot's backend is known.
     def __call__(self, data: IntoDataFrame) -> IntoDataFrame:
-        return frame.frame_like(frame.wrap(data), self.columns).to_native()
+        return frame.new(
+            self.columns, backend=frame.wrap(data).implementation
+        ).to_native()
 
 
 def add_group(data: DataFrame) -> DataFrame:

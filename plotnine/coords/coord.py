@@ -6,7 +6,8 @@ from typing import cast
 
 import numpy as np
 
-from .._utils import OPPOSITE_SIDE, frame
+from .. import _frame as frame
+from .._utils import OPPOSITE_SIDE
 from ..iapi import panel_ranges
 from ..mapping.aes import POSITION_AESTHETICS
 
@@ -19,8 +20,8 @@ if typing.TYPE_CHECKING:
     from matplotlib.axis import XAxis, YAxis
 
     from plotnine import ggplot
+    from plotnine._frame import DataFrame
     from plotnine._mpl.axes import p9Axes
-    from plotnine._utils.frame import DataFrame
     from plotnine.iapi import (
         labels_view,
         layout_details,
@@ -450,7 +451,7 @@ class coord:
             # Consecutive missing subgroup values belong to the same ring.
             # Compare them as equal despite `nan != nan`.
             subgroup = frame.to_numpy(data["subgroup"])
-            missing = frame.isna(data["subgroup"])
+            missing = frame.numpy_missing_mask(data["subgroup"])
             bool_idx |= (subgroup[1:] != subgroup[:-1]) & ~(
                 missing[1:] & missing[:-1]
             )

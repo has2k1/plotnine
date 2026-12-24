@@ -4,14 +4,14 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..mapping.evaluation import after_stat
 from .density import kde, setup_kde_params
 from .stat import stat
 
 if TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 
@@ -78,11 +78,11 @@ class stat_pointdensity(stat):
         var_data = np.array([x, y]).T
         density = kde(var_data, var_data, package, **kde_params)
 
-        return frame.frame_like(
-            data,
+        return frame.new(
             {
                 "x": data["x"],
                 "y": data["y"],
                 "density": density.flatten(),
             },
+            backend=data.implementation,
         )

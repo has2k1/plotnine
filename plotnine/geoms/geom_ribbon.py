@@ -4,7 +4,8 @@ import typing
 
 import narwhals as nw
 
-from .._utils import SIZE_FACTOR, frame, to_rgba
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .geom import geom
@@ -16,7 +17,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.typing import ColorsLike
@@ -113,7 +114,7 @@ class geom_ribbon(geom):
         linewidth = data["size"].item(0) * SIZE_FACTOR
         fill = to_rgba(data["fill"], data["alpha"])
 
-        if frame.isna(data["color"]).all():
+        if frame.numpy_missing_mask(data["color"]).all():
             color: ColorsLike = "none"
         else:
             color = data["color"].to_list()

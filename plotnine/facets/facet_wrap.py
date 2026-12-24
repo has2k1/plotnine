@@ -7,7 +7,8 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, join_keys, match
+from .. import _frame as frame
+from .._utils import join_keys, match
 from ..exceptions import PlotnineError, PlotnineWarning
 from .facet import (
     add_missing_facets,
@@ -25,7 +26,7 @@ if typing.TYPE_CHECKING:
     import numpy.typing as npt
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.iapi import layout_details
     from plotnine.typing import StripPosition
 
@@ -133,7 +134,7 @@ class facet_wrap(facet):
         if self.dir == "v":
             row, col = col, row
 
-        layout = frame.frame(
+        layout = frame.new(
             {"PANEL": _id, "ROW": row.astype(int), "COL": col.astype(int)},
             backend=base.implementation,
         )
@@ -201,7 +202,7 @@ class facet_wrap(facet):
         if len(facet_vals) and len(facet_vals.columns):
             keys = join_keys(
                 facet_vals,
-                frame.convert(layout, data.implementation),
+                frame.to_backend(layout, data.implementation),
                 self.vars,
             )
             panel = match(keys["x"], keys["y"], start=1)

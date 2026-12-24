@@ -4,7 +4,8 @@ import typing
 
 import numpy as np
 
-from .._utils import copy_missing_columns, frame
+from .. import _frame as frame
+from .._utils import copy_missing_columns
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .geom import geom
@@ -15,7 +16,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
 
@@ -78,6 +79,8 @@ class geom_step(geom_path):
         else:
             raise PlotnineError(f"Invalid direction `{direction}`")
 
-        path_data = frame.frame_like(data, {"x": new_x, "y": new_y})
+        path_data = frame.new(
+            {"x": new_x, "y": new_y}, backend=data.implementation
+        )
         path_data = copy_missing_columns(path_data, data)
         geom_path.draw_group(path_data, panel_params, coord, ax, params)

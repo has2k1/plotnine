@@ -4,7 +4,8 @@ from contextlib import suppress
 from typing import TYPE_CHECKING
 from warnings import warn
 
-from .._utils import frame, order_as_data_mapping, to_rgba
+from .. import _frame as frame
+from .._utils import order_as_data_mapping, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..positions import position_nudge
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from matplotlib.text import Text
 
     from plotnine import aes
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
@@ -190,7 +191,7 @@ class geom_text(geom):
 
             Missing values are preserved as None
             """
-            missing = frame.isna(series)
+            missing = frame.numpy_missing_mask(series)
             return [
                 None if na else tpl.format(l)
                 for l, na in zip(series.to_list(), missing)

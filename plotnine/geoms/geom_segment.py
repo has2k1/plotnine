@@ -4,13 +4,8 @@ import typing
 
 import numpy as np
 
-from .._utils import (
-    SIZE_FACTOR,
-    frame,
-    interleave,
-    make_line_segments,
-    to_rgba,
-)
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, interleave, make_line_segments, to_rgba
 from ..doctools import document
 from .geom import geom
 from .geom_path import geom_path
@@ -20,7 +15,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
 
@@ -102,7 +97,7 @@ class geom_segment(geom):
                 adata[param] = values + values
 
             params["arrow"].draw(
-                frame.frame_like(data, adata),
+                frame.new(adata, backend=data.implementation),
                 panel_params,
                 coord,
                 ax,

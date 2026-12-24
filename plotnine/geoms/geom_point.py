@@ -4,7 +4,8 @@ import typing
 
 import numpy as np
 
-from .._utils import SIZE_FACTOR, frame, to_rgba
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from ..scales.scale_shape import FILLED_SHAPES
 from .geom import geom
@@ -15,7 +16,7 @@ if typing.TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.offsetbox import DrawingArea
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer

@@ -7,7 +7,8 @@ import numpy as np
 from mizani.bounds import expand_range_distinct
 from mizani.palettes import none_pal
 
-from .._utils import frame, match
+from .. import _frame as frame
+from .._utils import match
 from ..iapi import range_view, scale_view
 from ._expand import expand_range
 from ._runtime_typing import DiscreteBreaksUser, DiscreteLimitsUser, GuideTypeT
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 
     from mizani.transforms import trans
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.typing import AnyArrayLike, CoordRange
 
 
@@ -192,7 +193,7 @@ class scale_discrete(
         if limits is None:
             limits = self.final_limits
 
-        n = int(np.sum(~frame.isna(list(limits))))
+        n = int(np.sum(~frame.numpy_missing_mask(list(limits))))
         pal = self.palette(n)
         if isinstance(pal, dict):
             # manual palette with specific assignments
@@ -216,7 +217,9 @@ class scale_discrete(
                 pal_match = list(pal[idx])
 
         if self.na_translate:
-            bool_idx = frame.isna(x) | frame.isna(pal_match)
+            bool_idx = frame.numpy_missing_mask(x) | frame.numpy_missing_mask(
+                pal_match
+            )
             if bool_idx.any():
                 pal_match = [
                     x if i else self.na_value

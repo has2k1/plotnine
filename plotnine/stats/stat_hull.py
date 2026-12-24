@@ -1,6 +1,6 @@
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from .stat import stat
 
@@ -55,11 +55,11 @@ class stat_hull(stat):
         )
         idx = np.hstack([hull.vertices, hull.vertices[0]])
 
-        return frame.frame_like(
-            data,
+        return frame.new(
             {
                 "x": x[idx],
                 "y": y[idx],
                 "area": hull.area,
             },
+            backend=data.implementation,
         )

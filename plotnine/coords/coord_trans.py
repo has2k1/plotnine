@@ -6,7 +6,7 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineWarning
 from ..iapi import panel_ranges, panel_view
 from ..positions.position import transform_position
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from mizani.transforms import trans
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.iapi import scale_position_view
     from plotnine.scales.scale_xy import ScaleX, ScaleY
     from plotnine.typing import (
@@ -74,7 +74,7 @@ class coord_trans(coord):
 
         def trans_x(col: FloatArray) -> FloatArray:
             result = transform_value(self.trans_x, col)
-            if frame.isna(result).any():
+            if frame.numpy_missing_mask(result).any():
                 warn(
                     "Coordinate transform of x aesthetic "
                     "created one or more NaN values.",
@@ -84,7 +84,7 @@ class coord_trans(coord):
 
         def trans_y(col: FloatArray) -> FloatArray:
             result = transform_value(self.trans_y, col)
-            if frame.isna(result).any():
+            if frame.numpy_missing_mask(result).any():
                 warn(
                     "Coordinate transform of y aesthetic "
                     "created one or more NaN values.",

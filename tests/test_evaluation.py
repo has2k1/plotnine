@@ -6,19 +6,20 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+from narwhals import Implementation
 
+from plotnine import _frame as frame
 from plotnine import aes, geom_point, ggplot
-from plotnine._utils import frame as F
 from plotnine.exceptions import PlotnineError
 from plotnine.mapping import Environment
 from plotnine.mapping.evaluation import evaluate
 
-BACKENDS = [F.Implementation.PANDAS, F.Implementation.POLARS]
+BACKENDS = [Implementation.PANDAS, Implementation.POLARS]
 
 
 @pytest.fixture(params=BACKENDS, ids=["pandas", "polars"])
 def data(request):
-    return F.frame(
+    return frame.new(
         {
             "x": [1.0, 2.0, 3.0, 4.0],
             "g": ["b", "a", "b", "c"],
@@ -69,7 +70,8 @@ def test_callback_error(native_data: Any) -> None:
         p.layer_data()
     assert exc.value is error
     assert len(calls) == 1
-    assert F.is_native_series(calls[0])
+    assert frame.as_series(calls[0]) is not None
+    assert not isinstance(calls[0], nw.Series)
 
 
 @pytest.mark.parametrize(
@@ -131,11 +133,11 @@ def test_string_reductions(data: nw.DataFrame) -> None:
 
 
 def test_native_api():
-    pdf = F.to_frame(pd.DataFrame({"s": ["a", "b"]}))
+    pdf = frame.normalise(pd.DataFrame({"s": ["a", "b"]}))
     res = ev({"y": "s.str.upper()"}, pdf)
     assert res["y"].to_list() == ["A", "B"]
 
-    pldf = F.to_frame(pl.DataFrame({"s": ["a", "b"]}))
+    pldf = frame.normalise(pl.DataFrame({"s": ["a", "b"]}))
     res = ev({"y": "s.str.to_uppercase()"}, pldf)
     assert res["y"].to_list() == ["A", "B"]
 
@@ -148,7 +150,7 @@ def test_constants_and_values(data):
 
 
 def test_no_data():
-    empty = F.frame(backend=F.Implementation.POLARS)
+    empty = frame.new(backend=Implementation.POLARS)
     res = ev({"x": [1, 2, 3], "y": 2}, empty)
     assert res.shape == (3, 2)
     res = ev({"y": 2}, empty)
@@ -165,11 +167,16 @@ def test_bad_expression(data):
 
 def test_factor(data: nw.DataFrame) -> None:
     res = ev({"c": "factor(g)"}, data)
-    assert F.is_categorical(res["c"])
-    assert F.levels(res["c"]) == ["a", "b", "c"]
+    assert frame.is_categorical(res["c"])
+    assert frame.levels(res["c"]) == ["a", "b", "c"]
 
     res = ev({"c": "factor(x, categories=[4.0, 3.0, 2.0, 1.0])"}, data)
-    assert [str(v) for v in F.levels(res["c"])] == ["4.0", "3.0", "2.0", "1.0"]
+    assert [str(v) for v in frame.levels(res["c"])] == [
+        "4.0",
+        "3.0",
+        "2.0",
+        "1.0",
+    ]
 
 
 def test_nested_factor(data: nw.DataFrame) -> None:
@@ -179,7 +186,7 @@ def test_nested_factor(data: nw.DataFrame) -> None:
         data,
     )
     assert res["y"].to_list() == [True, False, True, False]
-    assert F.levels(res["z"]) == ["c", "b", "a"]
+    assert frame.levels(res["z"]) == ["c", "b", "a"]
 
 
 def test_ordered_categorical_colour() -> None:
@@ -212,9 +219,9 @@ def test_ordered_categorical_colour() -> None:
 def test_reorder(data):
     res = ev({"c": "reorder(g, x)"}, data)
     # a=2, b=(1+3)/2=2, c=4; ties are broken by the category order
-    assert F.levels(res["c"]) == ["a", "b", "c"]
+    assert frame.levels(res["c"]) == ["a", "b", "c"]
     res = ev({"c": "reorder(g, -x)"}, data)
-    assert F.levels(res["c"]) == ["c", "a", "b"]
+    assert frame.levels(res["c"]) == ["c", "a", "b"]
 
 
 def test_independent_categorical_mappings() -> None:

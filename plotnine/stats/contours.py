@@ -10,7 +10,7 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineError, PlotnineWarning
 
 if TYPE_CHECKING:
@@ -18,8 +18,9 @@ if TYPE_CHECKING:
     from typing import Any
 
     from contourpy import ContourGenerator
+    from narwhals import Implementation
 
-    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine._frame import DataFrame
     from plotnine.typing import FloatArray, FloatArrayLike, IntArray
 
 
@@ -196,7 +197,7 @@ def contour_lines(
 
     xy = np.concatenate(vertices)
     level = np.repeat(levels, counts)
-    return frame.frame(
+    return frame.new(
         {
             "x": xy[:, 0],
             "y": xy[:, 1],
@@ -285,7 +286,7 @@ def contour_bands(
     level_high = breaks[1:][band]
     ids = _group_ids(group, npieces)
 
-    return frame.frame(
+    return frame.new(
         {
             "x": xy[:, 0],
             "y": xy[:, 1],
@@ -414,7 +415,7 @@ def _empty_contour_lines(backend: Implementation) -> DataFrame:
     Preserve every column of a populated result so an empty layer retains
     the same schema.
     """
-    return frame.frame(
+    return frame.new(
         {
             "x": frame.series([], "x", backend=backend, dtype=nw.Float64),
             "y": frame.series([], "y", backend=backend, dtype=nw.Float64),
@@ -448,7 +449,7 @@ def _empty_contour_bands(
     def empty(name: str, dtype: Any) -> nw.Series[Any]:
         return frame.series([], name, backend=backend, dtype=dtype)
 
-    return frame.frame(
+    return frame.new(
         {
             "x": empty("x", nw.Float64),
             "y": empty("y", nw.Float64),

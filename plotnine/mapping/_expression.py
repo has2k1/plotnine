@@ -30,8 +30,9 @@ from typing import TYPE_CHECKING, Any
 
 import narwhals as nw
 import numpy as np
+from narwhals import Implementation
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineError
 from ._env import StackedLookup
 from ._eval_environment import Categorical, Categories, factor, reorder
@@ -40,7 +41,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from types import CodeType
 
-    from plotnine._utils.frame import DataFrame, Series
+    from plotnine._frame import DataFrame, Series
 
     from ._env import Environment
 
@@ -185,7 +186,7 @@ class _NativeColumns(Mapping[str, Any]):
             raise KeyError(key)
         native = self._data[key].to_native()
         if (
-            self._data.implementation == frame.Implementation.PANDAS
+            self._data.implementation == Implementation.PANDAS
             and native.dtype.name == "geometry"
         ):
             import geopandas as gpd

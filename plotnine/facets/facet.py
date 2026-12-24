@@ -8,8 +8,9 @@ from copy import copy, deepcopy
 import narwhals as nw
 import numpy as np
 
+from .. import _frame as frame
 from .._mpl.axes import p9Axes
-from .._utils import cross_join, frame, match
+from .._utils import cross_join, match
 from ..exceptions import PlotnineError
 from ..mapping._eval_environment import Categorical, Categories
 from ..mapping._expression import eval_string
@@ -22,10 +23,11 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
+    from narwhals import Implementation
 
     from plotnine import ggplot, theme
+    from plotnine._frame import DataFrame
     from plotnine._mpl.gridspec import p9GridSpec
-    from plotnine._utils.frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.labelling import CanBeStripLabellingFunc
     from plotnine.facets.layout import Layout
@@ -292,7 +294,7 @@ class facet:
         # loop over each layer, training x and y scales in turn
         for layer in layers:
             data = layer.data
-            match_id = match(frame.as_numpy(data["PANEL"]), layout_panels)
+            match_id = match(frame.to_numpy(data["PANEL"]), layout_panels)
             if panel_scales_x:
                 panel_scales_x.train(
                     layer.evaluated,
@@ -430,14 +432,14 @@ def combine_vars(
     data = [df for df in data if df is not None]
     backend = data[0].implementation
     if len(vars) == 0:
-        return frame.frame(backend=backend)
+        return frame.new(backend=backend)
 
     if categories is None:
         categories = {}
     values = []
     for df in data:
         facets = eval_facet_vars(df, vars, environment, categories)
-        values.append(frame.normalise_keys(frame.convert(facets, backend)))
+        values.append(frame.normalise_keys(frame.to_backend(facets, backend)))
 
     # Form the base data frame which contains all combinations
     # of facetting variables that appear in the data
@@ -516,8 +518,7 @@ def unique_combs(
 
     levels = [_unique(df[col]) for col in df.columns]
     rows = list(itertools.product(*levels))
-    return frame.frame_like(
-        df,
+    return frame.new(
         {
             col: frame.series(
                 [row[i] for row in rows],
@@ -527,14 +528,15 @@ def unique_combs(
             )
             for i, col in enumerate(df.columns)
         },
+        backend=df.implementation,
     )
 
 
-def layout_null(backend: frame.Implementation) -> DataFrame:
+def layout_null(backend: Implementation) -> DataFrame:
     """
     Layout Null
     """
-    return frame.frame(
+    return frame.new(
         {
             "PANEL": [1],
             "ROW": 1,
@@ -565,7 +567,7 @@ def add_missing_facets(
     # present in all the facets
     missing_facets = [v for v in vars if v not in facet_vals.columns]
     if missing_facets:
-        to_add = frame.convert(
+        to_add = frame.to_backend(
             layout.select(missing_facets).unique(maintain_order=True),
             data.implementation,
         )
@@ -652,5 +654,5 @@ def eval_facet_vars(
         facet_vals[name] = res
 
     if not facet_vals:
-        return frame.frame(backend=data.implementation)
-    return frame.frame(facet_vals, backend=data.implementation, n=len(data))
+        return frame.new(backend=data.implementation)
+    return frame.new(facet_vals, backend=data.implementation, n=len(data))

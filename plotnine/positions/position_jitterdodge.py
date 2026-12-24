@@ -3,7 +3,8 @@ from __future__ import annotations
 import typing
 from copy import copy
 
-from .._utils import frame, jitter, normalise_random_state, resolution
+from .. import _frame as frame
+from .._utils import jitter, normalise_random_state, resolution
 from ..exceptions import PlotnineError
 from ..mapping.aes import SCALED_AESTHETICS
 from .position import position

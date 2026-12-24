@@ -12,7 +12,8 @@ from mizani.bounds import rescale
 
 from plotnine.iapi import guide_text
 
-from .._utils import OPPOSITE_SIDE, frame
+from .. import _frame as frame
+from .._utils import OPPOSITE_SIDE
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.aes import rename_aesthetics
 from ..scales.scale_continuous import scale_continuous
@@ -119,7 +120,7 @@ class guide_colorbar(guide):
             return None
 
         backend = self._backend
-        self.key = frame.frame(
+        self.key = frame.new(
             {
                 aesthetic: scale.map(breaks),
                 "label": scale.get_labels(breaks),
@@ -129,7 +130,7 @@ class guide_colorbar(guide):
         )
 
         bar = np.linspace(limits[0], limits[1], self.nbin)
-        self.bar = frame.frame(
+        self.bar = frame.new(
             {"color": scale.map(bar), "value": bar}, backend=backend
         )
 

@@ -3,7 +3,8 @@ from __future__ import annotations
 import typing
 from contextlib import suppress
 
-from .._utils import frame, match
+from .. import _frame as frame
+from .._utils import match
 from ..exceptions import PlotnineError
 from ..iapi import labels_view, layout_details, pos_scales
 
@@ -11,7 +12,7 @@ if typing.TYPE_CHECKING:
     from matplotlib.axes import Axes
 
     from plotnine import ggplot
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.facet import facet
     from plotnine.iapi import panel_view
@@ -125,7 +126,7 @@ class Layout:
 
         for layer in layers:
             data = layer.data
-            match_id = match(frame.as_numpy(data["PANEL"]), layout_panels)
+            match_id = match(frame.to_numpy(data["PANEL"]), layout_panels)
             if self.panel_scales_x:
                 self.panel_scales_x.map(
                     layer.evaluated,

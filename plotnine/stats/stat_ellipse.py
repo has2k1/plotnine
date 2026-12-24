@@ -6,7 +6,7 @@ from warnings import warn
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .stat import stat
@@ -66,8 +66,7 @@ class stat_ellipse(stat):
 
         if dfd < 3:
             warn("Too few points to calculate an ellipse", PlotnineWarning)
-            return frame.frame_like(
-                data,
+            return frame.new(
                 {
                     "x": frame.series(
                         [], backend=data.implementation, dtype=nw.Float64
@@ -76,6 +75,7 @@ class stat_ellipse(stat):
                         [], backend=data.implementation, dtype=nw.Float64
                     ),
                 },
+                backend=data.implementation,
             )
 
         m: FloatArray = data.select("x", "y").to_numpy().astype(float)
@@ -111,7 +111,9 @@ class stat_ellipse(stat):
         unit_circle = np.column_stack([np.cos(space), np.sin(space)])
         res = center + radius * np.dot(unit_circle, chol_decomp)
 
-        return frame.frame_like(data, {"x": res[:, 0], "y": res[:, 1]})
+        return frame.new(
+            {"x": res[:, 0], "y": res[:, 1]}, backend=data.implementation
+        )
 
 
 def cov_trob(

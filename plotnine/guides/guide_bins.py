@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineError
 from ..scales.scale_binned import _BinIntervals, scale_binned
 from ..themes.elements import element_line
@@ -79,7 +79,7 @@ class guide_bins(guide_legend):
             self._boundary_labels = [str(x) for x in self._boundary_values]
 
         mapped = scale.map(self._intervals.source_values)
-        self.key = frame.frame(
+        self.key = frame.new(
             {
                 aesthetic: mapped,
                 "label": self._interval_labels(scale),

@@ -1,6 +1,6 @@
 import narwhals as nw
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..mapping.aes import ALL_AESTHETICS
 from ..mapping.evaluation import after_stat

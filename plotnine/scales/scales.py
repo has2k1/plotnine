@@ -9,7 +9,8 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import array_kind, frame
+from .. import _frame as frame
+from .._utils import array_kind
 from .._utils.registry import Registry
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping._eval_environment import Categorical
@@ -21,7 +22,7 @@ if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.mapping.evaluation import EvaluatedData
     from plotnine.scales.scale_xy import ScaleX, ScaleY
     from plotnine.typing import ScaledAestheticsName
@@ -381,7 +382,7 @@ def make_scale(ae, series, *args, **kwargs):
     are passed on to the scale creating class
     """
     if frame.dtype_kind(series) == "f":
-        values = frame.as_numpy(series)
+        values = frame.to_numpy(series)
         if len(values) and np.isinf(values).all():
             raise PlotnineError("Cannot create scale for infinite data")
 

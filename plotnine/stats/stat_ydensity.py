@@ -3,7 +3,7 @@ from contextlib import suppress
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .stat import stat
@@ -158,7 +158,7 @@ class stat_ydensity(stat):
     def compute_group(self, data, scales):
         n = len(data)
         if n == 0:
-            return frame.empty_like(data)
+            return frame.new(backend=data.implementation)
 
         weight = data["weight"] if "weight" in data.columns else None
 

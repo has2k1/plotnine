@@ -6,7 +6,8 @@ from copy import copy
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, is_list_like, match
+from .. import _frame as frame
+from .._utils import is_list_like, match
 from ..exceptions import PlotnineError
 from .position import position
 
@@ -16,7 +17,7 @@ ROW_ID = "__plotnine_row_id__"
 if typing.TYPE_CHECKING:
     from typing import Any, Literal
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.facets.layout import Layout
 
 

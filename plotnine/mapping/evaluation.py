@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING, Any
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame
-from .._utils.frame import is_native_series
+from .. import _frame as frame
 from ..exceptions import PlotnineError
 from ._asis import I, is_asis
 from ._eval_environment import Categorical, Categories, factor, reorder
@@ -18,7 +17,7 @@ from ._expression import eval_narwhals, eval_string
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
-    from plotnine._utils.frame import DataFrame, Series
+    from plotnine._frame import DataFrame, Series
 
     from . import aes
     from ._env import Environment
@@ -544,7 +543,7 @@ def _evaluate(
 
     n = len(data) if len(data) and evaled else None
     try:
-        result = frame.frame(evaled, backend=data.implementation, n=n)
+        result = frame.new(evaled, backend=data.implementation, n=n)
     except ValueError as e:
         raise PlotnineError(
             "Aesthetics must either be length one, "
@@ -573,11 +572,9 @@ def is_list_like(obj: Any) -> bool:
     """
     Return True if *obj* is a list, tuple, series or array
     """
-    if isinstance(
-        obj, (list, tuple, range, np.ndarray, nw.Series, Categorical)
-    ):
+    if isinstance(obj, (list, tuple, range, np.ndarray, Categorical)):
         return True
-    return is_native_series(obj) or (
+    return frame.as_series(obj) is not None or (
         hasattr(obj, "__len__")
         and hasattr(obj, "dtype")
         and not isinstance(obj, (str, bytes))

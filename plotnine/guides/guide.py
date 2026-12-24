@@ -6,7 +6,8 @@ from functools import cached_property
 from types import SimpleNamespace as NS
 from typing import TYPE_CHECKING, cast
 
-from .._utils import MARGIN_SIDE, ensure_xy_location, frame
+from .. import _frame as frame
+from .._utils import MARGIN_SIDE, ensure_xy_location
 from .._utils.registry import Register
 from ..themes.theme import theme as Theme
 
@@ -16,9 +17,10 @@ if TYPE_CHECKING:
 
     from matplotlib.figure import Figure
     from matplotlib.offsetbox import PackerBase
+    from narwhals import Implementation
 
     from plotnine import aes, ggplot, guides
-    from plotnine._utils.frame import DataFrame, Implementation
+    from plotnine._frame import DataFrame
     from plotnine.guides.guides import LegendOwner
     from plotnine.iapi import guide_text
     from plotnine.layer import Layers, layer

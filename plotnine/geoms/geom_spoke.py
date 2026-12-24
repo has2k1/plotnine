@@ -4,12 +4,12 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from .geom_segment import geom_segment
 
 if TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 @document

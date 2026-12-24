@@ -4,7 +4,8 @@ import typing
 
 import numpy as np
 
-from .._utils import SIZE_FACTOR, frame, to_rgba
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .geom import geom
@@ -21,7 +22,7 @@ if typing.TYPE_CHECKING:
     from shapely.geometry.polygon import LinearRing, Polygon
 
     from plotnine import aes
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
@@ -110,7 +111,7 @@ class geom_map(geom):
 
         def missing_as_none(col: str) -> list[Any]:
             values = data[col].to_list()
-            missing = frame.isna(data[col])
+            missing = frame.numpy_missing_mask(data[col])
             return ["none" if na else v for v, na in zip(values, missing)]
 
         data = frame.assign(

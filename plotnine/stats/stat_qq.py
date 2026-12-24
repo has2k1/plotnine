@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from ..mapping.evaluation import after_stat
@@ -83,8 +83,9 @@ class stat_qq(stat):
             quantiles=self.params["quantiles"],
             distribution_params=self.params["dparams"],
         )
-        return frame.frame_like(
-            data, {"sample": sample, "theoretical": theoretical}
+        return frame.new(
+            {"sample": sample, "theoretical": theoretical},
+            backend=data.implementation,
         )
 
 

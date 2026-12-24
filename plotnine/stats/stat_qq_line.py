@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, cast
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .stat import stat
@@ -102,4 +102,4 @@ class stat_qq_line(stat):
 
         x = np.asarray(x)
         y = slope * x + intercept
-        return frame.frame_like(data, {"x": x, "y": y})
+        return frame.new({"x": x, "y": y}, backend=data.implementation)

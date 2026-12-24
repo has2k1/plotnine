@@ -20,7 +20,7 @@ from ..exceptions import PlotnineError
 if typing.TYPE_CHECKING:
     from typing import Any
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray
 

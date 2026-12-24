@@ -4,7 +4,8 @@ import types
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, is_scalar
+from .. import _frame as frame
+from .._utils import is_scalar
 from ..doctools import document
 from ..mapping.evaluation import after_stat
 from .binning import cut, fuzzybreaks
@@ -139,8 +140,9 @@ class stat_bin_2d(stat):
 
         columns = ["xmin", "xmax", "ymin", "ymax", "count"]
         arr = np.array(rects, dtype=float).reshape(-1, len(columns))
-        new_data = frame.frame_like(
-            data, {name: arr[:, i] for i, name in enumerate(columns)}
+        new_data = frame.new(
+            {name: arr[:, i] for i, name in enumerate(columns)},
+            backend=data.implementation,
         )
         return new_data.with_columns(
             density=nw.col("count") / nw.col("count").sum()

@@ -5,14 +5,14 @@ from warnings import warn
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
 from . import _formula
 from .stat import stat
 
 if TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 # method_args are any of the keyword args (other than q) for
@@ -103,12 +103,12 @@ def quant_pred(q: float, data: DataFrame, params: dict[str, Any]) -> DataFrame:
     )
     reg_res = mod.fit(q=q, **params["method_args"])
     x = np.array([values["x"].min(), values["x"].max()])
-    return frame.frame_like(
-        data,
+    return frame.new(
         {
             "x": x,
             "quantile": q,
             "group": f"{data['group'].item(0)}-{q}",
             "y": np.asarray(reg_res.predict(_formula.predictors(x))),
         },
+        backend=data.implementation,
     )

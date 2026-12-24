@@ -4,14 +4,16 @@ import typing
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineError
 from ..scales.scale_discrete import scale_discrete
 
 if typing.TYPE_CHECKING:
     from typing import Literal
 
-    from plotnine._utils.frame import DataFrame, Implementation, Series
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame, Series
     from plotnine.typing import FloatArray, FloatArrayLike
 
 
@@ -169,14 +171,14 @@ def assign_bins(
     if backend is None:
         backend = frame.backend_of(x)
 
-    x = frame.as_numpy(x)
+    x = frame.to_numpy(x)
     breaks = np.asarray(breaks)
     right = closed == "right"
     # If weight not supplied to, use one (no weight)
     if weight is None:
         weight = np.ones(len(x))
     else:
-        weight = np.array(frame.as_numpy(weight), dtype=float)
+        weight = np.array(frame.to_numpy(weight), dtype=float)
         weight[np.isnan(weight)] = 0
 
     bin_idx = cut(x, breaks, right=right, include_lowest=True)
@@ -225,7 +227,7 @@ def result_dataframe(
     xmin[1:] = xmax[:-1]
     density = (count / width) / np.sum(np.abs(count))
 
-    return frame.frame(
+    return frame.new(
         {
             "count": count,
             "x": x,

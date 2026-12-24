@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
-from .._utils.frame import is_installed
+from .._dependencies import is_installed
 
 if TYPE_CHECKING:
     from typing import Any

@@ -1,6 +1,7 @@
 import numpy as np
 
-from .._utils import frame, jitter
+from .. import _frame as frame
+from .._utils import jitter
 from ..doctools import document
 from ._swarm import (
     check_x_is_discrete,

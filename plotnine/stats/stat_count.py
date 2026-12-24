@@ -5,14 +5,15 @@ from typing import TYPE_CHECKING
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame, resolution
+from .. import _frame as frame
+from .._utils import resolution
 from ..doctools import document
 from ..exceptions import PlotnineError
 from ..mapping.evaluation import after_stat
 from .stat import stat
 
 if TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 @document

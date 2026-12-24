@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import typing
 
-from .._utils import frame
+from .. import _frame as frame
 from .facet import facet, layout_null
 
 if typing.TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
     from ..scales.scales import Scales
 

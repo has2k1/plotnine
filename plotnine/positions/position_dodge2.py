@@ -6,14 +6,14 @@ from copy import copy
 import narwhals as nw
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..exceptions import PlotnineError
 from .position_dodge import max_count, position_dodge
 
 if typing.TYPE_CHECKING:
     from typing import Literal
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.typing import IntArray
 
 

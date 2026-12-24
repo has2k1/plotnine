@@ -4,12 +4,13 @@ import typing
 
 import numpy as np
 
-from .._utils import frame, resolution
+from .. import _frame as frame
+from .._utils import resolution
 from ..doctools import document
 from .geom_rect import geom_rect
 
 if typing.TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 @document

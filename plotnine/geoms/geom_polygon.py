@@ -5,7 +5,8 @@ import typing
 import narwhals as nw
 import numpy as np
 
-from .._utils import SIZE_FACTOR, frame, to_rgba
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from .geom import geom
 from .geom_path import geom_path
@@ -18,7 +19,7 @@ if typing.TYPE_CHECKING:
     from matplotlib.offsetbox import DrawingArea
     from matplotlib.path import Path
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer

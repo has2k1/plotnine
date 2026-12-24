@@ -4,7 +4,7 @@ import typing
 
 import numpy as np
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from ..mapping.evaluation import after_stat
@@ -71,9 +71,9 @@ class stat_function(stat):
         if data is None:
 
             def _data_func(data: Any) -> Any:
-                df = frame.to_frame(data)
+                df = frame.normalise(data)
                 if not len(df):
-                    df = frame.frame_like(df, {"group": [1]})
+                    df = frame.new({"group": [1]}, backend=df.implementation)
                 return df.to_native()
 
             data = _data_func
@@ -126,4 +126,4 @@ class stat_function(stat):
         else:
             fx = [fun(val) for val in x]
 
-        return frame.frame_like(data, {"x": x, "fx": fx})
+        return frame.new({"x": x, "fx": fx}, backend=data.implementation)

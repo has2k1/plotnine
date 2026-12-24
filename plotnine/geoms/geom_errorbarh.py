@@ -5,7 +5,8 @@ import typing
 import narwhals as nw
 import numpy as np
 
-from .._utils import copy_missing_columns, frame, resolution
+from .. import _frame as frame
+from .._utils import copy_missing_columns, resolution
 from ..doctools import document
 from .geom import geom
 from .geom_path import geom_path
@@ -16,7 +17,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.typing import AnyArray
@@ -73,14 +74,14 @@ class geom_errorbarh(geom):
             return np.hstack([frame.to_numpy(data[c]) for c in columns])
 
         # create (two vertical bars) + horizontal bar
-        bars = frame.frame_like(
-            data,
+        bars = frame.new(
             {
                 "y": f("ymin", "ymin", "y"),
                 "yend": f("ymax", "ymax", "y"),
                 "x": f("xmin", "xmax", "xmin"),
                 "xend": f("xmin", "xmax", "xmax"),
             },
+            backend=data.implementation,
         )
 
         bars = copy_missing_columns(bars, data)

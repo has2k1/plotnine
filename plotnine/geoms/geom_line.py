@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import typing
 
-from .._utils import frame
+from .. import _frame as frame
 from ..doctools import document
 from .geom_path import geom_path
 
 if typing.TYPE_CHECKING:
-    from plotnine._utils.frame import DataFrame
+    from plotnine._frame import DataFrame
 
 
 @document
