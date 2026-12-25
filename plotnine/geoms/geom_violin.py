@@ -242,8 +242,8 @@ def make_quantile_df(
         data["y"],
         assume_sorted=True,
         bounds_error=False,
-        fill_value=(data["y"].iloc[0], data["y"].iloc[-1]),
     )
+    ecdf.fill_value = (data["y"].iloc[0], data["y"].iloc[-1])
     ys = ecdf(draw_quantiles)
 
     # Get the violin bounds for the requested quantiles
