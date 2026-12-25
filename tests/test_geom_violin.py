@@ -4,6 +4,7 @@ import pytest
 
 from plotnine import aes, coord_flip, facet_grid, geom_violin, ggplot
 from plotnine.data import mtcars
+from plotnine.geoms.geom_violin import make_quantile_df
 
 n = 4
 m = 10
@@ -90,6 +91,35 @@ def test_quantiles_input_checks():
     assert isinstance(g.params["draw_quantiles"], np.ndarray)
     g = geom_violin(aes("x", "y"), draw_quantiles=0.5)
     assert isinstance(g.params["draw_quantiles"], np.ndarray)
+
+
+def test_quantiles_below_first_density_weight():
+    df = pd.DataFrame(
+        {
+            "y": [0, 1, 2, 3, 4],
+            "density": [1, 1, 0, 1, 1],
+            "xminv": [-1, -1, 0, -1, -1],
+            "xmaxv": [1, 1, 0, 1, 1],
+        },
+        dtype=np.float32,
+    )
+    segments = make_quantile_df(df, np.array([0.01, 0.5]))
+    np.testing.assert_allclose(segments["y"], [0, 0, 1, 1])
+    np.testing.assert_allclose(segments["x"], [-1, 1, -1, 1])
+
+
+def test_quantiles_on_unordered_density_grid():
+    df = pd.DataFrame(
+        {
+            "y": [1, 0, 2],
+            "density": [1, 1, 1],
+            "xminv": [-2, -1, -3],
+            "xmaxv": [2, 1, 3],
+        }
+    )
+    segments = make_quantile_df(df, np.array([0.01, 0.5]))
+    np.testing.assert_allclose(segments["y"], [0, 0, 0.5, 0.5])
+    np.testing.assert_allclose(segments["x"], [-1, 1, -1.5, 1.5])
 
 
 def test_no_trim():
