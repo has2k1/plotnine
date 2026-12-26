@@ -104,3 +104,19 @@ def test_weight():
     )
     p = ggplot(data, aes(x="x", y="y", weight="weight")) + geom_boxplot()
     assert p == "weight"
+
+
+def test_unsigned_weight():
+    def boxes(dtype):
+        data = pd.DataFrame(
+            {
+                "x": "a",
+                "y": [1, 2, 3, 4, 15],
+                "weight": np.array([1, 2, 3, 4, 1], dtype=dtype),
+            }
+        )
+        p = ggplot(data, aes("x", "y", weight="weight")) + geom_boxplot()
+        return p.build().layers[0].data
+
+    cols = ["lower", "middle", "upper"]
+    pd.testing.assert_frame_equal(boxes("uint8")[cols], boxes("float")[cols])
