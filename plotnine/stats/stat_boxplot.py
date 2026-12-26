@@ -85,6 +85,8 @@ class stat_boxplot(stat):
     def setup_data(self, data):
         if "x" not in data:
             data["x"] = 0
+        if "weight" in data:
+            data = data[data["weight"] != 0]
         return data
 
     def setup_params(self, data):
@@ -193,7 +195,7 @@ def weighted_boxplot_stats(x, weights=None, whis=1.5):
     is the use of a weighted percentile calculation and then using linear
     interpolation to map weight percentiles back to data.
     """
-    if weights is None:
+    if weights is None or len(x) == 1:
         q1, med, q3 = np.percentile(x, (25, 50, 75))
         n = len(x)
     else:
