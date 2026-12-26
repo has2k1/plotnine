@@ -313,6 +313,10 @@ title: Changelog
   ggplot2. It used the `scipy.stats.mstats.mquantiles` defaults, which placed
   the line differently, most visibly for small samples.
 
+- [](:class:`~plotnine.stat_boxplot`) now accepts weights with an unsigned
+  integer type. Previously they raised an error with NumPy 2.
+  ({{< issue 1180 >}})
+
 ### Enhancements
 
 - The `factor` function available when evaluating expressions in

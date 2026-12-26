@@ -152,7 +152,8 @@ def weighted_percentile(a, q, weights=None):
     if weights is None:
         weights = np.ones(len(a))
 
-    weights = np.asarray(weights)
+    # Unsigned weights cannot be negated in the calculation below
+    weights = np.asarray(weights, dtype=float)
     q = np.asarray(q)
 
     C = 1
