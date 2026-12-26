@@ -89,6 +89,23 @@ def test_position_nudge():
     assert p == "position_nudge"
 
 
+def test_zero_weight_observations():
+    df = pd.DataFrame(
+        {
+            "x": ["a"] * 5 + ["b"] * 3,
+            "y": [0, 5, 10, 20, 100, 1, 2, 3],
+            "weight": [1, 0, 1, 1, 0, 0, 1, 0],
+        }
+    )
+    p = ggplot(df, aes("x", "y", weight="weight")) + geom_boxplot()
+    boxes = p.build().layers[0].data
+    assert boxes["lower"].tolist() == [5, 2]
+    assert boxes["middle"].tolist() == [10, 2]
+    assert boxes["upper"].tolist() == [15, 2]
+    assert boxes["n"].tolist() == [3, 1]
+    assert all(len(outliers) == 0 for outliers in boxes["outliers"])
+
+
 def test_weight():
     # The boxes of the two plots should differ slightly due to the
     # method used to calculate weighted percentiles. There is no
