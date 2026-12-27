@@ -78,7 +78,7 @@ class geom_point(geom):
             grouped = data.groupby(units, dropna=False, sort=False)
 
         for _, udata in grouped:
-            udata.reset_index(inplace=True, drop=True)
+            udata = udata.reset_index(drop=True)
             geom_point.draw_unit(udata, panel_params, coord, ax, params)
 
     @staticmethod
