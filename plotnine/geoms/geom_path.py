@@ -297,15 +297,10 @@ class arrow:
         if not constant:
             from matplotlib.collections import PathCollection
 
-            # Get segments/points (x1, y1) -> (x2, y2)
-            # for which to calculate the arrow heads
+            # Adjacent points form a segment only within the same group.
             group = frame.to_numpy(data["group"])
-            idx1: list[int] = []
-            idx2: list[int] = []
-            for g in np.unique(group):
-                positions = np.flatnonzero(group == g)
-                idx1.extend(positions[:-1])
-                idx2.extend(positions[1:])
+            idx1 = np.flatnonzero(group[:-1] == group[1:])
+            idx2 = idx1 + 1
 
             d = {
                 "zorder": params["zorder"],
