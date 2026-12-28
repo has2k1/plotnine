@@ -38,6 +38,7 @@ if typing.TYPE_CHECKING:
     from plotnine.iapi import labels_view
     from plotnine.layer import layer
     from plotnine.mapping import Environment
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.positions.position import position
     from plotnine.scales.scales import Scales
     from plotnine.stats.stat import stat
@@ -342,7 +343,9 @@ class layer:
         # Vectors supplied without layer data belong to a single panel.
         no_data = len(data) == 0 and len(evaluated.frame) > 0
         panel = 1 if no_data else data["PANEL"]
-        grouped = add_group(frame.assign(evaluated.frame, PANEL=panel))
+        grouped = add_group(
+            frame.assign(evaluated.frame, PANEL=panel), evaluated.categories
+        )
         grouped = self.position._attach_row_params(grouped)
         evaluated.set_frame(frame.sort(grouped, "PANEL"), replaced=["group"])
 
@@ -682,12 +685,22 @@ class GeneratedData:
         ).to_native()
 
 
-def add_group(data: DataFrame) -> DataFrame:
+def add_group(data: DataFrame, categories: dict[str, Categories]) -> DataFrame:
     """
-    Add group to the dataframe
+    Assign group IDs in the order of the declared levels
 
-    The group depends on the interaction of the discrete
-    aesthetic columns in the dataframe.
+    Parameters
+    ----------
+    data :
+        Evaluated aesthetics and panel numbers.
+    categories :
+        Declared categories by aesthetic.
+
+    Returns
+    -------
+    :
+        Layer data with integer group IDs. An explicit group mapping
+        overrides grouping by the discrete aesthetics.
     """
     if len(data) == 0:
         return data
@@ -701,14 +714,15 @@ def add_group(data: DataFrame) -> DataFrame:
         # A subgroup divides one polygon group into rings.
         # subgroup - geom_polygon
         ignore = ["PANEL", "label", "geometry", "where", "subgroup"]
-        disc = discrete_columns(data, ignore=ignore)
-        if disc:
-            group = ninteraction(data.select(disc), drop=True)
-        else:
-            group = NO_GROUP
+        columns = discrete_columns(data, ignore=ignore)
+        if not columns:
+            return frame.assign(data, group=NO_GROUP)
     else:
-        group = ninteraction(data.select("group"), drop=True)
+        columns = ["group"]
 
+    group = ninteraction(
+        data.select(columns), drop=True, categories=categories
+    )
     return frame.assign(data, group=group)
 
 

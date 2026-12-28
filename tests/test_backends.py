@@ -463,6 +463,25 @@ def test_after_stat_replaces_categories_and_literals(
     assert [sizes[0], sizes[-1]] == pytest.approx([1, 6])
 
 
+@pytest.mark.parametrize("explicit", [False, True])
+def test_factor_stack_order(make_frame: Callable, explicit: bool) -> None:
+    from plotnine import geom_col
+
+    df = make_frame({"x": [1, 1], "y": [2, 3], "g": ["a", "b"]})
+    expr = "factor(g, categories=['b', 'a'])"
+    mapping = aes("x", "y", fill=expr)
+    if explicit:
+        mapping["group"] = expr
+    built = (ggplot(df, mapping) + geom_col()).build()
+    scale = built.scales.get_scales("fill")
+    assert scale is not None
+    assert list(scale.final_limits) == ["b", "a"]
+    assert built.layers[0].data.select("group", "ymax").rows() == [
+        (2, 2),
+        (1, 5),
+    ]
+
+
 def test_pyarrow_ordered_dictionary() -> None:
     from plotnine import scale_color_ordinal
 

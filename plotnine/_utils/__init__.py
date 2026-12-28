@@ -310,39 +310,41 @@ def add_margins(
     return frame.concat(margin_dfs)
 
 
-def ninteraction(df: DataFrame, drop: bool = False) -> list[int]:
+def ninteraction(
+    df: DataFrame,
+    drop: bool = False,
+    categories: dict[str, Categories] | None = None,
+) -> list[int]:
     """
-    Compute a unique numeric id for each unique row in
-    a data frame. The ids start at 1 -- in the spirit
-    of `plyr::id`
+    Assign a group ID to each distinct combination of column values
 
     Parameters
     ----------
-    df : dataframe
-        Rows
-    drop : bool
-        If true, drop unused categorical levels leaving no
-        gaps in the assignments.
+    df :
+        Columns that define the groups.
+    drop :
+        Skip unused levels and combinations when numbering groups.
+    categories :
+        Declared categories by column name. Their level order takes
+        precedence over the order in the underlying dataframe.
 
     Returns
     -------
-    out : list
-        Row assignments.
-
-    Notes
-    -----
-    So far there has been no need not to drop unused levels
-    of categorical variables.
+    :
+        Group IDs in row order, starting at one.
     """
     if len(df) == 0:
         return []
 
-    # Special case for single variable
+    categories = categories or {}
     if len(df.columns) == 1:
-        return _id_var(df[df.columns[0]], drop)
+        name = df.columns[0]
+        return _id_var(df[name], drop, categories.get(name))
 
-    # Calculate individual ids
-    ids = [np.asarray(_id_var(df[c], drop)) for c in reversed(df.columns)]
+    ids = [
+        np.asarray(_id_var(df[c], drop, categories.get(c)))
+        for c in reversed(df.columns)
+    ]
 
     # Calculate dimensions
     ndistinct = np.array([len(np.unique(x)) for x in ids])
@@ -356,7 +358,11 @@ def ninteraction(df: DataFrame, drop: bool = False) -> list[int]:
         return res
 
 
-def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
+def _id_var(
+    x: AnyArrayLike | nw.Series[Any],
+    drop: bool = False,
+    categories: Categories | None = None,
+) -> list[int]:
     """
     Assign equal values the same ID, starting at 1
 
@@ -367,12 +373,16 @@ def _id_var(x: AnyArrayLike | nw.Series[Any], drop: bool = False) -> list[int]:
         return []
 
     s = frame.as_series(x)
-    if s is not None and frame.is_categorical(s):
-        levels = frame.levels(s)
+    if s is not None and (categories is not None or frame.is_categorical(s)):
+        if categories is not None:
+            levels = list(categories.levels)
+            x = frame.category_values(s, levels)
+        else:
+            levels = frame.levels(s)
+            x = s.to_list()
         if drop:
-            present = set(s.drop_nulls().unique().to_list())
+            present = set(x)
             levels = [lvl for lvl in levels if lvl in present]
-        x = s.to_list()
     else:
         if s is not None:
             if s.dtype.is_numeric() and not frame.is_missing(s).any():
