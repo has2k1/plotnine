@@ -454,7 +454,7 @@ class scale_x_timedelta(scale_x_continuous):
     Continuous x position for timedelta data points
     """
 
-    trans: TransUser = "pd_timedelta"
+    trans: TransUser = "timedelta"
 
 
 @dataclass(kw_only=True)
@@ -463,7 +463,7 @@ class scale_y_timedelta(scale_y_continuous):
     Continuous y position for timedelta data points
     """
 
-    trans: TransUser = "pd_timedelta"
+    trans: TransUser = "timedelta"
 
 
 @dataclass(kw_only=True)

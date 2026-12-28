@@ -64,7 +64,12 @@ def scale_values(values: Series | Categorical, *, train: bool = False) -> Any:
     arr = frame.to_numpy(values)
     if arr.dtype.kind == "m":
         # mizani expects Python timedeltas, which have microsecond precision.
-        arr = arr.astype("m8[us]").astype(object)
+        if arr.dtype == "m8[ns]":
+            arr = arr.astype("m8[us]")
+        arr = arr.astype(object)
+        # NumPy returns the raw tick count outside the Python duration range.
+        if any(isinstance(v, int) for v in arr):
+            raise OverflowError("Duration exceeds the Python timedelta range.")
     return arr
 
 

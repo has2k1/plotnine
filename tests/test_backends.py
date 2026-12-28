@@ -78,6 +78,33 @@ def test_empty_polars_dataframe():
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
 
 
+def test_polars_temporal_arrays_outside_nanosecond_range() -> None:
+    import numpy as np
+    import polars as pl
+
+    from plotnine import _frame as frame
+
+    data = pl.DataFrame({"y": [1]})
+    for values in (
+        np.array(["2500-01-01"], dtype="datetime64[D]"),
+        np.array([200000], dtype="timedelta64[D]"),
+    ):
+        series = frame.series(values, backend=nw.Implementation.POLARS)
+        np.testing.assert_array_equal(series.to_numpy(), values)
+        p = ggplot(data, aes(x=values, y="y")) + geom_point()
+        p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+        assert (
+            p.built.layers[0].data["x"].to_list()
+            == values.astype(float).tolist()
+        )
+        assert len(p.built.layout.panel_params[0].x.breaks)
+
+    with pytest.raises(OverflowError):
+        frame.series(
+            np.array([2**60], dtype="m8[D]"), backend=nw.Implementation.POLARS
+        )
+
+
 @pytest.mark.parametrize("library", ["pandas", "polars", "pyarrow"])
 def test_timedelta_column(library):
     from datetime import timedelta

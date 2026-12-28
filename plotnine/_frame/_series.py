@@ -176,11 +176,22 @@ def series(
         backend == Implementation.POLARS
         and isinstance(values, np.ndarray)
         and values.dtype.kind in "Mm"
-        and values.dtype.str[-3:-1] not in ("ns", "us", "ms")
     ):
-        # Polars supports nanoseconds, microseconds and milliseconds.
-        unit = "datetime64[ns]" if values.dtype.kind == "M" else "m8[ns]"
-        values = values.astype(unit)
+        unit = np.datetime_data(values.dtype)[0]
+        if unit not in ("ns", "us", "ms"):
+            # Coarse units fit a wider range in milliseconds.
+            unit = "ns" if unit in ("ps", "fs", "as") else "ms"
+        target = f"{values.dtype.kind}8[{unit}]"
+        if values.dtype != target:
+            # A round trip detects silent overflow on older NumPy versions.
+            converted = values.astype(target)
+            if not np.array_equal(
+                converted.astype(values.dtype), values, equal_nan=True
+            ):
+                raise OverflowError(
+                    "Polars cannot represent these values exactly."
+                )
+            values = converted
 
     return nw.new_series(name, values, dtype, backend=backend)  # pyright: ignore[reportArgumentType]
 

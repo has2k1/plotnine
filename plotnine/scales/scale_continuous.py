@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 from warnings import warn
 
@@ -9,7 +10,8 @@ import narwhals as nw
 import numpy as np
 from mizani.bounds import censor, expand_range_distinct, rescale, zero_range
 from mizani.palettes import identity_pal
-from mizani.transforms import datetime_trans
+from mizani.transforms import datetime_trans, timedelta_trans
+from narwhals.dependencies import get_pandas
 
 from .. import _frame as frame
 from .._utils import match
@@ -263,7 +265,20 @@ class scale_continuous(
         """
         Inverse transform array|series x
         """
-        return self._trans.inverse(x)
+        try:
+            return self._trans.inverse(x)
+        except ValueError as error:
+            if (
+                not isinstance(self._trans, timedelta_trans)
+                or (pd := get_pandas()) is None
+                or not isinstance(error, pd.errors.OutOfBoundsTimedelta)
+            ):
+                raise
+            # Python durations exceed the pandas nanosecond range.
+            return cast(
+                "TFloatArrayLike",
+                tuple(timedelta(days=float(v)) for v in x),
+            )
 
     @property
     def is_linear_scale(self) -> bool:
