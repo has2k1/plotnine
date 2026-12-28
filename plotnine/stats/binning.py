@@ -353,6 +353,8 @@ def cut(
     """
     x = np.asarray(x, dtype=float)
     bins = np.asarray(bins)
+    if not np.all(bins[1:] > bins[:-1]):
+        raise PlotnineError("Bin edges must be strictly increasing.")
     ids = np.searchsorted(bins, x, side="left" if right else "right")
     if include_lowest:
         ids[x == bins[0]] = 1

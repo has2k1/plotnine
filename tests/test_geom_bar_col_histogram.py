@@ -1,6 +1,7 @@
 import narwhals as nw
 import numpy as np
 import pandas as pd
+import pytest
 
 from plotnine import (
     aes,
@@ -12,6 +13,7 @@ from plotnine import (
     ggplot,
     scale_x_sqrt,
 )
+from plotnine.exceptions import PlotnineError
 from plotnine.stats.binning import freedman_diaconis_bins
 
 n = 10  # Some even number greater than 2
@@ -110,3 +112,10 @@ def test_histogram_weights():
 
     p = ggplot(data, aes("x", weight="w")) + geom_histogram(bins=5)
     assert p == "histogram_weights"
+
+
+@pytest.mark.parametrize("breaks", [[0, 2, 1, 3], [0, 1, 1, 2]])
+def test_invalid_histogram_breaks(breaks: list[int]) -> None:
+    p = ggplot(data, aes("x")) + geom_histogram(breaks=breaks)
+    with pytest.raises(PlotnineError, match="strictly increasing"):
+        p.build()
