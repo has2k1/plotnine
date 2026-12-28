@@ -197,8 +197,10 @@ class stat_bindot(stat):
                 closed=closed,
                 backend=backend,
             )
-            # for consistency
-            data = data.rename({"width": "binwidth", "x": "bincenter"})
+            names = {"width": "binwidth", "x": "bincenter"}
+            if params["binaxis"] == "y":
+                names.update(xmin="ymin", xmax="ymax")
+            data = data.rename(names)
         elif params["method"] == "dotdensity":
             # If bin centers are found by group instead of by all,
             # find the bin centers (If binpositions=="all", then

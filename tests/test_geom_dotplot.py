@@ -163,7 +163,9 @@ def test_histodot_y_breaks() -> None:
         )
         + scale_y_log10()
     )
-    out = nw.from_native(p.layer_data())
+    built = p.build()
+    assert built.layout.panel_params[0].x.limits == (1, 1)
+    out = built.layers[0].data
     assert out.select("y", "binwidth", "count").rows() == [
         (0.5, 1, 1),
         (2, 2, 1),
