@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
     from plotnine._frame import DataFrame, Series
     from plotnine.mapping.evaluation import EvaluatedData
+    from plotnine.scales.limits import _lim
     from plotnine.typing import ScaledAestheticsName
 
     from ..iapi import range_view, scale_view
@@ -167,6 +168,9 @@ class scale(
     """
 
     _range: RangeT = field(init=False, repr=False)
+    _pending_limits: _lim | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     # Defined aesthetics for the scale
     _aesthetics: Sequence[ScaledAestheticsName] = field(init=False, repr=False)

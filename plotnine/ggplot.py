@@ -528,6 +528,12 @@ class ggplot:
         if not layers:
             layers.append(layer(geom=geom_blank()))
 
+        # A layer can override a factor mapping or opt out of inheritance.
+        # Resolve early limits against the final mappings.
+        for i, sc in enumerate(scales):
+            if sc._pending_limits is not None:
+                scales[i] = sc._pending_limits.get_scale(plot)
+
         # Keep labels derived from layers on the build result.
         layers.update_labels(labels)
 

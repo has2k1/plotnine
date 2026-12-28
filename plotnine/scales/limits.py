@@ -83,6 +83,8 @@ class _lim:
 
     def __radd__(self, other):
         scale = self.get_scale(other)
+        if not other.layers:
+            scale._pending_limits = self
         other.scales.append(scale)
         return other
 

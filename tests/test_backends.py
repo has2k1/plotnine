@@ -250,8 +250,14 @@ def test_factor_limits(make_frame: Callable) -> None:
     df = make_frame({"k": [1, 2, 1], "y": [1, 2, 3]})
     mapping = aes("factor(k)", "y")
     p = ggplot(df, mapping)
-    for plot in (p + geom_point(), ggplot(df) + geom_point(mapping)):
-        built = (plot + xlim(1, 2)).build()
+    limits = xlim(1, 2)
+    for plot in (
+        p + geom_point() + limits,
+        p + limits + geom_point(),
+        ggplot(df) + geom_point(mapping) + limits,
+        ggplot(df) + limits + geom_point(mapping),
+    ):
+        built = plot.build()
         assert isinstance(built.scales.get_scales("x"), scale_x_discrete)
         assert built.layers[0].data["x"].to_list() == [1, 2, 1]
 
@@ -260,8 +266,9 @@ def test_factor_limits(make_frame: Callable) -> None:
         geom_point(x=1),
         geom_hline(yintercept=1, inherit_aes=False),
     ):
-        built = (p + layer + xlim(1, 2)).build()
-        assert isinstance(built.scales.get_scales("x"), scale_x_continuous)
+        for plot in (p + layer + limits, p + limits + layer):
+            built = plot.build()
+            assert isinstance(built.scales.get_scales("x"), scale_x_continuous)
 
 
 def test_mixed_numeric_limits(make_frame: Callable) -> None:
