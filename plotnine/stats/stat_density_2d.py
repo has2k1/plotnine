@@ -99,7 +99,7 @@ class stat_density_2d(stat):
     Without contouring, the output contains `density`, `ndensity`, `count`
     and `n`. With contouring, it contains `level`, `nlevel` and `piece`.
     """
-    REQUIRED_AES = {"x"}
+    REQUIRED_AES = {"x", "y"}
     DEFAULT_PARAMS = {
         "geom": "density_2d",
         "contour": True,

@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -102,6 +103,20 @@ def test_uncontoured_density_exposes_grid_variables():
     data = p.layer_data(0)
     assert {"density", "ndensity", "count", "n"} <= set(data.columns)
     assert data["ndensity"].max() == 1
+
+
+@pytest.mark.parametrize("last_y", [np.nan, 3.0])
+def test_density_uses_complete_pairs(last_y: float) -> None:
+    df = pd.DataFrame({"x": [0, 1, 2, 1], "y": [0, 2, 1, last_y]})
+    stat = stat_density_2d(geom="point", contour=False, n=4)
+    p = ggplot(df, aes("x", "y")) + stat + lims(y=(0, 2))
+    with pytest.warns(PlotnineWarning, match="Removed 1"):
+        grid = p.layer_data()
+
+    expected = (ggplot(df.iloc[:3], aes("x", "y")) + stat).layer_data()
+    assert set(grid["n"]) == {3}
+    np.testing.assert_allclose(grid["density"], expected["density"])
+    np.testing.assert_allclose(grid["count"], 3 * expected["density"])
 
 
 def test_contoured_density_excludes_grid_variables():
