@@ -112,3 +112,20 @@ def test_series_labelling():
     )
     p = qplot(data.x_axis_label, data.y_axis_label, color=data.color_label)
     assert p == "series_labelling"
+
+
+def test_expression_colour_label() -> None:
+    data = pd.DataFrame({"x": [1, 2, 3], "y": [1, 1, 2], "z": [3, 4, 8]})
+    p = qplot(
+        "x",
+        "y",
+        data=data,
+        color=nw.col("z"),
+        xlab="X",
+        ylab="Y",
+        main="Points",
+    )
+    p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+    ((_, guide),) = p.guides._lookup.values()
+    assert guide.title == "z"
+    assert (p.labels.x, p.labels.y, p.labels.title) == ("X", "Y", "Points")

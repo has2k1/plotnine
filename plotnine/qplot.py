@@ -13,7 +13,7 @@ from .facets.facet_grid import parse_grid_facets_old
 from .facets.facet_wrap import parse_wrap_facets_old
 from .ggplot import ggplot
 from .labels import labs
-from .mapping.aes import ALL_AESTHETICS, SCALED_AESTHETICS, aes
+from .mapping.aes import ALL_AESTHETICS, aes
 from .mapping.evaluation import evaluate
 from .scales import lims, scale_x_log10, scale_y_log10
 from .themes import theme
@@ -199,13 +199,7 @@ def qplot(
         params = {ae: kwargs[ae] for ae in recognized}
         p += geom_klass(**params)
 
-    # Series objects have name attributes. In a dataframe, the
-    # series have the name of the column.
     labels = {}
-    for ae in SCALED_AESTHETICS & kwargs.keys():
-        with suppress(AttributeError):
-            labels[ae] = kwargs[ae].name
-
     if xlab is not None:
         labels["x"] = xlab
     if ylab is not None:
