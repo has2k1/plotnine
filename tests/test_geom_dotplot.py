@@ -210,3 +210,25 @@ def test_zero_weight_y_dots() -> None:
         binaxis="y", binwidth=1
     )
     assert not p.draw().axes[0].collections
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_unequal_dot_widths(axis: str) -> None:
+    data = pd.DataFrame({"v": [0.5, 1.5, 1.5]})
+    mapping = aes("v") if axis == "x" else aes(1, "v")
+    p = ggplot(data, mapping) + geom_dotplot(
+        method="histodot", breaks=[0, 1, 3], binaxis=axis
+    )
+    (dots,) = p.draw().axes[0].collections
+    a, b, c = [path.get_extents() for path in dots.get_paths()]
+    if axis == "x":
+        assert [a.xmin, a.xmax, b.xmin, b.xmax] == [0, 1, 1, 3]
+        assert b.height == pytest.approx(2 * a.height)
+        assert c.ymin == pytest.approx(b.ymax)
+    else:
+        assert [a.ymin, a.ymax, b.ymin, b.ymax] == [0, 1, 1, 3]
+        assert b.width == pytest.approx(2 * a.width)
+        assert c.xmin == pytest.approx(b.xmax)
+        out = nw.from_native(p.layer_data())
+        assert out["ymin"].min() == 0
+        assert out["ymax"].max() == 3

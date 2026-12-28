@@ -154,13 +154,14 @@ class geom_dotplot(geom):
         data = frame.group_apply(data, groupvars, func)
 
         # Set the bounding boxes for the dots
+        half_binwidth = nw.col("binwidth") / 2
         if sp["binaxis"] == "x":
             # ymin, ymax, xmin, and xmax define the bounding
             # rectangle for each stack. Can't do bounding box per dot,
             # because y position isn't real.
             # After position code is rewritten, each dot should have
             # its own bounding box.
-            x, half_binwidth = nw.col("x"), nw.col("binwidth") / 2
+            x = nw.col("x")
             data = data.with_columns(
                 xmin=x - half_binwidth,
                 xmax=x + half_binwidth,
@@ -177,13 +178,11 @@ class geom_dotplot(geom):
             # can be dodged like other geoms.
             # After position code is rewritten, each dot should have
             # its own bounding box.
-            half_binwidth = data["binwidth"].item(0) / 2
-
             def func(df: DataFrame) -> DataFrame:
                 y = nw.col("y")
                 return df.with_columns(
-                    ymin=y.min() - half_binwidth,
-                    ymax=y.max() + half_binwidth,
+                    ymin=(y - half_binwidth).min(),
+                    ymax=(y + half_binwidth).max(),
                 )
 
             data = frame.group_apply(data, "group", func)
@@ -219,7 +218,7 @@ class geom_dotplot(geom):
         ax_width, ax_height = bbox.width, bbox.height
 
         factor = (ax_width / ax_height) * np.ptp(ranges.y) / np.ptp(ranges.x)
-        size = data["binwidth"].item(0) * params["dotsize"]
+        size = frame.to_numpy(data["binwidth"]) * params["dotsize"]
         offsets = frame.to_numpy(data["stackpos"]) * params["stackratio"]
         x = frame.to_numpy(data["x"])
         y = frame.to_numpy(data["y"])
@@ -234,11 +233,10 @@ class geom_dotplot(geom):
         else:
             raise ValueError(f"Invalid valid value binaxis={binaxis}")
 
-        circles = []
-        for xy in zip(xpos, ypos):
-            patch = Ellipse(xy, width=width, height=height)
-            circles.append(patch)
-
+        circles = [
+            Ellipse((x, y), width=w, height=h)
+            for x, y, w, h in zip(xpos, ypos, width, height)
+        ]
         coll = PatchCollection(
             circles,
             edgecolors=color,
