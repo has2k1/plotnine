@@ -66,7 +66,12 @@ class _lim:
 
         # Numeric limits can name discrete levels in a factor mapping.
         for layer in plot.layers:
-            value = layer.mapping.get(self.aesthetic)
+            if self.aesthetic in layer.geom.aes_params:
+                continue
+            mapping = layer.mapping
+            if layer.inherit_aes:
+                mapping = mapping.inherit(plot.mapping)
+            value = mapping.get(self.aesthetic)
             if isinstance(value, str) and (
                 "factor(" in value or "Categorical(" in value
             ):

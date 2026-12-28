@@ -217,6 +217,26 @@ def test_generated_layers(make_frame: Callable) -> None:
     assert built.layout.panel_params[0].y.limits == (-1, 2.5)
 
 
+def test_factor_limits(make_frame: Callable) -> None:
+    from plotnine import geom_hline, scale_x_continuous, scale_x_discrete, xlim
+
+    df = make_frame({"k": [1, 2, 1], "y": [1, 2, 3]})
+    mapping = aes("factor(k)", "y")
+    p = ggplot(df, mapping)
+    for plot in (p + geom_point(), ggplot(df) + geom_point(mapping)):
+        built = (plot + xlim(1, 2)).build()
+        assert isinstance(built.scales.get_scales("x"), scale_x_discrete)
+        assert built.layers[0].data["x"].to_list() == [1, 2, 1]
+
+    for layer in (
+        geom_point(aes(x="k")),
+        geom_point(x=1),
+        geom_hline(yintercept=1, inherit_aes=False),
+    ):
+        built = (p + layer + xlim(1, 2)).build()
+        assert isinstance(built.scales.get_scales("x"), scale_x_continuous)
+
+
 def test_mixed_numeric_limits(make_frame: Callable) -> None:
     from plotnine import xlim
 
