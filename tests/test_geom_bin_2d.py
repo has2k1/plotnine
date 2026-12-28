@@ -70,3 +70,14 @@ def test_drop_zero_weight_cells() -> None:
     kept = (p + geom_bin_2d(breaks=breaks, drop=False)).layer_data()
     assert list(dropped["count"]) == [1]
     assert list(kept["count"]) == [0, 0, 0, 1]
+
+
+def test_density_per_unit_area() -> None:
+    df = pd.DataFrame({"x": [0.5, 2], "y": [0.5, 0.5], "w": [0, 0]})
+    p = ggplot(df, aes("x", "y"))
+    bins = geom_bin_2d(breaks=([0, 1, 3], [0, 1]), drop=False)
+    out = (p + bins).layer_data()
+    assert list(out["count"]) == [1, 1]
+    assert list(out["density"]) == [0.5, 0.25]
+    empty = (p + aes(weight="w") + bins).layer_data()
+    assert list(empty["density"]) == [0, 0]

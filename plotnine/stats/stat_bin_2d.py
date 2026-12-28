@@ -1,7 +1,6 @@
 import itertools
 import types
 
-import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
@@ -111,6 +110,9 @@ class stat_bin_2d(stat):
         cells = (xbins[valid].astype(int), ybins[valid].astype(int))
         table = np.zeros(shape)
         np.add.at(table, cells, weight[valid])
+        total = table.sum()
+        widths = np.diff(xbreaks)
+        heights = np.diff(ybreaks)
 
         # create rectangles
         rects = []
@@ -121,19 +123,24 @@ class stat_bin_2d(stat):
             cval = table[i, j]
             if drop and cval == 0:
                 continue
-            # xmin, xmax, ymin, ymax, count
+            area = widths[i] * heights[j]
+            density = cval / (total * area) if total else 0
             rects.append(
-                [xbreaks[i], xbreaks[i + 1], ybreaks[j], ybreaks[j + 1], cval]
+                [
+                    xbreaks[i],
+                    xbreaks[i + 1],
+                    ybreaks[j],
+                    ybreaks[j + 1],
+                    cval,
+                    density,
+                ]
             )
 
-        columns = ["xmin", "xmax", "ymin", "ymax", "count"]
+        columns = ["xmin", "xmax", "ymin", "ymax", "count", "density"]
         arr = np.array(rects, dtype=float).reshape(-1, len(columns))
-        new_data = frame.new(
+        return frame.new(
             {name: arr[:, i] for i, name in enumerate(columns)},
             backend=data.implementation,
-        )
-        return new_data.with_columns(
-            density=nw.col("count") / nw.col("count").sum()
         )
 
 
