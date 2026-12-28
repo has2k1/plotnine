@@ -246,3 +246,13 @@ def test_histodot_empty_bins(weight: int) -> None:
     assert out["count"].to_list() == [weight, 0]
     for column in ("density", "ncount", "ndensity"):
         assert out[column].to_list() == [int(weight > 0), 0]
+
+
+def test_automatic_y_bins() -> None:
+    from plotnine.exceptions import PlotnineWarning
+
+    data = pd.DataFrame({"x": [1] * 4, "y": [0, 1, 2, 100]})
+    p = ggplot(data, aes("x", "y")) + stat_bindot(binaxis="y", geom="point")
+    with pytest.warns(PlotnineWarning, match="bins=4"):
+        out = p.layer_data()
+    assert list(out["binwidth"]) == [25, 25]

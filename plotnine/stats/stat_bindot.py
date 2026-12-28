@@ -108,7 +108,11 @@ class stat_bindot(stat):
 
     def setup_params(self, data):
         params = self.params
-        if params["binaxis"] == "y":
+        binaxis = params["binaxis"]
+        if binaxis not in ("x", "y"):
+            raise ValueError(f"Unknown value {binaxis=}")
+
+        if binaxis == "y":
             self.DEFAULT_AES.pop("y", None)
 
         if (
@@ -116,7 +120,7 @@ class stat_bindot(stat):
             and params["binwidth"] is None
             and params["bins"] is None
         ):
-            bins = freedman_diaconis_bins(data["x"])
+            bins = freedman_diaconis_bins(data[binaxis])
             params["bins"] = bins
             warn(
                 f"'stat_bindot' is using '{bins=}'. "
@@ -131,9 +135,6 @@ class stat_bindot(stat):
             and params["binpositions"] == "all"
         ):
             binaxis = params["binaxis"]
-            if binaxis not in ("x", "y"):
-                raise ValueError(f"Unknown value {binaxis=}")
-
             newdata = densitybin(
                 x=data[binaxis],
                 weight=data["weight"] if "weight" in data.columns else None,
