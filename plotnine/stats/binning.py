@@ -290,6 +290,8 @@ def fuzzybreaks(
     srange = scale.final_limits
 
     if binwidth is None or np.isnan(binwidth):
+        if srange[0] == srange[1]:
+            return _adjust_breaks(srange[0] + np.array([-0.5, 0.5]), right)
         binwidth = (srange[1] - srange[0]) / bins
 
     if boundary is None or np.isnan(boundary):

@@ -163,3 +163,20 @@ def test_discrete_bins_ignore_tick_selection() -> None:
         ).layer_data()
         assert list(cells["count"]) == [1, 1, 1]
         assert list(summaries["y"]) == [1, 2, 3]
+
+
+def test_constant_coordinate_bins() -> None:
+    import pandas as pd
+
+    from plotnine import aes, ggplot, stat_bin_2d, stat_summary_bin
+
+    data = pd.DataFrame({"x": [1, 1, 1], "y": [1, 2, 3]})
+    p = ggplot(data, aes("x", "y"))
+    summary = (p + stat_summary_bin(fun_data="mean_se")).layer_data()
+    assert list(summary["x"]) == [1]
+    assert list(summary["y"]) == [2]
+    for axis, mapping in (("x", aes("x", "y")), ("y", aes("y", "x"))):
+        out = (p + stat_bin_2d(mapping)).layer_data()
+        assert sum(out["count"]) == 3
+        assert all(out[f"{axis}min"] < 1)
+        assert all(out[f"{axis}max"] > 1)
