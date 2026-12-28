@@ -275,6 +275,30 @@ def test_mavg_large_offset(pyarrow: bool, se: bool) -> None:
         )
 
 
+def test_mavg_intervals_across_batches() -> None:
+    from scipy.stats import t
+
+    # Two full batches and a partial one. Each window has a distinct spread.
+    window = 512
+    x = np.arange(1600)
+    y = x**2
+    p = ggplot(pd.DataFrame({"x": x, "y": y}), aes("x", "y")) + geom_smooth(
+        method="mavg", method_args={"window": window}, se=True
+    )
+    out = nw.from_native(p.layer_data())
+
+    ends = x[window:]
+    samples = [y[i - window + 1 : i + 1] for i in ends]
+    means = np.array([s.mean() for s in samples])
+    se = np.array([s.std(ddof=1) for s in samples])
+    lower, upper = t.interval(0.95, df=len(ends), loc=means, scale=se)
+    np.testing.assert_array_equal(out["x"], ends)
+    np.testing.assert_allclose(out["y"], means)
+    np.testing.assert_allclose(out["se"], se)
+    np.testing.assert_allclose(out["ymin"], lower)
+    np.testing.assert_allclose(out["ymax"], upper)
+
+
 def test_sorts_by_x():
     data = pd.DataFrame({"x": [5, 0, 1, 2, 3, 4], "y": range(6)})
     p = ggplot(data, aes("x", "y")) + geom_smooth(stat="identity")
