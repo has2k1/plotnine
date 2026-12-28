@@ -328,3 +328,38 @@ def test_mixed_backend_nullable_facet_keys() -> None:
     assert p.built.layout.layout["g"].to_list() == [k, k + 1, None]
     assert p.built.layers[0].data["PANEL"].to_list() == [1, 2]
     assert p.built.layers[1].data["PANEL"].to_list() == [1, 3]
+
+
+@pytest.mark.parametrize("axis", ["rows", "cols"])
+def test_grid_margins_follow_facet_order(axis: str) -> None:
+    points = pd.DataFrame({"a": ["A", "A"], "b": ["u", "v"], "x": [1, 2]})
+    facets = (
+        facet_grid(rows=["a", "b"], margins=True)
+        if axis == "rows"
+        else facet_grid(cols=["a", "b"], margins=True)
+    )
+    for columns in (["a", "b", "x"], ["b", "a", "x"]):
+        p = (
+            ggplot(points[columns], aes("x", "x"))
+            + geom_point()
+            + geom_point(data=points[["a", "x"]])
+            + facets
+        )
+        p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+        assert p.built.layout.layout.select("a", "b").rows() == [
+            ("A", "u"),
+            ("A", "v"),
+            ("A", "(all)"),
+            ("(all)", "(all)"),
+        ]
+        assert p.built.layers[0].data["PANEL"].to_list() == [1, 2, 3, 3, 4, 4]
+        assert p.built.layers[1].data["PANEL"].to_list() == [
+            1,
+            1,
+            2,
+            2,
+            3,
+            3,
+            4,
+            4,
+        ]

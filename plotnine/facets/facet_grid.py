@@ -270,14 +270,15 @@ class facet_grid(facet):
 
         vars = (*self.rows, *self.cols)
         margin_vars: tuple[list[str], list[str]] = (
-            [c for c in data.columns if c in self.rows],
-            [c for c in data.columns if c in self.cols],
+            [c for c in self.rows if c in data.columns],
+            [c for c in self.cols if c in data.columns],
         )
         data = add_margins(
             data, margin_vars, self.margins, self._layer_categories
         )
 
         facet_vals = eval_facet_vars(data, vars, self.environment)
+        partial = len(facet_vals.columns) < len(vars)
         data, facet_vals = add_missing_facets(data, layout, vars, facet_vals)
 
         # assign each point to a panel
@@ -286,6 +287,12 @@ class facet_grid(facet):
                 facet_vals, frame.to_backend(layout, data.implementation), vars
             )
             panel = match(keys["x"], keys["y"], start=1)
+            if partial and self.margins:
+                # Expanding missing facets can pair an outer margin with
+                # an inner level that has no panel in the grid.
+                valid = np.flatnonzero(panel > 0)
+                data = frame.take(data, valid)
+                panel = panel[valid]
         else:
             # Special case of no facetting
             panel = 1
