@@ -4,8 +4,6 @@ import typing
 from contextlib import suppress
 from warnings import warn
 
-import numpy as np
-
 from . import _frame as frame
 from ._utils import array_kind
 from ._utils.registry import Registry
@@ -15,9 +13,8 @@ from .facets.facet_grid import parse_grid_facets_old
 from .facets.facet_wrap import parse_wrap_facets_old
 from .ggplot import ggplot
 from .labels import labs
-from .mapping._expression import eval_string
 from .mapping.aes import ALL_AESTHETICS, SCALED_AESTHETICS, aes
-from .mapping.evaluation import EVAL_ENVIRONMENT
+from .mapping.evaluation import evaluate
 from .scales import lims, scale_x_log10, scale_y_log10
 from .themes import theme
 
@@ -25,14 +22,16 @@ if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
     from typing import Any, Literal
 
+    import narwhals as nw
+
     from plotnine.typing import DataLike
 
 __all__ = ("qplot",)
 
 
 def qplot(
-    x: str | Iterable[Any] | range | None = None,
-    y: str | Iterable[Any] | range | None = None,
+    x: str | nw.Expr | Iterable[Any] | range | None = None,
+    y: str | nw.Expr | Iterable[Any] | range | None = None,
     data: DataLike | None = None,
     facets: str = "",
     margins: bool | Sequence[str] = False,
@@ -47,7 +46,7 @@ def qplot(
     **kwargs: Any,
 ) -> ggplot:
     """
-    Quick plot
+    Create a plot from values or aesthetic mappings
 
     Parameters
     ----------
@@ -60,9 +59,10 @@ def qplot(
         will create one, extracting arrays from the
         current environment.
     geom :
-        *geom(s)* to do the drawing. If `auto`, defaults
-        to 'point' if `x` and `y` are specified or
-        'histogram' if only `x` is specified.
+        Choose the geom or use `"auto"` to draw points for paired
+        `x` and `y` values. With only `x`, draw a bar chart for discrete
+        values and a histogram for continuous values. Column names and
+        expressions follow the same rules as in `aes`.
     facets :
         Facets
     margins :
@@ -139,19 +139,8 @@ def qplot(
         if "sample" in aesthetics:
             geom = replace_auto(geom, "qq")
         elif y is None:
-            # If x is discrete we choose geom_bar &
-            # geom_histogram otherwise. But we need to
-            # evaluate the mapping to find out the dtype
-            env = environment.with_outer_namespace(EVAL_ENVIRONMENT)
-
-            if isinstance(aesthetics["x"], str):
-                x = eval_string(
-                    aesthetics["x"], frame.normalise(data), env, "x"
-                )
-            elif not hasattr(aesthetics["x"], "dtype"):
-                x = np.asarray(aesthetics["x"])
-
-            name = "bar" if array_kind.discrete(x) else "histogram"
+            values = evaluate({"x": x}, frame.normalise(data), environment)
+            name = "bar" if array_kind.discrete(values["x"]) else "histogram"
             geom = replace_auto(geom, name)
         else:
             if x is None:
@@ -217,11 +206,10 @@ def qplot(
         with suppress(AttributeError):
             labels[ae] = kwargs[ae].name
 
-    with suppress(AttributeError):
-        labels["x"] = xlab if xlab is not None else x.name  # type: ignore
-
-    with suppress(AttributeError):
-        labels["y"] = ylab if ylab is not None else y.name  # type: ignore
+    if xlab is not None:
+        labels["x"] = xlab
+    if ylab is not None:
+        labels["y"] = ylab
 
     if main is not None:
         labels["title"] = main

@@ -1,10 +1,11 @@
 from typing import Any
 
+import narwhals as nw
 import numpy as np
 import pandas as pd
 import pytest
 
-from plotnine import qplot
+from plotnine import geom_bar, geom_histogram, qplot
 from plotnine.exceptions import PlotnineWarning
 
 
@@ -33,6 +34,29 @@ def test_onlyx():
     p = qplot(x="np.arange(5)")
     with pytest.warns(PlotnineWarning):
         assert p == "onlyx"
+
+
+@pytest.mark.parametrize(
+    "x, geom",
+    [
+        ("vehicle speed", geom_histogram),
+        ("speed * 2", geom_histogram),
+        (nw.col("vehicle speed"), geom_histogram),
+        (nw.col("vehicle speed") * 2, geom_histogram),
+        (nw.col("type"), geom_bar),
+    ],
+)
+def test_auto_geom_from_mapping(x: str | nw.Expr, geom: type) -> None:
+    data = pd.DataFrame(
+        {
+            "vehicle speed": [12, 23, 34],
+            "speed": [1, 2, 3],
+            "type": ["a", "b", "b"],
+        }
+    )
+    p = qplot(x, data=data, bins=3)
+    assert type(p.layers[0].geom) is geom
+    assert sum(p.layer_data()["count"]) == 3
 
 
 def test_auto_geom_callback_error() -> None:
