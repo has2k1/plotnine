@@ -2,7 +2,7 @@ import narwhals as nw
 import pandas as pd
 import pytest
 
-from plotnine import aes, geom_dotplot, ggplot, stage, stat_bindot
+from plotnine import aes, geom_dotplot, ggplot, stat_bindot
 
 data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
 
@@ -59,8 +59,7 @@ def test_binaxis_y_binpositions_all():
             "y": [4, 1, 3, 2, 4, 3, 4, 2, 3, 4],
         }
     )
-    # Keep the bin centers in y instead of the default count
-    p = ggplot(data, aes("g", stage("y", after_stat="y"))) + stat_bindot(
+    p = ggplot(data, aes("g", "y")) + stat_bindot(
         binaxis="y",
         binpositions="all",
         binwidth=1,
@@ -165,7 +164,10 @@ def test_histodot_y_breaks() -> None:
         + scale_y_log10()
     )
     out = nw.from_native(p.layer_data())
-    assert out.select("binwidth", "count").rows() == [(1, 1), (2, 1)]
+    assert out.select("y", "binwidth", "count").rows() == [
+        (0.5, 1, 1),
+        (2, 2, 1),
+    ]
 
 
 def test_tied_weights_across_groups() -> None:

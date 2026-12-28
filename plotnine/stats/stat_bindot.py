@@ -108,6 +108,8 @@ class stat_bindot(stat):
 
     def setup_params(self, data):
         params = self.params
+        if params["binaxis"] == "y":
+            self.DEFAULT_AES.pop("y", None)
 
         if (
             params["breaks"] is None
