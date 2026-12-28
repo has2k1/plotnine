@@ -202,3 +202,11 @@ def test_zero_weight_bins() -> None:
     )
     assert len(dropped.layer_data()) == 0
     assert list(kept.layer_data()["y"]) == [0]
+
+
+def test_zero_weight_y_dots() -> None:
+    data = pd.DataFrame({"x": [1, 1], "y": [0.5, 1.5], "w": [0, 0]})
+    p = ggplot(data, aes("x", "y", weight="w")) + geom_dotplot(
+        binaxis="y", binwidth=1
+    )
+    assert not p.draw().axes[0].collections

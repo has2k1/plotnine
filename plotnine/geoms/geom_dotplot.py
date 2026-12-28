@@ -131,6 +131,9 @@ class geom_dotplot(geom):
         counts = data["count"].to_list()
         idx = [i for i, c in enumerate(counts) for j in range(int(c))]
         data = frame.take(data, idx)
+        if not len(data):
+            return data
+
         # Next part will set the position of each dot within each stack
         # If stackgroups=TRUE, split only on x (or y) and panel;
         # if not stacking, also split by group
