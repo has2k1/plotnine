@@ -75,16 +75,16 @@ class position_dodge2(position_dodge):
             params["n"] = None
             return params
 
-        data = remove_missing(data, na_rm=True, vars=("x", "xmin", "xmax"))
-        if "x" in data.columns:
-            params["n"] = max_count(data, ["PANEL", "x"])
-        else:
-            # interval geoms
+        if "xmin" in data.columns and "xmax" in data.columns:
+            data = remove_missing(data, na_rm=True, vars=("xmin", "xmax"))
             counts = (
                 np.bincount(find_x_overlaps(gdf)).max()
                 for _, gdf in frame.group_split(data, "PANEL")
             )
             params["n"] = max(counts, default=0)
+        else:
+            data = remove_missing(data, na_rm=True, vars=("x",))
+            params["n"] = max_count(data, ["PANEL", "x"])
         return params
 
     @classmethod

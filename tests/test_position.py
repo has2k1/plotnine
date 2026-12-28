@@ -348,3 +348,17 @@ def test_dodge2_censored_points() -> None:
     points = fig.axes[0].collections[0].get_offsets()
     np.testing.assert_allclose(np.asarray(points), [[1, 1]])
     assert not fig.axes[1].collections
+
+
+def test_dodge2_preserves_overlapping_bar_widths() -> None:
+    df = pd.DataFrame({"x": [1, 1.5], "g": ["a", "b"]})
+    p = ggplot(df, aes(group="g"))
+    dodge = position_dodge2(preserve="single", padding=0)
+    bars = p + geom_col(aes("x", y=1), width=1, position=dodge)
+    rects = p + geom_rect(
+        aes(xmin="x - 0.5", xmax="x + 0.5", ymin=0, ymax=1), position=dodge
+    )
+    for plot in (bars, rects):
+        out = plot.layer_data()
+        np.testing.assert_allclose(out["x"], [1, 1.5])
+        np.testing.assert_allclose(out["xmax"] - out["xmin"], 0.5)
