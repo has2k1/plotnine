@@ -70,8 +70,9 @@ class stat_density_2d(stat):
         statsmodels.
     kde_params :
         Keyword arguments for the density estimator. For the default
-        estimator, `bw` can be `"normal_reference"` or a bandwidth
-        for each variable.
+        estimator and continuous variables, `bw` can be
+        `"normal_reference"`, a shared bandwidth or one bandwidth
+        per variable. Bandwidths must be finite and positive.
 
     See Also
     --------

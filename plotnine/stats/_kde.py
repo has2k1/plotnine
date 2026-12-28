@@ -210,7 +210,7 @@ class KDEUnivariate:
 def kde_multivariate(
     data: FloatArray,
     data_predict: FloatArray,
-    bw: str | FloatArrayLike = "normal_reference",
+    bw: str | float | FloatArrayLike = "normal_reference",
     var_type: str | None = None,
 ) -> FloatArray:
     """
@@ -225,8 +225,9 @@ def kde_multivariate(
         Data points at which the density will be estimated. It has
         `m x p` dimensions, representing m points and p variables.
     bw :
-        Bandwidth for each variable, or "normal_reference" for the
-        normal reference rule of thumb.
+        A shared bandwidth, one bandwidth per variable or
+        `"normal_reference"` for the normal reference rule of thumb.
+        Bandwidths must be finite and positive.
     var_type :
         The type of each variable. Only continuous ("c") variables
         are supported.
@@ -247,7 +248,9 @@ def kde_multivariate(
         if bw != "normal_reference":
             raise ValueError(f"Bandwidth {bw!r} is not supported.")
         bw = 1.06 * np.std(data, axis=0) * nobs ** (-1.0 / (4 + k_vars))
-    bw = np.asarray(bw, dtype=float)
+    bw = np.broadcast_to(np.asarray(bw, dtype=float), (k_vars,))
+    if not (np.isfinite(bw) & (bw > 0)).all():
+        raise ValueError("Bandwidths must be finite and positive.")
 
     # Evaluate in chunks to limit the memory used
     chunk_size = max(1, 2**22 // max(1, nobs * k_vars))

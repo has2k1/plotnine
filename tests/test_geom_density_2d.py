@@ -119,6 +119,21 @@ def test_density_uses_complete_pairs(last_y: float) -> None:
     np.testing.assert_allclose(grid["count"], 3 * expected["density"])
 
 
+def test_shared_bandwidth() -> None:
+    def density(bw: float | list[float]) -> np.ndarray:
+        p = p0 + stat_density_2d(
+            geom="point", contour=False, n=4, kde_params={"bw": bw}
+        )
+        return np.asarray(p.layer_data()["density"])
+
+    expected = density([0.5, 0.5])
+    np.testing.assert_allclose(density(0.5), expected)
+    np.testing.assert_allclose(density([0.5]), expected)
+    for bw in (0, -1, np.nan, np.inf):
+        with pytest.raises(ValueError, match="finite and positive"):
+            density([0.5, bw])
+
+
 def test_contoured_density_excludes_grid_variables():
     p = p0 + geom_density_2d()
     data = p.layer_data(0)
