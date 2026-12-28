@@ -185,7 +185,7 @@ class geom_dotplot(geom):
                     ymax=(y + half_binwidth).max(),
                 )
 
-            data = frame.group_apply(data, "group", func)
+            data = frame.group_apply(data, ["PANEL", "group"], func)
             x, width = nw.col("x"), nw.col("width")
             data = data.with_columns(
                 xmin=x + width * stackaxismin,

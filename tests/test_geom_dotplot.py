@@ -287,3 +287,16 @@ def test_censored_y_dots() -> None:
         warnings.simplefilter("error", PlotnineWarning)
         dots = geom_dotplot(binaxis="y", binwidth=1, na_rm=True)
         assert len((p + dots).layer_data()) == 0
+
+
+def test_free_y_dot_limits() -> None:
+    from plotnine import facet_wrap
+
+    df = pd.DataFrame({"x": [1, 1], "y": [0, 100], "f": ["a", "b"]})
+    p = (
+        ggplot(df, aes("x", "y"))
+        + geom_dotplot(binaxis="y", binwidth=1)
+        + facet_wrap("f", scales="free_y")
+    )
+    panels = p.build().layout.panel_params
+    assert [panel.y.limits for panel in panels] == [(-0.5, 0.5), (99.5, 100.5)]
