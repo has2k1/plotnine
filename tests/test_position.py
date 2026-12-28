@@ -290,7 +290,7 @@ def test_dodge_width_per_row(order: list[int], as_array: bool) -> None:
     data = pd.DataFrame(
         {"x": 1, "g": [1, 2, 1, 2], "f": ["a", "a", "b", "b"]}
     ).iloc[order]
-    width = np.array([0.8, 0.8, 0.4, 0.4])[order]
+    width = np.array([0.8, 0.4, 0.6, 0.6])[order]
     if not as_array:
         width = width.tolist()
     p = (
@@ -299,8 +299,8 @@ def test_dodge_width_per_row(order: list[int], as_array: bool) -> None:
         + facet_wrap("f")
     )
     out = p.layer_data()
-    np.testing.assert_allclose(out["x"], [1.2, 0.8, 1.1, 0.9])
-    np.testing.assert_allclose(out["xmax"] - out["xmin"], [0.4, 0.4, 0.2, 0.2])
+    np.testing.assert_allclose(out["x"], [1.1, 0.8, 1.15, 0.85])
+    np.testing.assert_allclose(out["xmax"] - out["xmin"], [0.4, 0.4, 0.3, 0.3])
 
 
 @pytest.mark.parametrize("preserve", ["single", "total"])

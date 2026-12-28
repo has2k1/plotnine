@@ -183,7 +183,7 @@ class position(ABC, metaclass=Register):
 
         Uses Strategy
         """
-        xminmax = ["xmin", "xmax"]
+        key = "xmin" if "xmin" in data.columns else "x"
         data, width = cls._collide_setup(data, params)
         if params.get("width") is None:
             params["width"] = width
@@ -192,19 +192,20 @@ class position(ABC, metaclass=Register):
         # preserve existing ordering. The default stacking order reverses
         # the group in order to match the legend order.
         if params and "reverse" in params and params["reverse"]:
-            data = frame.sort(data, ["xmin", "group"])
+            data = frame.sort(data, [key, "group"])
         else:
-            data = frame.sort(
-                data, ["xmin", "group"], descending=[False, True]
-            )
+            data = frame.sort(data, [key, "group"], descending=[False, True])
 
-        # Check for overlap
-        intervals = (
-            data.select(xminmax)
-            .unique(maintain_order=True)
-            .to_numpy()
-            .flatten()
-        )
+        # Different widths at the same x occupy one interval for the
+        # overlap check. Each row keeps its own width for dodging.
+        if key == "x" and DODGE_WIDTH in data.columns:
+            bounds = data.select(
+                nw.col("xmin").min().over("x"),
+                nw.col("xmax").max().over("x"),
+            )
+        else:
+            bounds = data.select("xmin", "xmax")
+        intervals = bounds.unique(maintain_order=True).to_numpy().flatten()
         intervals = intervals[~np.isnan(intervals)]
 
         if len(np.unique(intervals)) > 1 and any(
@@ -214,10 +215,10 @@ class position(ABC, metaclass=Register):
             warn(msg.format(cls.__name__), PlotnineWarning)
 
         if "ymax" in data.columns:
-            data = frame.group_apply(data, "xmin", cls.strategy, params)
+            data = frame.group_apply(data, key, cls.strategy, params)
         elif "y" in data.columns:
             data = data.with_columns(ymax=nw.col("y"))
-            data = frame.group_apply(data, "xmin", cls.strategy, params)
+            data = frame.group_apply(data, key, cls.strategy, params)
             data = data.with_columns(y=nw.col("ymax"))
         else:
             raise PlotnineError("Neither y nor ymax defined")
