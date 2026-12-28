@@ -216,9 +216,8 @@ def categorical(
         available on the destination backend or the sorted distinct
         non-missing values.
     ordered :
-        Whether pandas should treat the levels as ordinal. The default
-        is nominal. Other backends use the order supported by their
-        storage format.
+        Whether pandas and PyArrow treat the levels as ordinal. Other
+        backends use the order supported by their storage format.
     name :
         Column name. The default is an empty string.
     backend :
@@ -228,9 +227,9 @@ def categorical(
     -------
     :
         A Narwhals series on `backend`. Pandas keeps the original keys.
-        Other backends store distinct string labels in an enum where
-        supported, or in a categorical column that may omit unused
-        levels and change their order.
+        PyArrow preserves all levels in a dictionary. Other backends
+        store distinct labels in an enum where supported, or in a
+        categorical column that may omit unused levels.
     """
     if isinstance(values, nw.Series) and values.implementation != backend:
         values = values.to_list()
@@ -257,6 +256,18 @@ def categorical(
         values = values.tolist()
 
     str_categories = _category_labels(categories)
+    if backend == Implementation.PYARROW:
+        import pyarrow as pa
+
+        # Dictionary encoding by appearance would lose the declared order.
+        codes = {v: i for i, v in enumerate(categories)}
+        indices = pa.array([codes.get(v) for v in values], type=pa.int32())
+        dictionary = pa.array(str_categories, type=pa.string())
+        array = pa.DictionaryArray.from_arrays(
+            indices, dictionary, ordered=ordered
+        )
+        return nw.new_series(name, array, backend=backend)
+
     lookup = dict(zip(categories, str_categories))
     str_values = [
         lookup.get(v) if v is not None and v == v else None  # noqa: PLR0124
@@ -266,7 +277,6 @@ def categorical(
     try:
         s = s.cast(nw.Enum(str_categories))
     except NotImplementedError:
-        # Arrow dictionaries can lose the declared level order.
         return s.cast(nw.Categorical)
 
     return s

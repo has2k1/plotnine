@@ -129,3 +129,21 @@ def test_rotated_grid_draws_complete_contours():
     )
     p = ggplot(data, aes("rx", "ry", z="density")) + geom_contour()
     assert p == "rotated_grid"
+
+
+def test_filled_contour_palette_across_backends() -> None:
+    import polars as pl
+    import pyarrow as pa
+
+    from plotnine import scale_fill_ordinal
+
+    x, y = np.indices((4, 4)).reshape(2, -1)
+    grid = {"x": x, "y": y, "z": x + y}
+    for data in (pd.DataFrame(grid), pl.DataFrame(grid), pa.table(grid)):
+        p = ggplot(data, aes("x", "y", z="z")) + geom_contour_filled(
+            breaks=[0, 2, 4, 6]
+        )
+        built = p.build()
+        assert isinstance(built.scales.get_scales("fill"), scale_fill_ordinal)
+        fills = built.layers[0].data["fill"].to_list()
+        assert list(dict.fromkeys(fills)) == ["#440154", "#21918c", "#fde725"]
