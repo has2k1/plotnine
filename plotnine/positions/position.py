@@ -38,6 +38,10 @@ class position(ABC, metaclass=Register):
     def __init__(self):
         self.params = {}
 
+    def _attach_row_params(self, data: DataFrame) -> DataFrame:
+        """Attach per-row parameters before the layer sorts rows by panel"""
+        return data
+
     def setup_params(self, data: DataFrame) -> dict[str, Any]:
         """
         Verify, modify & return a copy of the params.

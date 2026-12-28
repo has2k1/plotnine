@@ -46,6 +46,13 @@ class position_dodge(position):
             "preserve": preserve,
         }
 
+    def _attach_row_params(self, data: DataFrame) -> DataFrame:
+        """Keep each dodge width with its input row across panel sorting"""
+        width = self.params["width"]
+        if is_list_like(width) and len(width) == len(data):
+            return frame.assign(data, **{DODGE_WIDTH: width})
+        return data
+
     def setup_data(self, data, params):
         # # e.g. geom_segment should be dodgeable
         if "x" in data.columns and "xend" in data.columns:
@@ -128,9 +135,10 @@ class position_dodge(position):
     def compute_layer(
         cls, data: DataFrame, params: dict[str, Any], layout: Layout
     ) -> DataFrame:
-        # A width for each row of the data
         if is_list_like(params["width"]):
-            data = frame.assign(data, **{DODGE_WIDTH: params["width"]})
+            # Widths may instead describe the rows produced by a statistic.
+            if DODGE_WIDTH not in data.columns:
+                data = frame.assign(data, **{DODGE_WIDTH: params["width"]})
             return (
                 super().compute_layer(data, params, layout).drop(DODGE_WIDTH)
             )

@@ -284,11 +284,15 @@ def test_dodge_empty_data():
     p.draw_test()
 
 
-@pytest.mark.parametrize(
-    "width", [[0.8, 0.8, 0.4, 0.4], np.array([0.8, 0.8, 0.4, 0.4])]
-)
-def test_dodge_width_per_row(width: list[float] | np.ndarray) -> None:
-    data = pd.DataFrame({"x": 1, "g": [1, 2, 1, 2], "f": ["a", "a", "b", "b"]})
+@pytest.mark.parametrize("order", [[0, 1, 2, 3], [0, 2, 1, 3]])
+@pytest.mark.parametrize("as_array", [False, True])
+def test_dodge_width_per_row(order: list[int], as_array: bool) -> None:
+    data = pd.DataFrame(
+        {"x": 1, "g": [1, 2, 1, 2], "f": ["a", "a", "b", "b"]}
+    ).iloc[order]
+    width = np.array([0.8, 0.8, 0.4, 0.4])[order]
+    if not as_array:
+        width = width.tolist()
     p = (
         ggplot(data, aes("x", "g", group="g"))
         + geom_point(position=position_dodge(width=width))

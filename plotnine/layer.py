@@ -343,6 +343,7 @@ class layer:
         no_data = len(data) == 0 and len(evaluated.frame) > 0
         panel = 1 if no_data else data["PANEL"]
         grouped = add_group(frame.assign(evaluated.frame, PANEL=panel))
+        grouped = self.position._attach_row_params(grouped)
         evaluated.set_frame(frame.sort(grouped, "PANEL"), replaced=["group"])
 
     def compute_statistic(self, layout: Layout):
