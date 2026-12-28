@@ -114,3 +114,28 @@ def test_guide_title_falls_back_to_a_layers_own_mapping():
 
     ((_, g),) = p.guides._lookup.values()
     assert g.title == "x"
+
+
+def test_colour_bar_without_an_inferred_title() -> None:
+    import narwhals as nw
+    import pytest
+
+    from plotnine import labs
+    from plotnine.exceptions import PlotnineWarning
+
+    points = pd.DataFrame({"x": [1, 2, 3], "y": [1, 1, 2]})
+    p = (
+        ggplot(points, aes("x", "y", color=nw.col("x") - nw.col("y")))
+        + geom_point()
+    )
+    labelled = p + labs(color="Difference")
+
+    with pytest.warns(PlotnineWarning, match="Cannot generate legend"):
+        p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+    ((_, guide),) = p.guides._lookup.values()
+    assert guide.theme.targets.legend_title is None
+
+    labelled.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+    ((_, guide),) = labelled.guides._lookup.values()
+    title = guide.theme.targets.legend_title
+    assert title is not None and title.get_text() == "Difference"

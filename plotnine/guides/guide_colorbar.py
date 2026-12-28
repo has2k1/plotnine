@@ -97,8 +97,6 @@ class guide_colorbar(guide):
         return resolved
 
     def train(self, scale: scale, aesthetic=None):
-        self.title = cast("str", self.title)
-
         if not isinstance(scale, scale_continuous):
             warn("colorbar guide needs continuous scales", PlotnineWarning)
             return None
@@ -137,7 +135,7 @@ class guide_colorbar(guide):
         labels = " ".join(str(x) for x in self.key["label"])
         info = "\n".join(
             [
-                self.title,
+                self.title or "",
                 labels,
                 " ".join(self.bar["color"].to_list()),
                 self.__class__.__name__,
@@ -253,12 +251,6 @@ class guide_colorbar(guide):
 
         auxbox = DPICorAuxTransformBox(IdentityTransform())
 
-        # title
-        title = cast("str", self.title)
-        props = {"ha": elements.title.ha, "va": elements.title.va}
-        title_box = TextArea(title, textprops=props)
-        targets.legend_title = title_box._text  # type: ignore
-
         # labels
         if not self.elements.text.is_blank:
             texts = add_labels(
@@ -290,9 +282,12 @@ class guide_colorbar(guide):
         }
         packer, slc = lookup[elements.title_position]
 
-        if elements.title.is_blank:
+        if self.title is None or elements.title.is_blank:
             children: list[Artist] = [auxbox]
         else:
+            props = {"ha": elements.title.ha, "va": elements.title.va}
+            title_box = TextArea(self.title, textprops=props)
+            targets.legend_title = title_box._text  # type: ignore
             children = [title_box, auxbox][slc]
 
         box = packer(
