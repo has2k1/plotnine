@@ -129,3 +129,15 @@ def test_expression_colour_label() -> None:
     ((_, guide),) = p.guides._lookup.values()
     assert guide.title == "z"
     assert (p.labels.x, p.labels.y, p.labels.title) == ("X", "Y", "Points")
+
+
+def test_y_mapping_without_x() -> None:
+    data = pd.DataFrame({"speed": [30, 40, 50]})
+    for y in ("speed", nw.col("speed")):
+        p = qplot(y=y, data=data)
+        p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+        assert p.built.layers[0].data["x"].to_list() == [0, 1, 2]
+        assert p.labels.y == "speed"
+
+    p = qplot(y=data.speed, xlab="Index", ylab="Speed")
+    assert (p.labels.x, p.labels.y) == ("Index", "Speed")

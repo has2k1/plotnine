@@ -144,14 +144,10 @@ def qplot(
             geom = replace_auto(geom, name)
         else:
             if x is None:
-                if isinstance(aesthetics["y"], typing.Sized):
-                    aesthetics["x"] = range(len(aesthetics["y"]))
+                values = evaluate({"y": y}, frame.normalise(data), environment)
+                aesthetics["x"] = range(len(values))
+                if xlab is None:
                     xlab = "range(len(y))"
-                    ylab = "y"
-                else:
-                    # We could solve the issue in layer.compute_aesthetics
-                    # but it is not worth the extra complexity
-                    raise PlotnineError("Cannot infer how long x should be.")
             geom = replace_auto(geom, "point")
 
     p: ggplot = ggplot(data, aes(**aesthetics))
@@ -204,6 +200,8 @@ def qplot(
         labels["x"] = xlab
     if ylab is not None:
         labels["y"] = ylab
+    elif x is None and "x" in aesthetics and isinstance(y, typing.Sized):
+        labels["y"] = p.mapping.labels.y or "y"
 
     if main is not None:
         labels["title"] = main
