@@ -37,3 +37,23 @@ def test_scale_transformed_breaks():
     out2 = nw.from_native((p + scale_x_log10()).layer_data())
     np.testing.assert_allclose(out1["xmax"], [50, 500])
     np.testing.assert_allclose(out2["xmax"], np.log10([50, 500]))
+
+
+def test_unequal_breaks_across_groups() -> None:
+    data = pd.DataFrame(
+        {"x": [1, -1, 1], "y": [0.5] * 3, "g": ["a", "b", "b"]}
+    )
+    p = ggplot(data, aes("x", "y", group="g")) + geom_bin_2d(
+        breaks=([0, 2, 10], [0, 1])
+    )
+    out = nw.from_native(p.layer_data())
+    np.testing.assert_array_equal(out["xmin"], [0, 0])
+    np.testing.assert_array_equal(out["xmax"], [2, 2])
+    np.testing.assert_array_equal(out["count"], [1, 1])
+
+
+def test_single_bin() -> None:
+    data = pd.DataFrame({"x": [0.5], "y": [0.5]})
+    p = ggplot(data, aes("x", "y")) + geom_bin_2d(breaks=[0, 1])
+    out = nw.from_native(p.layer_data())
+    assert out.select("xmin", "xmax", "ymin", "ymax").rows() == [(0, 1, 0, 1)]

@@ -72,7 +72,15 @@ class stat_bin_2d(stat):
     def setup_params(self, data):
         params = self.params
         params["bins"] = dual_param(params["bins"])
-        params["breaks"] = dual_param(params["breaks"])
+        breaks = params["breaks"]
+        # Two edges describe a single bin on both axes.
+        if (
+            not is_scalar(breaks)
+            and len(breaks) == 2
+            and all(v is not None and is_scalar(v) for v in breaks)
+        ):
+            breaks = (breaks, breaks)
+        params["breaks"] = dual_param(breaks)
         params["binwidth"] = dual_param(params["binwidth"])
 
     def compute_group(self, data, scales):
@@ -86,15 +94,6 @@ class stat_bin_2d(stat):
         else:
             weight = np.ones(len(data))
 
-        # The bins will be over the dimension(full size) of the
-        # trained x and y scales
-        range_x = scales.x.dimension()
-        range_y = scales.y.dimension()
-
-        # Trick cut into creating cuts over the range of the scale
-        x = np.append(frame.to_numpy(data["x"]), range_x)
-        y = np.append(frame.to_numpy(data["y"]), range_y)
-
         # create the cutting parameters
         xbreaks = fuzzybreaks(
             scales.x, breaks=breaks.x, binwidth=binwidth.x, bins=bins.x
@@ -103,14 +102,8 @@ class stat_bin_2d(stat):
             scales.y, breaks.y, binwidth=binwidth.y, bins=bins.y
         )
 
-        # Remove the spurious points
-        xbins = cut(x, xbreaks, right=True)[:-2]
-        ybins = cut(y, ybreaks, right=True)[:-2]
-
-        # Because we are graphing, we want to see equal breaks
-        # The original breaks have an extra room to the left
-        ybreaks[0] -= np.diff(np.diff(ybreaks))[0]
-        xbreaks[0] -= np.diff(np.diff(xbreaks))[0]
+        xbins = cut(frame.to_numpy(data["x"]), xbreaks)
+        ybins = cut(frame.to_numpy(data["y"]), ybreaks)
 
         # A weighted frequency table, with a cell for every bin
         shape = (len(xbreaks) - 1, len(ybreaks) - 1)
