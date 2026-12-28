@@ -580,8 +580,6 @@ def test_missing_panel_shared_across_layers(make_frame: Callable) -> None:
 @pytest.mark.parametrize("drop", [True, False])
 @pytest.mark.parametrize("grid", [True, False])
 def test_pyarrow_factor_panels(grid: bool, drop: bool) -> None:
-    from plotnine.mapping._eval_environment import factor  # noqa: F401
-
     df = pa.table({"g": ["a", "b", "c", None], "x": [1, 2, 3, 4]})
     expr = "factor(g, categories=['b', 'a', 'c', 'd'], ordered=True)"
     facet = (
@@ -594,3 +592,11 @@ def test_pyarrow_factor_panels(grid: bool, drop: bool) -> None:
     assert built.layout.layout[expr].to_list() == [*levels, None]
     panels = built.layers[0].data.sort("x")["PANEL"].to_list()
     assert panels == [2, 1, 3, 4 if drop else 5]
+
+
+def test_facet_expression_helpers(make_frame: Callable) -> None:
+    df = make_frame({"g": ["a", "b", "a"], "y": [1, 1, 2]})
+    for expr in ("factor(g, categories=['b', 'a'])", "reorder(g, y)"):
+        p = ggplot(df, aes("y", "y")) + geom_point() + facet_wrap(expr)
+        p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+        assert p.built.layout.layout[expr].to_list() == ["b", "a"]

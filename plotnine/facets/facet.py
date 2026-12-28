@@ -14,6 +14,7 @@ from .._utils import cross_join, match
 from ..exceptions import PlotnineError
 from ..mapping._eval_environment import Categorical, Categories
 from ..mapping._expression import eval_string
+from ..mapping.evaluation import EVAL_ENVIRONMENT
 from ..scales.scales import Scales
 from .strips import Strips
 
@@ -620,7 +621,7 @@ def eval_facet_vars(
     def I(value: Any) -> Any:
         return value
 
-    env = env.with_outer_namespace({"I": I})
+    env = env.with_outer_namespace({**EVAL_ENVIRONMENT, "I": I})
     facet_vals = {}
 
     for name in vars:
