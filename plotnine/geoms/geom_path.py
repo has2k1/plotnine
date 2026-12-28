@@ -9,7 +9,7 @@ import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
-from .._utils import SIZE_FACTOR, make_line_segments, to_rgba
+from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .geom import geom
@@ -490,18 +490,10 @@ def _draw_segments(data: DataFrame, ax: Axes, params: dict[str, Any]) -> None:
     linewidths = frame.to_numpy(data["linewidth"])
     linetypes = data["linetype"].to_list()
 
-    # All we do is line-up all the points in a group
-    # into segments, all in a single list.
-    # Along the way the other parameters are put in
-    # sequences accordingly
-    indices: list[int] = []  # for attributes of starting point of each segment
-    _segments = []
-    for g in np.unique(group):
-        idx = np.flatnonzero(group == g)
-        indices.extend(idx[:-1])  # One line from two points
-        _segments.append(make_line_segments(x[idx], y[idx], ispath=True))
-
-    segments = np.vstack(_segments).tolist()
+    # Each path is contiguous. Its last point starts no segment.
+    indices = np.flatnonzero(group[:-1] == group[1:])
+    points = np.column_stack((x, y))
+    segments = [points[i : i + 2] for i in indices]
 
     edgecolor = color if color is None else [color[i] for i in indices]
     linewidth = linewidths[indices]

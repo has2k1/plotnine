@@ -2,6 +2,7 @@ import narwhals as nw
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.colors import to_rgba
 
 from plotnine import (
     aes,
@@ -13,6 +14,7 @@ from plotnine import (
     geom_point,
     geom_step,
     ggplot,
+    scale_color_identity,
     stat_ecdf,
     ylim,
 )
@@ -131,20 +133,28 @@ def test_no_missing_values():
     assert p == "no_missing_values"
 
 
-def test_groups_less_that_two_points():
+def test_path_segments_with_singleton_group() -> None:
     data = pd.DataFrame(
         {
             "A": [1, 2, 3, 4, 5],
-            "B": [0, 0, 1, 2, 2],
+            "B": [0, 2, 1, 0, 2],
             "C": [1, 2, 3, 4, 5],
-            "D": [1, 2, 3, 4, 5],
+            "D": ["red", "blue", "black", "green", "purple"],
         }
     )
 
-    p = ggplot(data) + geom_line(
-        aes(x="A", y="C", group="B", color="D"), size=2
+    p = (
+        ggplot(data, aes(x="A", y="C", group="B", color="D"))
+        + geom_line(size=2)
+        + scale_color_identity()
     )
-    p.draw_test()
+    lines = p.draw().axes[0].collections[0]
+    np.testing.assert_array_equal(
+        lines.get_segments(), [[[1, 1], [4, 4]], [[2, 2], [5, 5]]]
+    )
+    np.testing.assert_allclose(
+        lines.get_colors(), [to_rgba("red"), to_rgba("blue")]
+    )
 
 
 def test_empty_layer_data():
