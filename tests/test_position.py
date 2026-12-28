@@ -213,14 +213,27 @@ def test_dodge2_varwidth():
     assert p == "dodge2_varwidth"
 
 
-def test_dodge2_preserve_single_interval():
-    n = 3
-    data = pd.DataFrame({"x": range(1, n + 1), "y": range(1, n + 1)})
+@pytest.mark.parametrize(
+    "left, centres, width",
+    [
+        ([0, 2, 4], [0.5, 2.5, 4.5], 1),
+        ([0, 0, 0], [1 / 6, 1 / 2, 5 / 6], 1 / 3),
+    ],
+)
+def test_dodge2_preserve_single_interval(
+    left: list[int], centres: list[float], width: float
+) -> None:
+    # The lone rectangle in the second panel shares the first panel's width.
+    data = pd.DataFrame({"left": [*left, 0], "panel": [1, 1, 1, 2]})
+    p = (
+        ggplot(data, aes(xmin="left", xmax="left + 1", ymin=0, ymax=1))
+        + geom_rect(position=position_dodge2(preserve="single", padding=0))
+        + facet_wrap("panel")
+    )
 
-    p = ggplot(
-        data, aes(xmin="x-.45", xmax="x+.45", ymin=0, ymax="y")
-    ) + geom_rect(position=position_dodge2(preserve="single"))
-    assert p == "dodge2_preserve_single_interval"
+    out = p.layer_data()
+    np.testing.assert_allclose(out["x"], [*centres, 0.5])
+    np.testing.assert_allclose(out["xmax"] - out["xmin"], width)
 
 
 def test_jitterdodge():

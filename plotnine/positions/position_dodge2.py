@@ -77,7 +77,7 @@ class position_dodge2(position_dodge):
         else:
             # interval geoms
             params["n"] = max(
-                find_x_overlaps(gdf).max()
+                np.bincount(find_x_overlaps(gdf)).max()
                 for _, gdf in frame.group_split(data, "PANEL")
             )
         return params
