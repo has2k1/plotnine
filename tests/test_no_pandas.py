@@ -271,3 +271,26 @@ def test_statsmodels_method_has_a_helpful_error(layer: str) -> None:
         """
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_pyarrow_swarms_without_polars() -> None:
+    result = run_without_pandas(
+        """
+        sys.modules["polars"] = None
+
+        import pyarrow as pa
+        from plotnine import aes, geom_beeswarm, geom_sina, ggplot
+
+        data = pa.table({"x": ["a"] * 3, "y": [1., 2., 3.]})
+        base = ggplot(data, aes("x", "y"))
+        for geom in (
+            geom_beeswarm(),
+            geom_sina(),
+            geom_beeswarm(method="counts", spread="smiley", bin_limit=0),
+        ):
+            layer = (base + geom).layer_data()
+            assert isinstance(layer, pa.Table)
+            assert len(layer) == 3
+        """
+    )
+    assert result.returncode == 0, result.stderr

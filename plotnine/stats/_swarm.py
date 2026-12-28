@@ -27,6 +27,8 @@ from .stat_density import compute_density
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from narwhals import Implementation
+
     from plotnine._frame import DataFrame
     from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray, IntArray
@@ -137,7 +139,9 @@ def estimate_group_density(
 
         # Interpolate the density estimate at each observed `y` value.
         range_y = y.min(), y.max()
-        dens = compute_density(y, weight, range_y, params)
+        dens = compute_density(
+            y, weight, range_y, params, backend=data.implementation
+        )
         dens_y = frame.to_numpy(dens["density"])
         densf = interp1d(
             frame.to_numpy(dens["x"]),
@@ -248,7 +252,9 @@ def quasirandom_offset(
     return x_diff
 
 
-def _extremes_bin_index(y: FloatArray, params: dict[str, Any]) -> FloatArray:
+def _extremes_bin_index(
+    y: FloatArray, params: dict[str, Any], backend: Implementation
+) -> FloatArray:
     """
     Assign points to `y` neighbourhoods for extreme-value ranking
 
@@ -261,7 +267,9 @@ def _extremes_bin_index(y: FloatArray, params: dict[str, Any]) -> FloatArray:
     if n < 3 or len(np.unique(y)) < 2:
         return np.zeros(n)
     density_params = {**params, "n": max(2, math.ceil(n / 5))}
-    dens = compute_density(y, None, (y.min(), y.max()), density_params)
+    dens = compute_density(
+        y, None, (y.min(), y.max()), density_params, backend=backend
+    )
     return cut(y, frame.to_numpy(dens["x"]), include_lowest=True)
 
 
@@ -307,7 +315,7 @@ def _extremes_offset(
     width = frame.to_numpy(data[width_col])
     x_diff = np.zeros(len(data))
     for idx in _group_rows(data):
-        bin_index = _extremes_bin_index(y[idx], params)
+        bin_index = _extremes_bin_index(y[idx], params, data.implementation)
         prop = np.full(len(idx), 0.5)
         for b in np.unique(bin_index[~np.isnan(bin_index)]):
             cell = bin_index == b
