@@ -7,6 +7,7 @@ import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
+from .._utils import remove_missing
 from ..exceptions import PlotnineError
 from .position_dodge import max_count, position_dodge
 
@@ -72,18 +73,30 @@ class position_dodge2(position_dodge):
 
         if params["preserve"] == "total":
             params["n"] = None
-        elif "x" in data.columns:
+            return params
+
+        data = remove_missing(data, na_rm=True, vars=("xmin", "xmax"))
+        if "x" in data.columns:
             params["n"] = max_count(data, ["PANEL", "x"])
         else:
             # interval geoms
-            params["n"] = max(
+            counts = (
                 np.bincount(find_x_overlaps(gdf)).max()
                 for _, gdf in frame.group_split(data, "PANEL")
             )
+            params["n"] = max(counts, default=0)
         return params
 
     @classmethod
     def compute_panel(cls, data, scales, params):
+        if "xmin" in data.columns and "xmax" in data.columns:
+            missing = frame.is_missing(data["xmin"])
+            missing = missing | frame.is_missing(data["xmax"])
+            if missing.all():
+                return data
+            if missing.any():
+                dodged = cls.collide2(data.filter(~missing), params)
+                return frame.concat([dodged, data.filter(missing)])
         return cls.collide2(data, params=params)
 
     @staticmethod

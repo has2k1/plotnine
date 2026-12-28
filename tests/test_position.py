@@ -1,4 +1,5 @@
 import string
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -25,8 +26,9 @@ from plotnine import (
     position_stack,
     scale_y_log10,
     stage,
+    xlim,
 )
-from plotnine.exceptions import PlotnineError
+from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.layer import layer
 
 n = 6
@@ -295,6 +297,25 @@ def test_dodge_width_per_row(width: list[float] | np.ndarray) -> None:
     out = p.layer_data()
     np.testing.assert_allclose(out["x"], [1.2, 0.8, 1.1, 0.9])
     np.testing.assert_allclose(out["xmax"] - out["xmin"], [0.4, 0.4, 0.2, 0.2])
+
+
+@pytest.mark.parametrize("preserve", ["single", "total"])
+def test_dodge2_censored_intervals(
+    preserve: Literal["single", "total"],
+) -> None:
+    data = pd.DataFrame({"left": [0, 3, 3], "panel": [1, 1, 2]})
+    p = (
+        ggplot(data, aes(xmin="left", xmax="left + 1", ymin=0, ymax=1))
+        + geom_rect(position=position_dodge2(preserve=preserve))
+        + facet_wrap("panel")
+        + xlim(-1, 2)
+    )
+    with pytest.warns(PlotnineWarning, match="geom_rect : Removed 2 rows"):
+        fig = p.draw()
+    paths = fig.axes[0].collections[0].get_paths()
+    assert len(paths) == 1
+    np.testing.assert_array_equal(paths[0].get_extents().intervalx, [0, 1])
+    assert not fig.axes[1].collections
 
 
 def test_dodge2_nested_intervals() -> None:
