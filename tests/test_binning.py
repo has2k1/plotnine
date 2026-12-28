@@ -180,3 +180,21 @@ def test_constant_coordinate_bins() -> None:
         assert sum(out["count"]) == 3
         assert all(out[f"{axis}min"] < 1)
         assert all(out[f"{axis}max"] > 1)
+
+
+@pytest.mark.parametrize("dtype", ["int64", "uint64"])
+def test_large_integer_bins(dtype: str) -> None:
+    import pandas as pd
+
+    from plotnine import aes, ggplot, stat_bin_2d, stat_summary_bin
+
+    b = 2**53
+    edges = [b - 2, b, b + 2]
+    data = pd.DataFrame(
+        {"x": np.array([b, b + 1], dtype=dtype), "y": [0.25, 0.75]}
+    )
+    p = ggplot(data, aes("x", "y"))
+    cells = (p + stat_bin_2d(breaks=(edges, [0, 1]), drop=False)).layer_data()
+    assert list(cells["count"]) == [1, 1]
+    summary = p + stat_summary_bin(breaks=edges, fun_y=np.mean, geom="point")
+    assert list(summary.layer_data()["y"]) == [0.25, 0.75]

@@ -351,15 +351,21 @@ def cut(
         The 0-based index of the bin of each value. The values
         outside the bins and the missing values get NaN.
     """
-    x = np.asarray(x, dtype=float)
+    x = np.asarray(x)
     bins = np.asarray(bins)
     if not np.all(bins[1:] > bins[:-1]):
         raise PlotnineError("Bin edges must be strictly increasing.")
+    if x.dtype.kind not in "iu":
+        x = x.astype(float, copy=False)
+    elif bins.dtype.kind in "iu" and np.result_type(x, bins).kind == "f":
+        # NumPy promotes signed integers mixed with uint64 to float.
+        x = x.astype(object)
+        bins = bins.astype(object)
     ids = np.searchsorted(bins, x, side="left" if right else "right")
     if include_lowest:
         ids[x == bins[0]] = 1
 
-    missing = np.isnan(x) | (ids == len(bins)) | (ids == 0)
+    missing = (ids == len(bins)) | (ids == 0)
     result = (ids - 1).astype(float)
     result[missing] = np.nan
     return result

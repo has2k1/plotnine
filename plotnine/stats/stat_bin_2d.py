@@ -111,8 +111,8 @@ class stat_bin_2d(stat):
         table = np.zeros(shape)
         np.add.at(table, cells, weight[valid])
         total = table.sum()
-        widths = np.diff(xbreaks)
-        heights = np.diff(ybreaks)
+        widths = np.diff(xbreaks).astype(float)
+        heights = np.diff(ybreaks).astype(float)
 
         # create rectangles
         rects = []
