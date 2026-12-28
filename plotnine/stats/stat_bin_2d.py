@@ -111,8 +111,6 @@ class stat_bin_2d(stat):
         cells = (xbins[valid].astype(int), ybins[valid].astype(int))
         table = np.zeros(shape)
         np.add.at(table, cells, weight[valid])
-        occupied = np.zeros(shape, dtype=bool)
-        occupied[cells] = True
 
         # create rectangles
         rects = []
@@ -120,12 +118,9 @@ class stat_bin_2d(stat):
             range(len(ybreaks) - 1), range(len(xbreaks) - 1)
         )
         for j, i in keys:
-            if occupied[i, j]:
-                cval = table[i, j]
-            elif drop:
+            cval = table[i, j]
+            if drop and cval == 0:
                 continue
-            else:
-                cval = 0
             # xmin, xmax, ymin, ymax, count
             rects.append(
                 [xbreaks[i], xbreaks[i + 1], ybreaks[j], ybreaks[j + 1], cval]

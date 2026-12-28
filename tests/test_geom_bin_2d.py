@@ -57,3 +57,13 @@ def test_single_bin() -> None:
     p = ggplot(data, aes("x", "y")) + geom_bin_2d(breaks=[0, 1])
     out = nw.from_native(p.layer_data())
     assert out.select("xmin", "xmax", "ymin", "ymax").rows() == [(0, 1, 0, 1)]
+
+
+def test_drop_zero_weight_cells() -> None:
+    data = pd.DataFrame({"x": [0.5, 1.5], "w": [0, 1]})
+    p = ggplot(data, aes("x", "x", weight="w"))
+    breaks = [0, 1, 2]
+    dropped = (p + geom_bin_2d(breaks=breaks, drop=True)).layer_data()
+    kept = (p + geom_bin_2d(breaks=breaks, drop=False)).layer_data()
+    assert list(dropped["count"]) == [1]
+    assert list(kept["count"]) == [0, 0, 0, 1]
