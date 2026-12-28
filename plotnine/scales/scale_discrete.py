@@ -206,15 +206,9 @@ class scale_discrete(
         else:
             if not isinstance(pal, np.ndarray):
                 pal = np.asarray(pal, dtype=object)
-            idx = np.asarray(match(x, limits))
-            try:
-                pal_match = [pal[i] if i >= 0 else None for i in idx]
-            except IndexError:
-                # Deal with missing data
-                # - Insert NaN where there is no match
-                pal = np.hstack((pal.astype(object), np.nan))
-                idx = np.clip(idx, 0, len(pal) - 1)
-                pal_match = list(pal[idx])
+            pal_match = [
+                pal[i] if 0 <= i < len(pal) else None for i in match(x, limits)
+            ]
 
         if self.na_translate:
             bool_idx = frame.numpy_missing_mask(x) | frame.numpy_missing_mask(

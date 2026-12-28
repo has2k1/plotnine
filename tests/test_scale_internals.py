@@ -1016,3 +1016,12 @@ def test_scales_axis_positions():
         ]
     )
     assert s.axis_positions == ("top", "right")
+
+
+def test_manual_colour_with_unmatched_and_missing_levels() -> None:
+    scale = scale_color_manual(
+        values=["red"],
+        limits=["a", np.nan],  # pyright: ignore[reportArgumentType]
+        na_value="grey",
+    )
+    assert scale.map(["a", "b", np.nan]) == ["red", "grey", "grey"]
