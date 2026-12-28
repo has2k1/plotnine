@@ -200,6 +200,9 @@ class guide_legend(guide):
                 for ae in legend_aes & l.mapping._scaled.keys()
             }
 
+            if aes_modifiers:
+                data = frame.to_backend(data, l.data.implementation)
+
             try:
                 data = l.geom.use_defaults(data, aes_modifiers)
             except PlotnineError:

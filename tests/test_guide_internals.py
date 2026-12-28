@@ -60,6 +60,26 @@ def test_guide_legend_after_scale():
     assert p == "guide_legend_after_scale"
 
 
+def test_legend_after_scale_uses_layer_backend() -> None:
+    import polars as pl
+
+    calls = []
+
+    def upper(color: pl.Series) -> pl.Series:
+        assert isinstance(color, pl.Series)
+        calls.append(color.to_list())
+        return color.str.to_uppercase()
+
+    points = pl.DataFrame({"x": [1, 2], "y": [1, 2], "k": [1, 2]})
+    p = ggplot(data) + geom_point(
+        aes("x", "y", color="factor(k)", fill=after_scale("upper(color)")),
+        data=points,
+    )
+    p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+    assert len(calls) == 2
+    assert calls[0] == calls[1]
+
+
 def test_guide_legend_missing_value_for_shapes():
     data = pd.DataFrame({"a": [1, 2, 3], "b": ["a", None, "z"]})
     p = ggplot(data, aes("a", "b")) + geom_point(aes(shape="b"), na_rm=True)
