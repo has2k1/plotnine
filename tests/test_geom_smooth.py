@@ -410,3 +410,15 @@ def test_auto_method_counts_groups_within_panels() -> None:
     p = ggplot(panels, aes("x", "y")) + facet_wrap("f") + stat_smooth(se=False)
 
     assert p.build().layers[0].stat.params["method"] == "loess"
+
+
+@pytest.mark.parametrize("options", [{}, {"center": True}])
+@pytest.mark.parametrize("window", [-2, 1.5, True])
+def test_invalid_mavg_window(window: float, options: dict) -> None:
+    p = ggplot(linear_data, aes("x", "y")) + geom_smooth(
+        method="mavg", method_args={"window": window, **options}, se=False
+    )
+    with pytest.raises(
+        ValueError, match="window must be a non-negative integer"
+    ):
+        p.build()

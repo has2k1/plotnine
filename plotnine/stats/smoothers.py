@@ -448,6 +448,13 @@ def mavg(
     """
     method_args = params["method_args"]
     window = method_args["window"]
+    if (
+        not isinstance(window, (int, np.integer))
+        or isinstance(window, bool)
+        or window < 0
+    ):
+        raise ValueError("window must be a non-negative integer")
+
     x, y, _ = _xyw(data)
     n = len(data)
 
