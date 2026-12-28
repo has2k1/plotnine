@@ -104,6 +104,10 @@ def train_discrete(
     if not len(new_data):
         return old
 
+    # Missing values have no palette entry, so keep them after all levels.
+    n_old = len(old)
+    old = [v for v in old if not frame.is_missing_scalar(v)]
+    had_na = len(old) != n_old
     old_set = set(old)
     if (cat := Categorical.make(new_data)) is not None:
         categories = list(cat.categories.levels)
@@ -140,10 +144,6 @@ def train_discrete(
 
         limits = old + [i for i in new if (i not in old_set)]
 
-    # Add nan if required
-    has_na_limits = (
-        bool(frame.numpy_missing_mask(limits).any()) if limits else False
-    )
-    if not has_na_limits and not na_rm and has_na:
+    if had_na or (has_na and not na_rm):
         limits.append(np.nan)
     return limits

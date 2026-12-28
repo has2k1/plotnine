@@ -667,6 +667,26 @@ def test_missing_manual_dict_aesthetic():
     assert p == "missing_manual_dict_aesthetic"
 
 
+@pytest.mark.parametrize("later", [["b"], ["b", None]])
+def test_missing_colour_across_layers(later: list[str | None]) -> None:
+    first = pd.DataFrame({"k": ["a", None]})
+    second = pd.DataFrame({"k": later})
+    p = (
+        ggplot(first, aes(x=1, y=1, color="k"))
+        + geom_point()
+        + geom_point(data=second)
+    )
+    built = p.build()
+    colours = [layer.data["color"].to_list() for layer in built.layers]
+    a, missing = colours[0]
+    scale = built.scales.get_scales("color")
+    assert scale is not None and missing == scale.na_value
+    assert list(scale.final_limits[:2]) == ["a", "b"]
+    assert len({a, colours[1][0], missing}) == 3
+    if len(later) == 2:
+        assert colours[1][1] == missing
+
+
 def test_missing_data_discrete_scale():
     data = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", np.nan]})
 
