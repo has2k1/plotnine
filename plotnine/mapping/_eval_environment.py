@@ -164,7 +164,8 @@ def reorder(
     y :
         Values to summarise within each group.
     fun :
-        Summary function for each group.
+        Summary function for each group. It receives a native series
+        when `y` is a series and a NumPy array otherwise.
     ascending :
         Sort the summaries in ascending order when true. In either
         direction, missing summaries come last and ties keep their
@@ -182,14 +183,20 @@ def reorder(
     else:
         s = frame.as_series(x)
         xs = s.to_list() if s is not None else list(x)
-    ys = frame.to_numpy(y)
 
     groups: dict[Any, list[int]] = defaultdict(list)
     for i, value in enumerate(xs):
         if not frame.is_missing_scalar(value):
             groups[value].append(i)
 
-    summary = {key: fun(ys[idx]) for key, idx in groups.items()}
+    series = frame.as_series(y)
+    if series is None:
+        ys = np.asarray(y)
+        summary = {key: fun(ys[idx]) for key, idx in groups.items()}
+    else:
+        summary = {
+            key: fun(series[idx].to_native()) for key, idx in groups.items()
+        }
     if categorical is not None:
         keys = [k for k in categorical.categories.levels if k in summary]
     else:

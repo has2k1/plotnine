@@ -323,3 +323,21 @@ def test_reorder_missing_summaries() -> None:
     )
     assert frame.levels(result["x"]) == ["e", "c", "a", "d", "b"]
     assert frame.levels(result["z"]) == ["a", "e", "c", "d", "b"]
+
+
+def test_reorder_summary_inputs() -> None:
+    data = pd.DataFrame(
+        {"g": list("aabbbb"), "y": [-1, 1, -1.1, -1.1, 1.1, 1.1]},
+        index=range(10, 16),
+    )
+    result = ev(
+        {
+            "x": "reorder(g, y, fun=lambda v: v.iloc[0])",
+            "y": "reorder(g, y, fun=lambda v: v.std())",
+            "z": "reorder(g, np.asarray(y), fun=lambda v: v.std())",
+        },
+        nw.from_native(data),
+    )
+    assert frame.levels(result["x"]) == ["b", "a"]
+    assert frame.levels(result["y"]) == ["b", "a"]
+    assert frame.levels(result["z"]) == ["a", "b"]
