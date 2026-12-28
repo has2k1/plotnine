@@ -632,6 +632,14 @@ def test_scale_discrete_mapping_nulls():
     assert res[2] == expected[2]
 
 
+@pytest.mark.parametrize("dtype", ["float32", "int8", "int16", "int32"])
+def test_continuous_position_limits(dtype: str) -> None:
+    x = np.array([0, 1, 2], dtype=dtype)
+    scale = scale_x_continuous()
+    npt.assert_array_equal(scale.map(x, (-1, 3)), x)
+    npt.assert_array_equal(scale.map(x, (-1, 1)), [0, 1, np.nan])
+
+
 def test_scale_continuous_mapping_nulls():
     # Handling of nans
     sc = scale_color.scale_fill_gradient("yellow", "blue", na_value="green")

@@ -5,6 +5,7 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 import numpy as np
+from mizani.bounds import censor
 
 from .. import _frame as frame
 from .._utils import array_kind, match
@@ -250,7 +251,11 @@ class scale_position_continuous(scale_position, scale_continuous[None]):
             return x
         if limits is None:
             limits = self.final_limits
-        scaled = self.oob(frame.to_numpy(x), limits)
+        values = frame.to_numpy(x)
+        if self.oob is censor and values.dtype.kind in "if":
+            dtype = np.promote_types(values.dtype, np.int64)
+            values = values.astype(dtype, copy=False)
+        scaled = self.oob(values, limits)
         if (missing := frame.numpy_missing_mask(scaled)).any():
             scaled = scaled.astype(float)
             scaled[missing] = self.na_value
