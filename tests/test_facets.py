@@ -308,3 +308,23 @@ def test_invalid_scales_value_raises():
     facet_wrap("var1", scales="free")
     facet_wrap("var1", scales="free_x")
     facet_wrap("var1", scales="free_y")
+
+
+def test_mixed_backend_nullable_facet_keys() -> None:
+    import polars as pl
+
+    k = 2**53 + 1
+    first = pl.DataFrame({"x": [0, 1], "y": [0, 1], "g": [k, k + 1]})
+    second = pd.DataFrame(
+        {"x": [2, 3], "y": [2, 3], "g": pd.Series([k, None], dtype="Int64")}
+    )
+    p = (
+        ggplot(first, aes("x", "y"))
+        + geom_point()
+        + geom_point(data=second)
+        + facet_wrap("g")
+    )
+    p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+    assert p.built.layout.layout["g"].to_list() == [k, k + 1, None]
+    assert p.built.layers[0].data["PANEL"].to_list() == [1, 2]
+    assert p.built.layers[1].data["PANEL"].to_list() == [1, 3]

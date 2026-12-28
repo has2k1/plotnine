@@ -126,8 +126,29 @@ def series(
                     name=name,
                     backend=backend,
                 )
+            elif (
+                backend.is_pandas_like()
+                and s.dtype.is_integer()
+                and s.null_count()
+            ):
+                import pandas as pd
+
+                # Nullable pandas integers use the Narwhals spelling.
+                s = nw.from_native(
+                    pd.Series(s.to_list(), dtype=str(s.dtype)),
+                    series_only=True,
+                )
             else:
-                s = series(s.to_list(), name, backend=backend, dtype=s.dtype)
+                if s.implementation.is_pandas_like():
+                    # Object storage keeps nullable integers exact above 2**53.
+                    values = (
+                        s.to_native()
+                        .to_numpy(dtype=object, na_value=None)
+                        .tolist()
+                    )
+                else:
+                    values = s.to_list()
+                s = series(values, name, backend=backend, dtype=s.dtype)
         if s.name != name:
             s = s.alias(name)
         return s.cast(dtype) if dtype is not None else s
