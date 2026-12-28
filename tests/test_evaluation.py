@@ -308,3 +308,18 @@ def test_independent_categorical_mappings() -> None:
 
     copied = (p + geom_point(aes(fill=nominal, color=copy))).build()
     assert isinstance(copied.scales.get_scales("color"), scale_color_discrete)
+
+
+def test_reorder_missing_summaries() -> None:
+    data = pd.DataFrame(
+        {
+            "g": pd.Categorical(list("abcde"), categories=list("edcba")),
+            "y": [3, np.nan, 1, np.nan, 1],
+        }
+    )
+    result = ev(
+        {"x": "reorder(g, y)", "z": "reorder(g, y, ascending=False)"},
+        nw.from_native(data),
+    )
+    assert frame.levels(result["x"]) == ["e", "c", "a", "d", "b"]
+    assert frame.levels(result["z"]) == ["a", "e", "c", "d", "b"]

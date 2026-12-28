@@ -167,7 +167,8 @@ def reorder(
         Summary function for each group.
     ascending :
         Sort the summaries in ascending order when true. In either
-        direction, tied groups keep their original level order.
+        direction, missing summaries come last and ties keep their
+        original level order.
     """
     if isinstance(x, nw.Expr) or isinstance(y, nw.Expr):
         raise TypeError("reorder() needs the values, not expressions")
@@ -193,5 +194,11 @@ def reorder(
         keys = [k for k in categorical.categories.levels if k in summary]
     else:
         keys = sorted(summary, key=frame.group_sort_key)
-    cats = sorted(keys, key=lambda k: summary[k], reverse=not ascending)
-    return factor(x, cats)
+    valid, missing = [], []
+    for key in keys:
+        if frame.is_missing_scalar(summary[key]):
+            missing.append(key)
+        else:
+            valid.append(key)
+    valid.sort(key=summary.__getitem__, reverse=not ascending)
+    return factor(x, valid + missing)
