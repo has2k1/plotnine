@@ -147,3 +147,19 @@ def test_cut_matches_pandas(right, include_lowest):
         x, bins, right=right, include_lowest=include_lowest, labels=False
     )
     np.testing.assert_array_equal(result, expected)
+
+
+def test_discrete_bins_ignore_tick_selection() -> None:
+    import pandas as pd
+
+    from plotnine import aes, ggplot, stat_bin_2d, stat_summary_bin
+
+    data = pd.DataFrame({"x": ["a", "b", "c"], "y": [1, 2, 3]})
+    for ticks in (["a"], []):
+        p = ggplot(data, aes("x", "y")) + scale_x_discrete(breaks=ticks)
+        cells = (p + stat_bin_2d(bins=2)).layer_data()
+        summaries = (
+            p + stat_summary_bin(fun_y=np.mean, geom="point")
+        ).layer_data()
+        assert list(cells["count"]) == [1, 1, 1]
+        assert list(summaries["y"]) == [1, 2, 3]

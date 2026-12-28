@@ -279,12 +279,9 @@ def fuzzybreaks(
     """
     from mizani.utils import round_any
 
-    # Bins for categorical data should take the width
-    # of one level, and should show up centered over
-    # their tick marks. All other parameters are ignored.
+    # Each category occupies one unit even when its tick is hidden.
     if isinstance(scale, scale_discrete):
-        breaks = scale.get_breaks()
-        return -0.5 + np.arange(1, len(breaks) + 2)
+        return 0.5 + np.arange(len(scale.final_limits) + 1)
 
     if breaks is not None:
         return np.asarray(scale.transform(breaks))
