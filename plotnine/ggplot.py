@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from contextlib import suppress
 from copy import copy, deepcopy
 from dataclasses import dataclass
 from io import BytesIO
@@ -150,8 +149,7 @@ class ggplot:
         layer_data = (layer._data for layer in self.layers)
         for data in chain((self.data,), layer_data):
             if data is not None and not callable(data):
-                with suppress(TypeError):
-                    return frame.wrap(data).implementation
+                return frame.backend_of(ungroup(data))
         return frame.default_backend()
 
     @property

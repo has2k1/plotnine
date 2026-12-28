@@ -368,6 +368,26 @@ def test_to_pandas():
     assert p2 == "to_pandas"
 
 
+@pytest.mark.parametrize("limits", [False, True])
+def test_to_pandas_once_per_build(limits: bool) -> None:
+    class Provider:
+        calls = 0
+
+        def to_pandas(self) -> pd.DataFrame:
+            self.calls += 1
+            return pd.DataFrame({"x": [1, 2], "y": [1, 2]})
+
+    provider = Provider()
+    p = ggplot(provider, aes("x", "y")) + geom_point()
+    if limits:
+        p += xlim(1, 3)
+    assert provider.calls == 0
+    p.build()
+    assert provider.calls == 1
+    p.build()
+    assert provider.calls == 2
+
+
 def test_decimal_columns():
     # A pandas object column of decimal.Decimal values (e.g. from polars'
     # to_pandas()) would otherwise be treated as discrete and rejected by a

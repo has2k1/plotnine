@@ -62,8 +62,9 @@ def backend_of(obj: Any) -> Implementation:
     Returns
     -------
     :
-        The backend that owns the data. For other inputs, such as
-        NumPy arrays, use the default backend.
+        The backend that owns the data. For objects that require
+        conversion through `to_pandas`, select pandas without fetching
+        the data. For other inputs, use the default backend.
 
     Raises
     ------
@@ -77,6 +78,8 @@ def backend_of(obj: Any) -> Implementation:
         return nw.from_native(
             obj, eager_only=True, allow_series=True
         ).implementation
+    if hasattr(obj, "to_pandas"):
+        return Implementation.PANDAS
     return default_backend()
 
 
