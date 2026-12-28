@@ -116,25 +116,14 @@ class scale_position_discrete(scale_position, scale_discrete[None]):
             self._range.train(x, drop=self.drop)
 
     def map(self, x, limits=None):
-        # Discrete values are converted into integers starting
-        # at 1
         if limits is None:
             limits = self.final_limits
         if array_kind.discrete(x):
-            # TODO: Rewrite without using numpy
-            seq = np.arange(1, len(limits) + 1)
-            idx = np.asarray(match(x, limits, nomatch=len(x)))
-            if not len(idx):
-                return []
-            try:
-                seq = seq[idx]
-            except IndexError:
-                # Deal with missing data
-                # - Insert NaN where there is no match
-                seq = np.hstack((seq.astype(float), np.nan))
-                idx = np.clip(idx, 0, len(seq) - 1)
-                seq = seq[idx]
-            return list(seq)
+            positions = match(x, limits, start=1)
+            unmatched = positions == -1
+            if unmatched.any():
+                return list(np.where(unmatched, np.nan, positions))
+            return list(positions)
         return list(x)
 
     @property

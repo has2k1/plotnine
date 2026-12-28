@@ -695,6 +695,13 @@ def test_missing_colour_across_layers(later: list[str | None]) -> None:
         assert colours[1][1] == missing
 
 
+def test_unmatched_discrete_positions() -> None:
+    scale = scale_x_discrete()
+    x = pd.Series(["outside", None], dtype=object)
+    positions = scale.map(x, ["a", "b", np.nan])
+    npt.assert_array_equal(positions, [np.nan, 3])
+
+
 def test_missing_data_discrete_scale():
     data = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", np.nan]})
 
