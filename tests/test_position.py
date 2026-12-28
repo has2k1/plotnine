@@ -333,3 +333,18 @@ def test_dodge2_nested_intervals() -> None:
     np.testing.assert_array_equal(out["ymax"], [3, 10, 7, 9, 14])
     np.testing.assert_allclose(out["xmin"], [3, 3.5, 6, 6.5, 10])
     np.testing.assert_allclose(out["xmax"], [3.5, 6, 6.5, 7, 14])
+
+
+def test_dodge2_censored_points() -> None:
+    data = pd.DataFrame({"x": [1, 3, 3], "y": 1, "panel": [1, 1, 2]})
+    p = (
+        ggplot(data, aes("x", "y"))
+        + geom_point(position=position_dodge2(width=0.8))
+        + facet_wrap("panel")
+        + xlim(0, 2)
+    )
+    with pytest.warns(PlotnineWarning, match="geom_point : Removed 2 rows"):
+        fig = p.draw()
+    points = fig.axes[0].collections[0].get_offsets()
+    np.testing.assert_allclose(np.asarray(points), [[1, 1]])
+    assert not fig.axes[1].collections

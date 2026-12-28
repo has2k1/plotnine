@@ -75,7 +75,7 @@ class position_dodge2(position_dodge):
             params["n"] = None
             return params
 
-        data = remove_missing(data, na_rm=True, vars=("xmin", "xmax"))
+        data = remove_missing(data, na_rm=True, vars=("x", "xmin", "xmax"))
         if "x" in data.columns:
             params["n"] = max_count(data, ["PANEL", "x"])
         else:
@@ -92,11 +92,13 @@ class position_dodge2(position_dodge):
         if "xmin" in data.columns and "xmax" in data.columns:
             missing = frame.is_missing(data["xmin"])
             missing = missing | frame.is_missing(data["xmax"])
-            if missing.all():
-                return data
-            if missing.any():
-                dodged = cls.collide2(data.filter(~missing), params)
-                return frame.concat([dodged, data.filter(missing)])
+        else:
+            missing = frame.is_missing(data["x"])
+        if missing.all():
+            return data
+        if missing.any():
+            dodged = cls.collide2(data.filter(~missing), params)
+            return frame.concat([dodged, data.filter(missing)])
         return cls.collide2(data, params=params)
 
     @staticmethod
