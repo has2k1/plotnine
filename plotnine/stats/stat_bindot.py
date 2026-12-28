@@ -229,8 +229,15 @@ class stat_bindot(stat):
             # plyr::ddply + plyr::summarize
             data = frame.group_apply(data, "bincenter", func)
 
-            max_count = data["count"].max() or 1
-            data = data.with_columns(ncount=nw.col("count") / max_count)
+            total = data["count"].sum() or 1
+            # Dot bins have equal widths, so counts and densities
+            # have the same values after scaling to a maximum of one.
+            ncount = nw.col("count") / (data["count"].max() or 1)
+            data = data.with_columns(
+                ncount=ncount,
+                density=nw.col("count") / total / nw.col("binwidth"),
+                ndensity=ncount,
+            )
 
         if params["drop"]:
             data = data.filter(nw.col("count") > 0)
@@ -301,7 +308,7 @@ def densitybin(
     if bins is None:
         bins = 30
     if binwidth is None:
-        binwidth = np.ptp(rangee) / bins
+        binwidth = np.ptp(rangee) / bins or 1
 
     # Sort weight and x, by x
     # Match the stable row order used when binning across groups.

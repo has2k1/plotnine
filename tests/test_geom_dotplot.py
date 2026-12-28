@@ -203,7 +203,20 @@ def test_zero_weight_bins() -> None:
         aes(y=after_stat("ncount")), geom="point", binwidth=1, drop=False
     )
     assert len(dropped.layer_data()) == 0
-    assert list(kept.layer_data()["y"]) == [0]
+    out = nw.from_native(kept.layer_data())
+    assert out.select("y", "density", "ndensity").rows() == [(0, 0, 0)]
+
+
+def test_dotdensity_aesthetics() -> None:
+    from plotnine import after_stat
+
+    data = pd.DataFrame({"x": [1, 1, 2]})
+    p = ggplot(data, aes("x")) + stat_bindot(
+        aes(y=after_stat("density")), geom="point", binwidth=0.5
+    )
+    out = nw.from_native(p.layer_data())
+    assert out["y"].to_list() == pytest.approx([4 / 3, 2 / 3])
+    assert out["ndensity"].to_list() == [1, 0.5]
 
 
 def test_zero_weight_y_dots() -> None:
