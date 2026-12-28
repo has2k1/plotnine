@@ -282,3 +282,16 @@ def test_dodge_width_per_row(width: list[float] | np.ndarray) -> None:
     out = p.layer_data()
     np.testing.assert_allclose(out["x"], [1.2, 0.8, 1.1, 0.9])
     np.testing.assert_allclose(out["xmax"] - out["xmin"], [0.4, 0.4, 0.2, 0.2])
+
+
+def test_dodge2_nested_intervals() -> None:
+    # Three intervals lie inside [0, 10]. [10, 14] only touches it.
+    data = pd.DataFrame({"left": [7, 0, 5, 10, 1], "right": [9, 10, 7, 14, 3]})
+    p = ggplot(
+        data, aes(xmin="left", xmax="right", ymin=0, ymax="right")
+    ) + geom_rect(position=position_dodge2(padding=0))
+
+    out = p.layer_data()
+    np.testing.assert_array_equal(out["ymax"], [3, 10, 7, 9, 14])
+    np.testing.assert_allclose(out["xmin"], [3, 3.5, 6, 6.5, 10])
+    np.testing.assert_allclose(out["xmax"], [3.5, 6, 6.5, 7, 14])

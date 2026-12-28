@@ -150,16 +150,27 @@ class position_dodge2(position_dodge):
 
 def find_x_overlaps(df: DataFrame) -> IntArray:
     """
-    Find overlapping regions along the x axis
+    Group intervals connected by overlaps along the x axis
+
+    Parameters
+    ----------
+    df :
+        Intervals with lower and upper bounds in `xmin` and `xmax`.
+
+    Returns
+    -------
+    :
+        Group numbers in input order, starting at 1 for the leftmost
+        group. Intervals that only touch belong to separate groups
+        unless another interval overlaps both.
     """
     xmin = frame.to_numpy(df["xmin"])
     xmax = frame.to_numpy(df["xmax"])
-    n = len(df)
-    overlaps = np.zeros(n, dtype=int)
-    overlaps[0] = 1
-    counter = 1
-    for i in range(1, n):
-        if xmin[i] >= xmax[i - 1]:
-            counter += 1
-        overlaps[i] = counter
-    return overlaps
+    order = np.argsort(xmin, kind="stable")
+    right = np.fmax.accumulate(xmax[order])
+    starts = np.ones(len(df), dtype=bool)
+    starts[1:] = xmin[order[1:]] >= right[:-1]
+
+    groups = np.empty(len(df), dtype=int)
+    groups[order] = np.cumsum(starts)
+    return groups
