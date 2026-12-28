@@ -8,6 +8,7 @@ for `stat_sina` and `stat_beeswarm`.
 from __future__ import annotations
 
 import math
+from collections import defaultdict
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -408,6 +409,7 @@ def _group_rows(data: DataFrame) -> list[IntArray]:
     """
     The positions of the rows in each group, in order of appearance
     """
-    groups = frame.to_numpy(data["group"])
-    _, first = np.unique(groups, return_index=True)
-    return [np.flatnonzero(groups == groups[i]) for i in np.sort(first)]
+    rows: dict[int, list[int]] = defaultdict(list)
+    for i, group in enumerate(frame.to_numpy(data["group"])):
+        rows[group].append(i)
+    return [np.asarray(indices) for indices in rows.values()]
