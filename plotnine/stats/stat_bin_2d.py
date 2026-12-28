@@ -102,8 +102,8 @@ class stat_bin_2d(stat):
             scales.y, breaks.y, binwidth=binwidth.y, bins=bins.y
         )
 
-        xbins = cut(frame.to_numpy(data["x"]), xbreaks)
-        ybins = cut(frame.to_numpy(data["y"]), ybreaks)
+        xbins = cut(frame.to_numpy(data["x"]), xbreaks, include_lowest=True)
+        ybins = cut(frame.to_numpy(data["y"]), ybreaks, include_lowest=True)
 
         # A weighted frequency table, with a cell for every bin
         shape = (len(xbreaks) - 1, len(ybreaks) - 1)

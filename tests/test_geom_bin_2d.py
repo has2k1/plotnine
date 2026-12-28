@@ -1,6 +1,7 @@
 import narwhals as nw
 import numpy as np
 import pandas as pd
+import pytest
 
 from plotnine import aes, geom_bin_2d, ggplot, scale_x_log10
 
@@ -52,11 +53,13 @@ def test_unequal_breaks_across_groups() -> None:
     np.testing.assert_array_equal(out["count"], [1, 1])
 
 
-def test_single_bin() -> None:
-    data = pd.DataFrame({"x": [0.5], "y": [0.5]})
+@pytest.mark.parametrize(("x", "y"), [(0, 0.5), (0.5, 0), (0.5, 0.5), (1, 1)])
+def test_single_bin(x: float, y: float) -> None:
+    data = pd.DataFrame({"x": [x], "y": [y]})
     p = ggplot(data, aes("x", "y")) + geom_bin_2d(breaks=[0, 1])
     out = nw.from_native(p.layer_data())
     assert out.select("xmin", "xmax", "ymin", "ymax").rows() == [(0, 1, 0, 1)]
+    assert out["count"].to_list() == [1]
 
 
 def test_drop_zero_weight_cells() -> None:
