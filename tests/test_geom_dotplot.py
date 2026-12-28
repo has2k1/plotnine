@@ -256,3 +256,19 @@ def test_automatic_y_bins() -> None:
     with pytest.warns(PlotnineWarning, match="bins=4"):
         out = p.layer_data()
     assert list(out["binwidth"]) == [25, 25]
+
+
+def test_censored_y_dots() -> None:
+    import warnings
+
+    from plotnine import ylim
+    from plotnine.exceptions import PlotnineWarning
+
+    df = pd.DataFrame({"x": [1, 1], "y": [100.2, 101.3]})
+    p = ggplot(df, aes("x", "y")) + ylim(0, 1)
+    with pytest.warns(PlotnineWarning, match="Removed 2 rows"):
+        assert len((p + geom_dotplot(binaxis="y")).layer_data()) == 0
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PlotnineWarning)
+        dots = geom_dotplot(binaxis="y", binwidth=1, na_rm=True)
+        assert len((p + dots).layer_data()) == 0

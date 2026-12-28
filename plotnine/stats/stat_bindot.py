@@ -113,6 +113,7 @@ class stat_bindot(stat):
             raise ValueError(f"Unknown value {binaxis=}")
 
         if binaxis == "y":
+            self.REQUIRED_AES = {"x", "y"}
             self.DEFAULT_AES.pop("y", None)
 
         if (
@@ -120,7 +121,11 @@ class stat_bindot(stat):
             and params["binwidth"] is None
             and params["bins"] is None
         ):
-            bins = freedman_diaconis_bins(data[binaxis])
+            values = data[binaxis]
+            values = values.filter(frame.is_finite(values))
+            if not len(values):
+                return
+            bins = freedman_diaconis_bins(values)
             params["bins"] = bins
             warn(
                 f"'stat_bindot' is using '{bins=}'. "
