@@ -185,7 +185,7 @@ def reorder(
 
     groups: dict[Any, list[int]] = defaultdict(list)
     for i, value in enumerate(xs):
-        if value is not None and value == value:
+        if not frame.is_missing_scalar(value):
             groups[value].append(i)
 
     summary = {key: fun(ys[idx]) for key, idx in groups.items()}

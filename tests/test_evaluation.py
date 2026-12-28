@@ -216,6 +216,15 @@ def test_ordered_categorical_colour() -> None:
     assert list(scale.final_limits) == ["b", "a"]
 
 
+def test_reorder_nullable_integers() -> None:
+    df = pd.DataFrame(
+        {"k": pd.Series([1, pd.NA, 2], dtype="Int64"), "y": [3, 2, 1]}
+    )
+    result = ev({"x": "reorder(k, y)"}, nw.from_native(df))
+    assert frame.levels(result["x"]) == [2, 1]
+    assert frame.is_missing(result["x"]).to_list() == [False, True, False]
+
+
 def test_reorder(data):
     res = ev({"c": "reorder(g, x)"}, data)
     # a=2, b=(1+3)/2=2, c=4; ties are broken by the category order
