@@ -223,8 +223,9 @@ class stat_bindot(stat):
 
             max_count = data["count"].max() or 1
             data = data.with_columns(ncount=nw.col("count") / max_count)
-            if params["drop"]:
-                data = data.filter(nw.col("count") > 0)
+
+        if params["drop"]:
+            data = data.filter(nw.col("count") > 0)
 
         if params["binaxis"] == "x":
             # For x binning, the width of the geoms

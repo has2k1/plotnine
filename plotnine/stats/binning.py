@@ -225,7 +225,8 @@ def result_dataframe(
     # Eliminate any numerical roundoff discrepancies
     # between the edges
     xmin[1:] = xmax[:-1]
-    density = (count / width) / np.sum(np.abs(count))
+    total = np.sum(np.abs(count))
+    density = (count / width) / (total or 1)
 
     return frame.new(
         {
@@ -235,9 +236,9 @@ def result_dataframe(
             "xmax": xmax,
             "width": width,
             "density": density,
-            "ncount": count / np.max(np.abs(count)),
-            "ndensity": density / np.max(np.abs(density)),
-            "ngroup": np.sum(np.abs(count)),
+            "ncount": count / (np.max(np.abs(count)) or 1),
+            "ndensity": density / (np.max(np.abs(density)) or 1),
+            "ngroup": total,
         },
         backend=backend,
     )

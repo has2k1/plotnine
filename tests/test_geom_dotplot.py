@@ -232,3 +232,17 @@ def test_unequal_dot_widths(axis: str) -> None:
         out = nw.from_native(p.layer_data())
         assert out["ymin"].min() == 0
         assert out["ymax"].max() == 3
+
+
+@pytest.mark.parametrize("weight", [0, 2])
+def test_histodot_empty_bins(weight: int) -> None:
+    data = pd.DataFrame({"x": [0.5], "w": [weight]})
+    p = ggplot(data, aes("x", weight="w"))
+    options = {"method": "histodot", "geom": "point", "breaks": [0, 1, 2]}
+    dropped = p + stat_bindot(drop=True, **options)
+    kept = p + stat_bindot(drop=False, **options)
+    assert list(dropped.layer_data()["count"]) == ([weight] if weight else [])
+    out = nw.from_native(kept.layer_data())
+    assert out["count"].to_list() == [weight, 0]
+    for column in ("density", "ncount", "ndensity"):
+        assert out[column].to_list() == [int(weight > 0), 0]
