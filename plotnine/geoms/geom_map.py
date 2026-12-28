@@ -144,14 +144,8 @@ class geom_map(geom):
             for _, gdata in frame.group_split(data, "group"):
                 geom_point.draw_group(gdata, panel_params, coord, ax, params)
         elif geom_type == "MultiPoint":
-            # Where n is the length of the dataframe (no. of multipoints),
-            #       m is the number of all points in all multipoints
-            #
-            # - MultiPoint -> List of Points (tuples) (n -> m)
-            # - Explode the list, to create a dataframe were each point
-            #      is associated with the right aesthetics (n -> m)
-            # - Create x & y columns from the points (m -> m)
-            points = [[p.coords[0] for p in mp.geoms] for mp in geometries]
+            # Repeat each geometry's aesthetics for all its points.
+            points = [[p.coords[0][:2] for p in mp.geoms] for mp in geometries]
             idx = [i for i, pts in enumerate(points) for _ in pts]
             xy = np.array([p for pts in points for p in pts]).reshape(-1, 2)
             data = frame.assign(frame.take(data, idx), x=xy[:, 0], y=xy[:, 1])
