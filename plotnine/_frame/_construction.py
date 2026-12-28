@@ -93,7 +93,7 @@ def new(
     return cols[0].to_frame().with_columns(*cols[1:])
 
 
-def assign(df: DataFrame, **columns: Any) -> DataFrame:
+def assign(df: DataFrame, /, **columns: Any) -> DataFrame:
     """
     Add or replace named columns in a dataframe
 

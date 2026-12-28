@@ -363,3 +363,12 @@ def test_grid_margins_follow_facet_order(axis: str) -> None:
             4,
             4,
         ]
+
+
+def test_categorical_facet_named_df() -> None:
+    points = pd.DataFrame(
+        {"x": [1, 2, 3], "df": pd.Categorical(["a", "b", "a"])}
+    )
+    p = ggplot(points, aes("x", "x")) + geom_point() + facet_wrap("df")
+    p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+    assert p.built.layout.layout["df"].to_list() == ["a", "b"]
