@@ -284,12 +284,9 @@ def fuzzybreaks(
     if isinstance(scale, scale_discrete):
         breaks = scale.get_breaks()
         return -0.5 + np.arange(1, len(breaks) + 2)
-    else:
-        if breaks is not None:
-            breaks = scale.transform(breaks)
 
     if breaks is not None:
-        return breaks
+        return np.asarray(scale.transform(breaks))
 
     recompute_bins = binwidth is not None
     srange = scale.final_limits

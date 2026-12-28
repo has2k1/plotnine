@@ -44,11 +44,14 @@ def test_no_summary_function_warns():
         p._build()
 
 
-def test_uneven_breaks_width():
+@pytest.mark.parametrize("breaks", [[0, 2, 10, 14], np.array([0, 2, 10, 14])])
+def test_uneven_breaks_width(breaks: list[int] | np.ndarray) -> None:
     # Each bar must span its own bin, not the width of the last bin
     p = ggplot(data, aes("xc", "y")) + stat_summary_bin(
-        breaks=np.array([0, 2, 10, 14]), fun_y=np.mean, geom="col"
+        breaks=breaks, fun_y=np.mean, geom="col"
     )
     out = nw.from_native(p.build().layers[0].data)
     assert out["xmin"].to_list() == [0, 2, 10]
     assert out["xmax"].to_list() == [2, 10, 14]
+    assert out["x"].to_list() == [1, 6, 12]
+    assert out["y"].to_list() == [2, 4.25, 5]
