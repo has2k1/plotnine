@@ -9,16 +9,14 @@ import numpy as np
 from .. import _frame as frame
 from .._utils import is_list_like, match
 from ..exceptions import PlotnineError
-from .position import position
-
-# Column with the row number of each row in the layer data
-ROW_ID = "__plotnine_row_id__"
+from .position import DODGE_WIDTH, position
 
 if typing.TYPE_CHECKING:
     from typing import Any, Literal
 
     from plotnine._frame import DataFrame
     from plotnine.facets.layout import Layout
+    from plotnine.typing import FloatArrayLike
 
 
 class position_dodge(position):
@@ -40,7 +38,7 @@ class position_dodge(position):
 
     def __init__(
         self,
-        width: float | None = None,
+        width: float | FloatArrayLike | None = None,
         preserve: Literal["total", "single"] = "total",
     ):
         self.params = {
@@ -93,8 +91,8 @@ class position_dodge(position):
         Assumes that each set has the same horizontal position.
         """
         width = params["width"]
-        if ROW_ID in data.columns:
-            width = np.asarray(width)[frame.to_numpy(data[ROW_ID])]
+        if DODGE_WIDTH in data.columns:
+            width = frame.to_numpy(data[DODGE_WIDTH])
 
         udata_group = data["group"].unique(maintain_order=True)
 
@@ -132,8 +130,10 @@ class position_dodge(position):
     ) -> DataFrame:
         # A width for each row of the data
         if is_list_like(params["width"]):
-            data = data.with_row_index(ROW_ID)
-            return super().compute_layer(data, params, layout).drop(ROW_ID)
+            data = frame.assign(data, **{DODGE_WIDTH: params["width"]})
+            return (
+                super().compute_layer(data, params, layout).drop(DODGE_WIDTH)
+            )
         return super().compute_layer(data, params, layout)
 
 

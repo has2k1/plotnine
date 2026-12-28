@@ -7,6 +7,7 @@ import pytest
 from plotnine import (
     aes,
     after_stat,
+    facet_wrap,
     geom_bar,
     geom_boxplot,
     geom_col,
@@ -266,3 +267,18 @@ def test_dodge_empty_data():
         )
     )
     p.draw_test()
+
+
+@pytest.mark.parametrize(
+    "width", [[0.8, 0.8, 0.4, 0.4], np.array([0.8, 0.8, 0.4, 0.4])]
+)
+def test_dodge_width_per_row(width: list[float] | np.ndarray) -> None:
+    data = pd.DataFrame({"x": 1, "g": [1, 2, 1, 2], "f": ["a", "a", "b", "b"]})
+    p = (
+        ggplot(data, aes("x", "g", group="g"))
+        + geom_point(position=position_dodge(width=width))
+        + facet_wrap("f")
+    )
+    out = p.layer_data()
+    np.testing.assert_allclose(out["x"], [1.2, 0.8, 1.1, 0.9])
+    np.testing.assert_allclose(out["xmax"] - out["xmin"], [0.4, 0.4, 0.2, 0.2])

@@ -23,6 +23,9 @@ if typing.TYPE_CHECKING:
     from plotnine.typing import FloatArrayLike, TransformCol
 
 
+DODGE_WIDTH = "__plotnine_dodge_width__"
+
+
 class position(ABC, metaclass=Register):
     """Base class for all positions"""
 
@@ -152,6 +155,8 @@ class position(ABC, metaclass=Register):
         if width is not None:
             # Width set manually
             if not has_minmax:
+                if DODGE_WIDTH in data.columns:
+                    width = frame.to_numpy(data[DODGE_WIDTH])
                 x = frame.to_numpy(data["x"])
                 data = frame.assign(
                     data, xmin=x - width / 2, xmax=x + width / 2
