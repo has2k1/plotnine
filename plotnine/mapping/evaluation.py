@@ -12,7 +12,7 @@ from .. import _frame as frame
 from ..exceptions import PlotnineError
 from ._asis import I, is_asis
 from ._eval_environment import Categorical, Categories, factor, reorder
-from ._expression import eval_narwhals, eval_string
+from ._expression import eval_narwhals, eval_string, root_column
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -505,6 +505,10 @@ def _evaluate(
     for ae, col in aesthetics.items():
         if isinstance(col, nw.Expr):
             evaled[ae] = eval_narwhals(col, data, ae)
+            if sources:
+                source = root_column(col, direct_only=True)
+                if source is not None and source in sources:
+                    categories[ae] = sources[source]
         elif isinstance(col, str):
             if col in data.columns:
                 evaled[ae] = data[col]

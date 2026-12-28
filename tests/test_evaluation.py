@@ -233,6 +233,30 @@ def test_reorder(data):
     assert frame.levels(res["c"]) == ["c", "a", "b"]
 
 
+def test_after_stat_column_preserves_factor_keys() -> None:
+    from plotnine import after_stat, scale_color_discrete, scale_color_manual
+
+    df = pl.DataFrame({"k": [1, 2, 1]})
+    p = ggplot(df, aes("k", "k", fill="factor(k)"))
+    palette = scale_color_manual(values={1: "red", 2: "blue"})
+    fill = nw.col("fill")
+    for expr in ("fill", fill, fill.alias("key").alias("color")):
+        points = p + geom_point(aes(color=after_stat(expr)))
+        scale = points.build().scales.get_scales("color")
+        assert isinstance(scale, scale_color_discrete)
+        assert list(scale.final_limits) == [1, 2]
+        assert (points + palette).layer_data()["color"].to_list() == [
+            "red",
+            "blue",
+            "red",
+        ]
+
+    changed = (fill.cast(nw.String) + "!").alias("color")
+    points = p + geom_point(aes(color=after_stat(changed)))
+    scale = points.build().scales.get_scales("color")
+    assert scale is not None and list(scale.final_limits) == ["1!", "2!"]
+
+
 def test_independent_categorical_mappings() -> None:
     from plotnine import (
         aes,

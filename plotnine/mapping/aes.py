@@ -15,6 +15,7 @@ from mizani._colors.utils import is_color_tuple
 from .. import _frame as frame
 from ..iapi import labels_view
 from ._asis import is_asis, is_literal_expression
+from ._expression import root_column
 from .evaluation import after_stat, stage
 
 if TYPE_CHECKING:
@@ -713,11 +714,7 @@ def _expr_label(expr: nw.Expr) -> str | None:
             return None, atom
 
         nodes = value._nodes
-        root = None
-        if nodes and nodes[0].name == "col":
-            match nodes[0].kwargs.get("names"):
-                case [str() as column]:
-                    root = column
+        root = root_column(value)
 
         name = root
         label = (root, atom)

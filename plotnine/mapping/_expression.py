@@ -45,7 +45,7 @@ if TYPE_CHECKING:
 
     from ._env import Environment
 
-__all__ = ("eval_narwhals", "eval_string")
+__all__ = ("eval_narwhals", "eval_string", "root_column")
 
 _TPL_EVAL_FAIL = """\
 Could not evaluate the '{}' mapping: '{}' \
@@ -126,6 +126,35 @@ def eval_string(
         if tb and tb.tb_frame.f_code is not code:
             raise
         raise PlotnineError(_TPL_EVAL_FAIL.format(ae, expr, e)) from e
+
+
+def root_column(expr: nw.Expr, *, direct_only: bool = False) -> str | None:
+    """
+    Identify the single column at the start of a Narwhals expression
+
+    Parameters
+    ----------
+    expr :
+        Expression to inspect without evaluating it.
+    direct_only :
+        Allow only aliases after the column selection. An alias keeps
+        the original factor keys and level order.
+
+    Returns
+    -------
+    :
+        The original name when the expression starts with a single
+        column and meets the `direct_only` condition. Otherwise, `None`.
+    """
+    nodes = expr._nodes
+    if not nodes or nodes[0].name != "col":
+        return None
+    if direct_only and any(node.name != "alias" for node in nodes[1:]):
+        return None
+    match nodes[0].kwargs.get("names"):
+        case [str() as column]:
+            return column
+    return None
 
 
 class _CategoricalNamespace(StackedLookup):
