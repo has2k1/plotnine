@@ -9,6 +9,7 @@ import statsmodels.api as sm
 from plotnine import (
     aes,
     coord_trans,
+    facet_wrap,
     geom_point,
     geom_smooth,
     ggplot,
@@ -356,3 +357,12 @@ class TestFormula:
             method="gls", formula="y ~ np.sin(x)", fill="red", se=True
         )
         assert p == "gls_formula"
+
+
+def test_auto_method_counts_groups_within_panels() -> None:
+    x = np.linspace(0, 1, 1100)
+    data = pd.DataFrame({"x": x, "y": x**2})
+    panels = pd.concat([data.assign(f=i) for i in range(2)])
+    p = ggplot(panels, aes("x", "y")) + facet_wrap("f") + stat_smooth(se=False)
+
+    assert p.build().layers[0].stat.params["method"] == "loess"

@@ -1,5 +1,6 @@
 import warnings
 
+import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
@@ -38,11 +39,12 @@ class stat_smooth(stat):
         ```
 
         With `method="auto"`, plotnine uses a Gaussian GLM if the
-        largest group has at least 2,000 observations. For smaller
-        groups it uses LOESS if scikit-misc is installed, then LOWESS
-        if statsmodels and pandas are installed. If neither smoother
-        is available, it uses a Gaussian GLM. LOWESS does not provide
-        a confidence band. Changing `se` does not change the method.
+        largest group in any panel has at least 2,000 observations.
+        For smaller groups it uses LOESS if scikit-misc is installed,
+        then LOWESS if statsmodels and pandas are installed. If neither
+        smoother is available, it uses a Gaussian GLM. LOWESS does not
+        provide a confidence band. Changing `se` does not change the
+        method.
 
         A custom smoother receives the plot data in its native dataframe
         library, the values of `x` at which to predict and the stat
@@ -155,7 +157,8 @@ class stat_smooth(stat):
     def setup_params(self, data):
         params = self.params
         if params["method"] == "auto":
-            max_group = data["group"].value_counts()["count"].max()
+            counts = data.group_by("PANEL", "group").agg(nw.len().alias("n"))
+            max_group = counts["n"].max()
             params["method"] = "glm"
             if max_group < 2000:
                 try:
