@@ -141,3 +141,62 @@ class TestGrouping:
         )
 
         assert p == "group_stackgroups_binaxis_y"
+
+
+@pytest.mark.parametrize("options", [{}, {"bins": 3}, {"binwidth": 0.5}])
+def test_histodot_breaks(options: dict) -> None:
+    data = pd.DataFrame({"x": [0.5, 1.5]})
+    p = ggplot(data, aes("x")) + stat_bindot(
+        method="histodot", geom="point", breaks=[0, 1, 3], **options
+    )
+    out = nw.from_native(p.layer_data())
+    assert out.select("x", "width", "count").rows() == [(0.5, 1, 1), (2, 2, 1)]
+
+
+def test_histodot_y_breaks() -> None:
+    from plotnine import scale_y_log10
+
+    data = pd.DataFrame({"x": [1, 1], "y": [5, 50]})
+    p = (
+        ggplot(data, aes("x", "y"))
+        + stat_bindot(
+            method="histodot", geom="point", binaxis="y", breaks=[1, 10, 1000]
+        )
+        + scale_y_log10()
+    )
+    out = nw.from_native(p.layer_data())
+    assert out.select("binwidth", "count").rows() == [(1, 1), (2, 1)]
+
+
+def test_tied_weights_across_groups() -> None:
+    weights = range(1, 18)
+    data = pd.DataFrame({"x": 0, "w": weights, "g": [w % 2 for w in weights]})
+    p = ggplot(data, aes("x", weight="w", group="g")) + stat_bindot(
+        binpositions="all", binwidth=0.5, geom="point"
+    )
+    out = nw.from_native(p.layer_data())
+    assert out.sort("group")["count"].to_list() == [72, 81]
+
+
+def test_negative_integer_weight() -> None:
+    from plotnine.exceptions import PlotnineError
+
+    data = pd.DataFrame({"x": [0.5, 0.6], "w": [-1, 1]})
+    p = ggplot(data, aes("x", weight="w")) + stat_bindot(
+        geom="point", binwidth=1
+    )
+    with pytest.raises(PlotnineError, match="nonnegative integers"):
+        p.build()
+
+
+def test_zero_weight_bins() -> None:
+    from plotnine import after_stat
+
+    data = pd.DataFrame({"x": [0.5, 0.6], "w": [0, 0]})
+    p = ggplot(data, aes("x", weight="w"))
+    dropped = p + stat_bindot(geom="point", binwidth=1, drop=True)
+    kept = p + stat_bindot(
+        aes(y=after_stat("ncount")), geom="point", binwidth=1, drop=False
+    )
+    assert len(dropped.layer_data()) == 0
+    assert list(kept.layer_data()["y"]) == [0]

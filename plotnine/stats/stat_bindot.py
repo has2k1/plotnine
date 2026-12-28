@@ -139,7 +139,6 @@ class stat_bindot(stat):
                 bins=params["bins"],
             )
             data = frame.sort(data, binaxis)
-            newdata = frame.sort(newdata, "x")
             data = data.with_columns(
                 newdata[col]
                 for col in ("bin", "binwidth", "weight", "bincenter")
@@ -149,31 +148,30 @@ class stat_bindot(stat):
     def compute_group(self, data, scales):
         params = self.params
         backend = data.implementation
-        # Check that weights are whole numbers
-        # (for dots, weights must be whole)
         weight = data["weight"] if "weight" in data.columns else None
-        if weight is not None:
-            int_status = [
-                (w * 1.0).is_integer() for w in frame.to_numpy(weight)
-            ]
-            if not all(int_status):
-                raise PlotnineError(
-                    "Weights for stat_bindot must be nonnegative integers."
-                )
+        if weight is not None and not all(
+            w >= 0 and float(w).is_integer() for w in frame.to_numpy(weight)
+        ):
+            raise PlotnineError(
+                "Weights for stat_bindot must be nonnegative integers."
+            )
 
         if params["binaxis"] == "x":
-            rangee = scales.x.dimension((0, 0))
+            scale = scales.x
             values = frame.to_numpy(data["x"])
             midline = 0  # Make pyright happy
         else:
-            rangee = scales.y.dimension((0, 0))
+            scale = scales.y
             values = frame.to_numpy(data["y"])
             # The middle of each group, on the stack axis
             x = frame.to_numpy(data["x"])
             midline = np.mean([x.min(), x.max()])
 
+        rangee = scale.dimension((0, 0))
         if params["method"] == "histodot":
-            if params["binwidth"] is not None:
+            if params["breaks"] is not None:
+                breaks = scale.transform(np.asarray(params["breaks"]))
+            elif params["binwidth"] is not None:
                 breaks = breaks_from_binwidth(
                     rangee, params["binwidth"], boundary=params["origin"]
                 )
@@ -221,13 +219,10 @@ class stat_bindot(stat):
             # plyr::ddply + plyr::summarize
             data = frame.group_apply(data, "bincenter", func)
 
-            if data["count"].sum() != 0:
-                count = nw.col("count").fill_null(0)
-                data = data.with_columns(count=count).with_columns(
-                    ncount=nw.col("count") / nw.col("count").abs().max()
-                )
-                if params["drop"]:
-                    data = data.filter(nw.col("count") > 0)
+            max_count = data["count"].max() or 1
+            data = data.with_columns(ncount=nw.col("count") / max_count)
+            if params["drop"]:
+                data = data.filter(nw.col("count") > 0)
 
         if params["binaxis"] == "x":
             # For x binning, the width of the geoms
@@ -298,7 +293,8 @@ def densitybin(
         binwidth = np.ptp(rangee) / bins
 
     # Sort weight and x, by x
-    order = np.argsort(x)
+    # Match the stable row order used when binning across groups.
+    order = np.argsort(x, kind="stable")
     weight = weight[order]
     x = x[order]
 
