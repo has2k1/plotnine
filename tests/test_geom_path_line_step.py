@@ -14,6 +14,7 @@ from plotnine import (
     geom_step,
     ggplot,
     stat_ecdf,
+    ylim,
 )
 from plotnine.exceptions import PlotnineWarning
 
@@ -154,3 +155,12 @@ def test_empty_layer_data():
     # Missing values are handled when the layers are drawn
     for lyr in p.build().layers:
         assert len(lyr.geom.handle_na(nw.from_native(lyr.data))) == 0
+
+
+@pytest.mark.parametrize("n", [1, 5])
+def test_fully_censored_path(n: int) -> None:
+    data = pd.DataFrame({"x": range(n), "y": 5})
+    p = ggplot(data, aes("x", "y")) + geom_path() + ylim(0, 1)
+
+    with pytest.warns(PlotnineWarning, match=f"Removed {n} rows"):
+        p.draw_test()

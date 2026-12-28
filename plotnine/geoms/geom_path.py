@@ -9,7 +9,7 @@ import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
-from .._utils import SIZE_FACTOR, make_line_segments, match, to_rgba
+from .._utils import SIZE_FACTOR, make_line_segments, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .geom import geom
@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
-    from plotnine.typing import BoolArray
 
 
 @document
@@ -66,37 +65,23 @@ class geom_path(geom):
     }
 
     def handle_na(self, data: DataFrame) -> DataFrame:
-        def keep(x: BoolArray) -> BoolArray:
-            # first non-missing to last non-missing
-            first = match([False], x, nomatch=1, start=0)[0]
-            last = len(x) - match([False], x[::-1], nomatch=1, start=0)[0]
-            bool_idx = np.hstack(
-                [
-                    np.repeat(False, first),
-                    np.repeat(True, last - first),
-                    np.repeat(False, len(x) - last),
-                ]
-            )
-            return bool_idx
-
         if not len(data):
             return data
 
-        # Get indices where any row for the select aesthetics has
-        # NaNs at the beginning or the end. Those we drop
-        columns = ["x", "y", "size", "color", "linetype"]
-        bool_idx = np.column_stack(
-            [
-                keep(frame.numpy_missing_mask(data[c]))  # Beginning or the End
-                for c in columns
-                if c in data.columns
-            ]
-        )
-        bool_idx = np.all(bool_idx, axis=1)  # Across the aesthetics
+        # Interior gaps break the line, so trim only the ends.
+        keep = np.ones(len(data), dtype=bool)
+        aesthetics = ("x", "y", "size", "color", "linetype")
+        columns = [c for c in aesthetics if c in data.columns]
+        for column in columns:
+            valid = np.flatnonzero(~frame.numpy_missing_mask(data[column]))
+            if not len(valid):
+                keep[:] = False
+                break
+            keep[: valid[0]] = False
+            keep[valid[-1] + 1 :] = False
 
-        # return data
         n1 = len(data)
-        data = frame.filter_rows(data, bool_idx)
+        data = frame.filter_rows(data, keep)
         n2 = len(data)
 
         if n2 != n1 and not self.params["na_rm"]:
