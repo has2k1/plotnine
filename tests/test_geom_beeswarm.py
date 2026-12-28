@@ -107,3 +107,12 @@ def test_spread_pseudorandom():
         + geom_beeswarm(spread="pseudorandom", random_state=123)
     )
     assert p == "spread_pseudorandom"
+
+
+def test_empty_swarm_after_limits() -> None:
+    from plotnine import geom_sina, ylim
+
+    df = pd.DataFrame({"x": [1, 1], "y": [1, 1]})
+    p = ggplot(df, aes("x", "y")) + ylim(3, 4)
+    for swarm in (geom_beeswarm, geom_sina):
+        assert not (p + swarm(na_rm=True)).draw().axes[0].collections

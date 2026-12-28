@@ -375,6 +375,9 @@ def finish_swarm_layer(data: DataFrame, style: str) -> DataFrame:
     span after panel computation. Scale `x_diff` by the change before
     adding it to `x`.
     """
+    if not len(data):
+        return data
+
     x_mean = cast("FloatArray", frame.to_numpy(data["x"]))
     x_mod = frame.to_numpy((data["xmax"] - data["xmin"]) / data["width"])
     x = x_mean + frame.to_numpy(data["x_diff"]) * x_mod
