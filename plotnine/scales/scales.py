@@ -404,8 +404,11 @@ def _combine(parts: list[tuple[np.ndarray, Any]], n: int) -> np.ndarray:
     """
     arrays = [(idx, np.asarray(values)) for idx, values in parts]
     if all(arr.ndim == 1 and arr.dtype.kind in "biuf" for _, arr in arrays):
-        dtype = np.result_type(float, *[arr.dtype for _, arr in arrays])
-        out = np.full(n, np.nan, dtype=dtype)
+        dtype = np.result_type(*[arr.dtype for _, arr in arrays])
+        if sum(len(arr) for _, arr in arrays) == n:
+            out = np.empty(n, dtype=dtype)
+        else:
+            out = np.full(n, np.nan, dtype=np.result_type(dtype, float))
         for idx, arr in arrays:
             out[idx] = arr
     else:

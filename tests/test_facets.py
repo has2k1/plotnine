@@ -10,6 +10,7 @@ from plotnine import (
     geom_abline,
     geom_path,
     geom_point,
+    geom_smooth,
     ggplot,
 )
 from plotnine.data import mpg, mtcars
@@ -41,6 +42,16 @@ def test_facet_wrap_one_var():
     assert p == "facet_wrap_one_var"
     assert p2 == "facet_wrap_one_var"
     assert p3 == "facet_wrap_one_var"
+
+
+def test_integer_predictions_with_free_scales() -> None:
+    df = pd.DataFrame(
+        {"x": [1, 2, 4] * 2, "y": [1, 3, 2] * 2, "f": list("aaabbb")}
+    )
+    p = ggplot(df, aes("x", "y")) + geom_smooth(method="lm")
+    for facets in (facet_wrap("f"), facet_wrap("f", scales="free_x")):
+        predictions = (p + facets).build().layers[0].data
+        assert predictions["x"].to_list() == [1, 2, 4] * 2
 
 
 def test_facet_wrap_expression():
