@@ -257,6 +257,23 @@ def test_numpy_datetime_limits(make_frame: Callable) -> None:
         assert built.layers[0].data["x"].to_list() == [20090]
 
 
+def test_missing_timedelta(make_frame: Callable) -> None:
+    from datetime import timedelta
+
+    import numpy as np
+
+    df = make_frame(
+        {
+            "x": [timedelta(seconds=1), None, timedelta(seconds=3)],
+            "y": [1, 2, 3],
+        }
+    )
+    p = ggplot(df, aes("x", "y")) + geom_point(na_rm=True)
+    fig = p.draw()
+    offsets = np.asarray(fig.axes[0].collections[0].get_offsets())
+    np.testing.assert_allclose(offsets, [[1 / 86400, 1], [3 / 86400, 3]])
+
+
 def test_numpy_timedelta_limits(make_frame: Callable) -> None:
     from datetime import timedelta
 

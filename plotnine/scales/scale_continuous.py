@@ -229,7 +229,15 @@ class scale_continuous(
                     self._trans.tz = values.item(0).tzinfo
 
             with suppress(TypeError):
-                transformed[ae] = self.transform(scale_values(s))
+                if s.dtype == nw.Duration and s.null_count():
+                    valid = ~s.is_null().to_numpy()
+                    result = np.full(len(s), np.nan)
+                    result[valid] = self.transform(
+                        scale_values(s.drop_nulls())
+                    )
+                    transformed[ae] = result
+                else:
+                    transformed[ae] = self.transform(scale_values(s))
         return frame.assign(df, **transformed)
 
     def transform(self, x: TFloatArrayLike) -> TFloatArrayLike:
