@@ -422,3 +422,19 @@ def test_invalid_mavg_window(window: float, options: dict) -> None:
         ValueError, match="window must be a non-negative integer"
     ):
         p.build()
+
+
+def test_auto_method_excludes_censored_pairs() -> None:
+    from plotnine import ylim
+
+    x = np.arange(2000, dtype=float)
+    y = np.sin(x / 300)
+    y[-1] = 5
+    data = pd.DataFrame({"x": x, "y": y})
+    p = ggplot(data, aes("x", "y")) + geom_smooth(se=False)
+    censored = (p + ylim(-2, 2)).layer_data()
+    trimmed = (
+        ggplot(data.iloc[:-1], aes("x", "y")) + geom_smooth(se=False)
+    ).layer_data()
+    np.testing.assert_allclose(censored["y"], trimmed["y"])
+    assert len((p + ylim(6, 7)).layer_data()) == 0

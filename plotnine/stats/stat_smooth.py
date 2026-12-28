@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import warnings
+from typing import TYPE_CHECKING
 
 import narwhals as nw
 import numpy as np
@@ -9,6 +12,9 @@ from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .smoothers import predictdf
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
 
 
 @document
@@ -39,7 +45,8 @@ class stat_smooth(stat):
         ```
 
         With `method="auto"`, plotnine uses a Gaussian GLM if the
-        largest group in any panel has at least 2,000 observations.
+        largest group in any panel has at least 2,000 finite pairs of
+        `x` and `y` values.
         For smaller groups it uses LOESS if scikit-misc is installed,
         then LOWESS if statsmodels and pandas are installed. If neither
         smoother is available, it uses a Gaussian GLM. LOWESS does not
@@ -146,29 +153,8 @@ class stat_smooth(stat):
     CREATES = {"se", "ymin", "ymax"}
     DROPPED_AES = ["weight"]
 
-    def setup_data(self, data):
-        """
-        Override to modify data before compute_layer is called
-        """
-        return data.filter(
-            frame.is_finite(data["x"]) & frame.is_finite(data["y"])
-        )
-
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
-        if params["method"] == "auto":
-            counts = data.group_by("PANEL", "group").agg(nw.len().alias("n"))
-            max_group = counts["n"].max()
-            params["method"] = "glm"
-            if max_group < 2000:
-                try:
-                    from skmisc.loess import loess  # noqa: F401
-                except ImportError:
-                    if is_installed("pandas") and is_installed("statsmodels"):
-                        params["method"] = "lowess"
-                else:
-                    params["method"] = "loess"
-
         if (
             params["method"] == "mavg"
             and "window" not in params["method_args"]
@@ -184,6 +170,37 @@ class stat_smooth(stat):
             )
             params["method_args"]["window"] = window
 
+    def setup_data(self, data: DataFrame) -> DataFrame:
+        """
+        Keep finite coordinate pairs and choose a smoother for the layer
+
+        Parameters
+        ----------
+        data :
+            Observations after the position scales have applied their limits.
+
+        Returns
+        -------
+        :
+            Observations eligible for fitting.
+        """
+        data = data.filter(
+            frame.is_finite(data["x"]) & frame.is_finite(data["y"])
+        )
+        params = self.params
+        if params["method"] == "auto":
+            counts = data.group_by("PANEL", "group").agg(nw.len().alias("n"))
+            max_group = counts["n"].max() if len(counts) else 0
+            params["method"] = "glm"
+            if max_group < 2000:
+                try:
+                    from skmisc.loess import loess  # noqa: F401
+                except ImportError:
+                    if is_installed("pandas") and is_installed("statsmodels"):
+                        params["method"] = "lowess"
+                else:
+                    params["method"] = "loess"
+
         if params["formula"]:
             allowed = {"lm", "ols", "wls", "glm", "rlm", "gls"}
             if params["method"] not in allowed:
@@ -192,6 +209,8 @@ class stat_smooth(stat):
                     f"one of {allowed}"
                 )
             params["environment"] = self.environment
+
+        return data
 
     def compute_group(self, data, scales):
         data = frame.sort(data, "x")
