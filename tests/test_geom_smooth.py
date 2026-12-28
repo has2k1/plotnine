@@ -8,6 +8,7 @@ import statsmodels.api as sm
 
 from plotnine import (
     aes,
+    after_stat,
     coord_trans,
     facet_wrap,
     geom_point,
@@ -223,6 +224,25 @@ class TestOther:
         p = self.p + geom_smooth(aes(y="y_noisy"), method="gpr")
         with pytest.warns(UserWarning):
             p.draw_test()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{}, {"formula": "y ~ x"}, {"method_args": {"family": "gaussian"}}],
+)
+def test_glm_prediction_se(kwargs: dict) -> None:
+    data = pd.DataFrame({"x": [1, 2, 3, 4, 5], "y": [1, 3, 2, 5, 4]})
+    p = ggplot(data, aes("x", "y"))
+    smooth = geom_smooth(aes(color=after_stat("se")), method="glm", **kwargs)
+    out = nw.from_native((p + smooth).layer_data())
+
+    # The fitted line is y = 0.6 + 0.8x with residual variance 1.2.
+    se = np.sqrt(1.2 * (1 / 5 + (out["x"].to_numpy() - 3) ** 2 / 10))
+    np.testing.assert_allclose(out["se"], se)
+    assert out["color"].n_unique() > 1
+
+    fit = p + geom_smooth(method="glm", se=False, **kwargs)
+    assert {"se", "ymin", "ymax"}.isdisjoint(fit.layer_data().columns)
 
 
 @pytest.mark.parametrize("pyarrow", [False, True])

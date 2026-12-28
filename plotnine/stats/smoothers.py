@@ -295,9 +295,9 @@ def glm(
         results = fit_least_squares(y, X)
         res = {"x": xseq, "y": results.predict(Xseq)}
         if params["se"]:
-            se = _mean_se(Xseq, results.covariance)
+            res["se"] = _mean_se(Xseq, results.covariance)
             res["ymin"], res["ymax"] = tdist_ci(
-                res["y"], None, se, params["level"]
+                res["y"], None, res["se"], params["level"]
             )
         return frame.new(res, backend=data.implementation)
 
@@ -315,6 +315,7 @@ def glm(
 
     if params["se"]:
         prediction = results.get_prediction(Xseq)
+        res["se"] = np.asarray(prediction.se_mean)
         ci = prediction.conf_int(alpha=1 - params["level"])
         res["ymin"] = ci[:, 0]
         res["ymax"] = ci[:, 1]
@@ -349,6 +350,7 @@ def glm_formula(data, xseq, params):
 
     if params["se"]:
         prediction = results.get_prediction(predictors)
+        res["se"] = np.asarray(prediction.se_mean)
         ci = prediction.conf_int(alpha=1 - params["level"])
         res["ymin"] = ci[:, 0]
         res["ymax"] = ci[:, 1]
