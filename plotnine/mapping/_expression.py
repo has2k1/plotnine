@@ -109,12 +109,7 @@ def eval_string(
     except SyntaxError as e:
         raise PlotnineError(_TPL_EVAL_FAIL.format(ae, expr, e)) from e
 
-    if sources:
-        namespace = _CategoricalNamespace(data, env, sources)
-    else:
-        namespace = StackedLookup(
-            [_OPERATIONS, _NativeColumns(data), env.namespace]
-        )
+    namespace = _CategoricalNamespace(data, env, sources or {})
     try:
         return eval(code, _OPERATIONS.copy(), namespace)
     except NameError as e:
@@ -158,7 +153,7 @@ def root_column(expr: nw.Expr, *, direct_only: bool = False) -> str | None:
 
 
 class _CategoricalNamespace(StackedLookup):
-    """Mapping namespace with original levels for categorical inputs"""
+    """Mapping namespace with the layer backend and original levels"""
 
     def __init__(
         self,
@@ -167,6 +162,7 @@ class _CategoricalNamespace(StackedLookup):
         sources: Mapping[str, Categories],
     ) -> None:
         super().__init__([_OPERATIONS, _NativeColumns(data), env.namespace])
+        self._backend = data.implementation
         self._sources = {k: sources[k] for k in data.columns if k in sources}
         self._inputs: list[tuple[Any, Categories]] = []
 
@@ -182,11 +178,18 @@ class _CategoricalNamespace(StackedLookup):
         return value
 
     def _categorical(self, value: Any) -> Any:
-        """Recover levels only for an unchanged input column"""
+        """Use the layer backend for values without their own series"""
+        if isinstance(value, (Categorical, nw.Expr)):
+            return value
+        s = frame.as_series(value)
+        if s is None:
+            if isinstance(value, (int, float, str)):
+                value = [value]
+            return frame.series(value, backend=self._backend)
         for native, categories in self._inputs:
-            if value is native and (s := frame.as_series(value)) is not None:
+            if value is native:
                 return Categorical(s, categories)
-        return value
+        return s
 
     def _factor(self, values: Any, *args: Any, **kwargs: Any) -> Categorical:
         return factor(self._categorical(values), *args, **kwargs)

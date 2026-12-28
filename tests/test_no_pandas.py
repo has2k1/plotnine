@@ -57,6 +57,28 @@ def test_import_does_not_import_pandas():
     assert result.returncode == 0, result.stderr
 
 
+def test_pyarrow_factors_without_polars() -> None:
+    result = run_without_pandas(
+        """
+        sys.modules["polars"] = None
+
+        import numpy as np
+        import pyarrow as pa
+        from plotnine import aes, geom_point, ggplot
+
+        data = pa.table({"x": [1, 2], "y": [2, 1]})
+        for expr in (
+            "factor([1, 2])",
+            "factor(np.asarray(x))",
+            "reorder([1, 2], y)",
+        ):
+            p = ggplot(data, aes("x", "y", color=expr)) + geom_point()
+            p.draw()
+        """
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_pyarrow_guides_without_polars() -> None:
     result = run_without_pandas(
         """
