@@ -11,6 +11,7 @@ from ..doctools import document
 from ..exceptions import PlotnineWarning
 from ..layer import GeneratedData
 from ..mapping import aes
+from ..mapping._asis import is_asis
 from .geom import geom
 from .geom_path import geom_path
 from .geom_segment import geom_segment
@@ -66,7 +67,11 @@ class geom_hline(geom):
                     PlotnineWarning,
                 )
             data = GeneratedData({"yintercept": np.repeat(yintercept, 1)})
-            mapping = aes(yintercept="yintercept")
+            mapping = aes(
+                yintercept="I(yintercept)"
+                if is_asis(yintercept)
+                else "yintercept"
+            )
             kwargs["show_legend"] = False
 
         geom.__init__(self, mapping, data, **kwargs)

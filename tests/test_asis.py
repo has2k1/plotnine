@@ -5,8 +5,10 @@ from plotnine import (
     aes,
     annotate,
     coord_flip,
+    geom_hline,
     geom_label,
     geom_point,
+    geom_vline,
     ggplot,
 )
 from plotnine.data import mtcars
@@ -62,6 +64,22 @@ def test_asis_in_mapping():
         )
     )
     assert p == "asis_in_mapping"
+
+
+def test_reference_line_intercepts() -> None:
+    points = pd.DataFrame({"x": [10, 20], "y": [10, 20]})
+    p = ggplot(points, aes("x", "y")) + geom_point()
+    for value, position, limits in [
+        (I(0.5), 15, (9.5, 20.5)),
+        (0, 0, (-1, 21)),
+    ]:
+        built = (
+            p + geom_hline(yintercept=value) + geom_vline(xintercept=value)
+        ).build()
+        panel = built.layout.panel_params[0]
+        assert panel.x.range == panel.y.range == limits
+        assert built.layers[1].data["yintercept"].to_list() == [position]
+        assert built.layers[2].data["xintercept"].to_list() == [position]
 
 
 def test_asis_values():
