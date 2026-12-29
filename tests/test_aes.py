@@ -83,6 +83,15 @@ def test_narwhals_labels() -> None:
 def test_narwhals_arithmetic_labels() -> None:
     x, y, z = nw.col("x"), nw.col("y"), nw.col("z")
     assert aes(x + y).labels.x == "x + y"
+    assert aes(x - y).labels.x == "x - y"
+    assert aes((x - y) * z).labels.x == "(x - y) * z"
+    assert aes(2 - (x - y)).labels.x == "2 - (x - y)"
+    assert aes(x - 2 / y).labels.x == "x - 2 / y"
+    assert aes(x / (y * z)).labels.x == "x / (y * z)"
+    assert aes(x // 2 % y).labels.x == "x // 2 % y"
+    assert aes((x**2) ** y).labels.x == "(x ** 2) ** y"
+    assert aes((-x) ** y).labels.x == "(-x) ** y"
+    assert aes((x - 2).alias("literal")).labels.x == "literal"
     assert aes(2 * x).labels.x == "2 * x"
     assert aes(x * 2).labels.x == "x * 2"
     assert aes(2 * (x + y)).labels.x == "2 * (x + y)"
@@ -93,7 +102,17 @@ def test_narwhals_arithmetic_labels() -> None:
     assert aes(x.alias("distance") * 2).labels.x == "distance * 2"
     assert aes((2 * x).alias("total")).labels.x == "total"
     assert aes(x + nw.nth(0)).labels.x is None
-    assert aes((x - y) * z).labels.x is None
+
+
+def test_narwhals_bitwise_labels() -> None:
+    x, y, z = nw.col("x"), nw.col("y"), nw.col("z")
+    assert aes(~x).labels.x == "~x"
+    assert aes(~(x | y)).labels.x == "~(x | y)"
+    assert aes(x | ~y & z).labels.x == "x | ~y & z"
+    assert aes((x | y) & z).labels.x == "(x | y) & z"
+    assert aes(True & x).labels.x == "True & x"
+    if hasattr(x, "__xor__"):
+        assert aes(x ^ (y | z)).labels.x == "x ^ (y | z)"
 
 
 def test_narwhals_unknown_names() -> None:

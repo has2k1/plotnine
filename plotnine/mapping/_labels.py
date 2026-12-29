@@ -14,6 +14,27 @@ from ._expression import root_column
 from .evaluation import stage
 
 _LABEL_NAMES = {f.name for f in fields(labels_view)}
+_UNARY = {"__neg__": "-", "__invert__": "~"}
+_BINARY = {
+    "__or__": ("|", 1),
+    "__xor__": ("^", 2),
+    "__and__": ("&", 3),
+    "__add__": ("+", 4),
+    "__sub__": ("-", 4),
+    "__rsub__": ("-", 4),
+    "__mul__": ("*", 5),
+    "__truediv__": ("/", 5),
+    "__rtruediv__": ("/", 5),
+    "__floordiv__": ("//", 5),
+    "__rfloordiv__": ("//", 5),
+    "__mod__": ("%", 5),
+    "__rmod__": ("%", 5),
+    "__pow__": ("**", 7),
+    "__rpow__": ("**", 7),
+}
+_NUMERIC = (int, float, np.integer, np.floating)
+_UNARY_LEVEL = 6
+_ATOM = 8
 
 
 def make_labels(mapping: Mapping[str, Any]) -> labels_view:
@@ -75,35 +96,45 @@ def _expr_label(expr: nw.Expr) -> str | None:
     """
     Infer a label without evaluating a Narwhals expression
 
-    Show sums and products in operand order. An alias replaces the
-    expression it names. Leave the label unset when it would require
-    data or a user callback.
+    Preserve operand order and grouping in arithmetic and bitwise
+    expressions. An alias replaces the expression it names. Leave the
+    label unset when it would require data or a user callback.
     """
-    operators = {"__add__": ("+", 1), "__mul__": ("*", 2)}
-    numeric = (int, float, np.integer, np.floating)
-    atom = 3
 
     def parse(value: object) -> tuple[str | None, int]:
-        if isinstance(value, numeric):
-            return str(value), atom
+        if isinstance(value, _NUMERIC):
+            text = str(value)
+            return text, _UNARY_LEVEL if text.startswith("-") else _ATOM
         if not isinstance(value, nw.Expr):
-            return None, atom
+            return None, _ATOM
 
         nodes = value._nodes
         root = root_column(value)
 
         name = root
-        label = (root, atom)
+        label = (root, _ATOM)
         remaining = enumerate(nodes[1:], start=1)
         for i, node in remaining:
             op = node.name
-            if op in operators:
-                symbol, level = operators[op]
+            if op in _UNARY:
+                text, level = label
+                if text is not None:
+                    if level < _UNARY_LEVEL:
+                        text = f"({text})"
+                    label = (f"{_UNARY[op]}{text}", _UNARY_LEVEL)
+                continue
+
+            if op in _BINARY:
+                symbol, level = _BINARY[op]
                 (other,) = node.exprs
                 lhs, rhs = label, parse(other)
-                # Narwhals records 2 * x as (x * 2).alias("literal").
-                if (
-                    isinstance(other, numeric)
+                if op.startswith("__r"):
+                    lhs, rhs = rhs, lhs
+                # Narwhals uses an alias for reflected commutative
+                # operations, e.g. 2 * x becomes (x * 2).alias("literal").
+                elif (
+                    symbol in ("+", "*", "&", "|", "^")
+                    and isinstance(other, _NUMERIC)
                     and i + 1 < len(nodes)
                     and nodes[i + 1].name == "alias"
                     and nodes[i + 1].kwargs["name"] == "literal"
@@ -114,11 +145,17 @@ def _expr_label(expr: nw.Expr) -> str | None:
                 left, left_level = lhs
                 right, right_level = rhs
                 if left is None or right is None:
-                    label = (None, atom)
+                    label = (None, _ATOM)
                     continue
-                if left_level < level:
+                # Powers group from the right, so (x ** y) ** z needs
+                # parentheses on the left instead of the right.
+                if left_level < level or (
+                    symbol == "**" and left_level == level
+                ):
                     left = f"({left})"
-                if right_level <= level:
+                if right_level < level or (
+                    symbol != "**" and right_level == level
+                ):
                     right = f"({right})"
                 label = (f"{left} {symbol} {right}", level)
                 continue
@@ -141,7 +178,7 @@ def _expr_label(expr: nw.Expr) -> str | None:
                 "ORDERABLE_AGGREGATION",
             ):
                 name = None
-            label = (name, atom)
+            label = (name, _ATOM)
         return label
 
     # The display text loses punctuation. If the private node format

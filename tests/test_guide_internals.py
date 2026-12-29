@@ -125,7 +125,7 @@ def test_colour_bar_without_an_inferred_title() -> None:
 
     points = pd.DataFrame({"x": [1, 2, 3], "y": [1, 1, 2]})
     p = (
-        ggplot(points, aes("x", "y", color=nw.col("x") - nw.col("y")))
+        ggplot(points, aes("x", "y", color=nw.nth(0) - nw.nth(1)))
         + geom_point()
     )
     labelled = p + labs(color="Difference")
