@@ -21,7 +21,7 @@ from .._utils import (
     resolution,
 )
 from ..exceptions import PlotnineError
-from ..mapping.aes import has_groups
+from ..layer import has_groups
 from .binning import breaks_from_bins, breaks_from_binwidth, cut
 from .stat_density import compute_density
 

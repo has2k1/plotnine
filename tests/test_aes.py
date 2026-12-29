@@ -19,8 +19,7 @@ from plotnine import (
     stat_ecdf,
     stat_function,
 )
-from plotnine.mapping._atomic import broadcast_ae_value, color
-from plotnine.mapping.aes import make_labels
+from plotnine.mapping._atomic import broadcast_ae_value
 
 data = pd.DataFrame(
     {
@@ -218,19 +217,24 @@ class TestTransScale:
         assert p == "geom_crossbar"
 
 
-def test_make_labels():
-    mapping = {"y": "y", "color": ["Treatment"]}
-    labels = make_labels(mapping)
-    assert labels.color == "Treatment"
-
-    mapping = {"y": "y", "color": ["Treatment", "Control"]}
-    labels = make_labels(mapping)
-    assert labels.color is None
+def test_sequence_labels() -> None:
+    assert aes(color=["Treatment"]).labels.color == "Treatment"
+    assert aes(color=["Treatment", "Control"]).labels.color is None
 
 
-def test_broadcast_ae_value():
-    result = broadcast_ae_value("red", "color", 3)
-    assert result == [color("red").value] * 3
+def test_broadcast_ae_value() -> None:
+    assert broadcast_ae_value("red", "color", 3) == ["red"] * 3
+    for ae, value in (
+        ("color", (1, 0, 0)),
+        ("color", (1, 0, 0, 0.5)),
+        ("linetype", (0, (3, 2))),
+        ("shape", (4, 1, 45)),
+    ):
+        assert broadcast_ae_value(value, ae, 2) == [value, value]
+
+    for invalid in ("tada", (0, (3, 2.0)), (0, (3, 2, 1))):
+        with pytest.raises(ValueError):
+            broadcast_ae_value(invalid, "linetype", 2)
 
     with pytest.raises(ValueError):
         broadcast_ae_value("red", "not_an_aesthetic", 3)

@@ -13,13 +13,12 @@ from . import _frame as frame
 from ._utils import array_kind, check_required_aesthetics, ninteraction
 from ._utils.registry import Registry
 from .exceptions import PlotnineError
+from .mapping._labels import make_labels
 from .mapping.aes import (
-    NO_GROUP,
     POSITION_AESTHETICS,
     X_AESTHETICS,
     Y_AESTHETICS,
     aes,
-    make_labels,
 )
 from .mapping.evaluation import EvaluatedData, stage
 
@@ -46,6 +45,9 @@ if typing.TYPE_CHECKING:
         DataLike,
         LayerDataLike,
     )
+
+
+NO_GROUP = -1
 
 
 class layer:
@@ -724,6 +726,19 @@ def add_group(data: DataFrame, categories: dict[str, Categories]) -> DataFrame:
         data.select(columns), drop=True, categories=categories
     )
     return frame.assign(data, group=group)
+
+
+def has_groups(data: DataFrame) -> bool:
+    """
+    Check whether the layer has explicit or inferred groups
+
+    Parameters
+    ----------
+    data :
+        Non-empty layer data with group IDs.
+    """
+    # An ungrouped layer has the same sentinel in every row.
+    return data["group"].item(0) != NO_GROUP
 
 
 def discrete_columns(df: DataFrame, ignore: Sequence[str]) -> Sequence[str]:
