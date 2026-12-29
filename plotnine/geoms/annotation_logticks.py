@@ -16,7 +16,7 @@ from .geom_rug import geom_rug, stroke_rugs
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
-    from typing import Any, Literal
+    from typing import Literal
 
     from matplotlib.axes import Axes
 
@@ -24,7 +24,7 @@ if typing.TYPE_CHECKING:
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.iapi import panel_view
-    from plotnine.typing import AnyArray
+    from plotnine.typing import AnyArray, FloatArray
 
 
 class _geom_logticks(geom_rug):
@@ -138,7 +138,7 @@ class _geom_logticks(geom_rug):
             (major, middle, minor) tick locations
         """
 
-        def _minor(x: Sequence[Any], mid_idx: int) -> AnyArray:
+        def _minor(x: FloatArray, mid_idx: int) -> FloatArray:
             return np.hstack([x[1:mid_idx], x[mid_idx + 1 : -1]])
 
         # * Calculate the low and high powers,

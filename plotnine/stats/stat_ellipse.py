@@ -198,33 +198,33 @@ def cov_trob(
     test_values(x)
     ans: dict[str, Any] = {}
 
-    # wt
     if wt is None:
-        wt = np.ones(n)
+        weights = np.ones(n)
     else:
-        wt = np.asarray(wt)
-        ans["wt0"] = wt
+        weights = np.asarray(wt)
+        ans["wt0"] = weights
 
-        if len(wt) != n:
+        if len(weights) != n:
             raise ValueError(
                 "length of 'wt' must equal number of observations."
             )
-        if any(wt < 0):
+        if any(weights < 0):
             raise ValueError("Negative weights not allowed.")
-        if not np.sum(wt):
+        if not np.sum(weights):
             raise ValueError("No positive weights.")
 
-        x = x[wt > 0, :]
-        wt = wt[wt > 0]
+        positive = weights > 0
+        x = x[positive, :]
+        weights = weights[positive]
         n, _ = x.shape
 
-    wt = wt[:, np.newaxis]
+    weights = weights[:, np.newaxis]
 
     # loc
     use_loc = False
     if isinstance(center, bool):
         if center:
-            loc = np.sum(wt * x, axis=0) / wt.sum()
+            loc = np.sum(weights * x, axis=0) / weights.sum()
             use_loc = True
         else:
             loc = np.zeros(p)
@@ -237,26 +237,26 @@ def cov_trob(
     iteration = 0
     X = np.array([], ndmin=x.ndim)
 
-    w = wt * (1 + p / nu)
+    w = weights * (1 + p / nu)
     for iteration in range(maxit):
         w0 = w
         X = scale_simp(x, loc, n, p)
         _, s, v = linalg.svd(np.sqrt(w / np.sum(w)) * X)
         wX = X @ v.T @ np.diag(np.full(p, 1 / s))
         Q = np.squeeze((wX**2) @ np.ones(p))
-        w = (wt * (nu + p)) / (nu + Q)[:, np.newaxis]
+        w = (weights * (nu + p)) / (nu + Q)[:, np.newaxis]
         if use_loc:
             loc = np.sum(w * x, axis=0) / w.sum()
         if all(np.abs(w - w0) < tol):
             break
     else:  # nobreak
-        _c1 = np.mean(w) - np.mean(wt) > tol
+        _c1 = np.mean(w) - np.mean(weights) > tol
         _c2 = np.abs(np.mean(w * Q) / p - 1) > tol  # pyright: ignore
         if _c1 and _c2:
             warn("Convergence probably failed.", PlotnineWarning)
 
     _a = np.sqrt(w) * X
-    cov = (_a.T @ _a) / np.sum(wt)
+    cov = (_a.T @ _a) / np.sum(weights)
 
     if cor:
         sd = np.sqrt(np.diag(cov))
