@@ -196,6 +196,10 @@ title: Changelog
   gradients in some SVG viewers. This applies to compositions and insets
   without changing the colourbar mode used for other output formats.
 
+- [](:class:`~plotnine.geom_raster`) no longer raises a `KeyError` when
+  `fill` is mapped to a discrete variable.
+  ({{< issue 1186 >}})
+
 - [](:class:`~plotnine.scale_size_datetime`) now honours its `range`
   argument. Previously it was ignored and mapping data raised an error.
 

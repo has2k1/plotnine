@@ -49,3 +49,13 @@ def test_gap_with_interpolation():
     # Warns about uneven vertical intervals
     with pytest.warns(PlotnineWarning):
         assert p == "gap_with_interpolation"
+
+
+def test_discrete_fill_legend():
+    # Raster cells have no border, but the legend key used to require
+    # the border aesthetics
+    data = pd.DataFrame(
+        {"x": [1, 2, 1, 2], "y": [1, 1, 2, 2], "g": list("abba")}
+    )
+    p = ggplot(data, aes("x", "y", fill="g")) + geom_raster()
+    p.draw_test()
