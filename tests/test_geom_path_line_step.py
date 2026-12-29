@@ -56,6 +56,28 @@ def test_arrow():
     assert p == "arrow"
 
 
+def test_arrow_varying_color():
+    data = pd.DataFrame(
+        {
+            "x": [1, 2, 3, 4, 5, 6],
+            "y": [1, 3, 2, 4, 2, 1],
+            "group": [1, 1, 1, 1, 2, 2],
+        }
+    )
+    p = ggplot(data, aes("x", "y", color="x", group="group")) + geom_path(
+        arrow=arrow(ends="both")
+    )
+
+    lines, first, last = p.draw().axes[0].collections
+    first_tips = [tuple(path.vertices[1]) for path in first.get_paths()]
+    last_tips = [tuple(path.vertices[1]) for path in last.get_paths()]
+    assert first_tips == [(1, 1), (5, 2)]
+    assert last_tips == [(4, 4), (6, 1)]
+    colors = lines.get_edgecolors()
+    np.testing.assert_allclose(first.get_edgecolors(), colors[[0, 3]])
+    np.testing.assert_allclose(last.get_edgecolors(), colors[[2, 3]])
+
+
 def test_arrow_facets():
     data = pd.DataFrame(
         {"x": [1, 3, 2, 4], "y": [10, 9, 10, 9], "z": ["a", "a", "b", "b"]}

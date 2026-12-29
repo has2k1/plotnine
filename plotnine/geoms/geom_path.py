@@ -281,8 +281,8 @@ class arrow:
         ax : axes
             Axes on which to plot.
         constant: bool
-            If the path attributes vary along the way. If false,
-            the arrows are per segment of the path
+            Whether aesthetics are constant along the path. If false,
+            each arrowhead uses the style of its adjacent segment.
         params : dict
             Combined parameters for the geom and stat. Also
             includes the `zorder`.
@@ -301,37 +301,34 @@ class arrow:
         if not constant:
             from matplotlib.collections import PathCollection
 
-            # Get segments/points (x1, y1) -> (x2, y2)
-            # for which to calculate the arrow heads
-            idx1: list[int] = []
-            idx2: list[int] = []
-            for _, df in data.groupby("group"):
-                idx1.extend(df.index[:-1].to_list())
-                idx2.extend(df.index[1:].to_list())
+            groups = data.groupby("group")
 
-            d = {
-                "zorder": params["zorder"],
-                "rasterized": params["raster"],
-                "edgecolor": data.loc[idx1, "color"],
-                "facecolor": data.loc[idx1, "facecolor"],
-                "linewidth": data.loc[idx1, "linewidth"],
-                "linestyle": data.loc[idx1, "linetype"],
-            }
+            def draw_end(*, at_start: bool):
+                if at_start:
+                    start, end = groups.nth(0), groups.nth(1)
+                else:
+                    start, end = groups.nth(-2), groups.nth(-1)
 
-            x1 = data.loc[idx1, "x"].to_numpy()
-            y1 = data.loc[idx1, "y"].to_numpy()
-            x2 = data.loc[idx2, "x"].to_numpy()
-            y2 = data.loc[idx2, "y"].to_numpy()
+                # Each segment takes its style from its starting point,
+                # even when the arrowhead is drawn at the other end.
+                d = {
+                    "zorder": params["zorder"],
+                    "rasterized": params["raster"],
+                    "edgecolor": start["color"],
+                    "facecolor": start["facecolor"],
+                    "linewidth": start["linewidth"],
+                    "linestyle": start["linetype"],
+                }
+                tip, tail = (start, end) if at_start else (end, start)
+                x1, y1 = tip[["x", "y"]].to_numpy().T
+                x2, y2 = tail[["x", "y"]].to_numpy().T
+                paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
+                ax.add_collection(PathCollection(paths, **d))
 
             if first:
-                paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
-                coll = PathCollection(paths, **d)
-                ax.add_collection(coll)
+                draw_end(at_start=True)
             if last:
-                x1, y1, x2, y2 = x2, y2, x1, y1
-                paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
-                coll = PathCollection(paths, **d)
-                ax.add_collection(coll)
+                draw_end(at_start=False)
         else:
             from matplotlib.patches import PathPatch
 
