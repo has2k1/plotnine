@@ -24,13 +24,21 @@ def bootstrap_statistics(
         random_state = np.random
 
     alpha = 1 - confidence_interval
-    size = (n_samples, len(series))
-    if isinstance(random_state, np.random.Generator):
-        inds = random_state.integers(0, len(series), size=size)
-    else:
-        inds = random_state.randint(0, len(series), size=size)
-    samples = series.to_numpy()[inds]
-    means = np.sort(statistic(samples, axis=1))
+    values = series.to_numpy()
+    draw = (
+        random_state.integers
+        if isinstance(random_state, np.random.Generator)
+        else random_state.randint
+    )
+    # Bound both the index and sample matrices while keeping the same
+    # row-major sequence of random draws.
+    batch_size = max(1, 1_000_000 // max(1, len(values)))
+    batches = []
+    for start in range(0, n_samples, batch_size):
+        size = (min(batch_size, n_samples - start), len(values))
+        indices = draw(0, len(values), size=size)
+        batches.append(statistic(values[indices], axis=1))
+    means = np.sort(np.concatenate(batches))
     return pd.DataFrame(
         {
             "ymin": means[int((alpha / 2) * n_samples)],

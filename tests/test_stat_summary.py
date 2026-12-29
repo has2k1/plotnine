@@ -14,6 +14,31 @@ data = pd.DataFrame(
 )
 
 
+@pytest.mark.parametrize(
+    "generator", [np.random.RandomState, np.random.default_rng]
+)
+def test_bootstrap_batches_preserve_samples(generator):
+    from plotnine.stats.stat_summary import bootstrap_statistics
+
+    series = pd.Series(np.arange(2001, dtype=float))
+    rng = generator(42)
+    reference = generator(42)
+    draw = getattr(reference, "integers", None) or reference.randint
+    indices = draw(0, len(series), size=(513, len(series)))
+    means = np.sort(series.to_numpy()[indices].mean(axis=1))
+    sizes = []
+
+    def mean(x, axis=None):
+        if axis is not None:
+            sizes.append(len(x))
+        return np.mean(x, axis=axis)
+
+    result = bootstrap_statistics(series, mean, 513, 0.9, rng)
+    assert result.iloc[0].tolist() == [means[25], means[487], series.mean()]
+    assert rng.random() == reference.random()
+    assert sum(sizes) == 513 and len(sizes) > 1
+
+
 def test_mean_cl_boot():
     p = ggplot(data, aes("x", "y")) + stat_summary(
         fun_data="mean_cl_boot", random_state=random_state, size=2
