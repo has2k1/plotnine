@@ -185,19 +185,13 @@ def assign_bins(
     #   - the weight of each x value
     # Then create a weighted frequency table
     bins_long = pd.DataFrame({"bin_idx": bin_idx, "weight": weight})
-    wftable = bins_long.pivot_table(
-        "weight", index=["bin_idx"], aggfunc="sum"
-    )["weight"]
-
-    # Empty bins get no value in the computed frequency table.
-    # We need to add the zeros and since frequency table is a
-    # Series object, we need to keep it ordered
-    if len(wftable) < len(bin_x):
-        empty_bins = set(range(len(bin_x))) - set(bin_idx)
-        for b in empty_bins:
-            wftable.loc[b] = 0  # pyright: ignore
-        wftable = wftable.sort_index()
-    bin_count = wftable.tolist()
+    # Fill empty bins in order without growing the Series row by row.
+    bin_count = (
+        bins_long.groupby("bin_idx")["weight"]
+        .sum()
+        .reindex(range(len(bin_x)), fill_value=0)
+        .tolist()
+    )
 
     if pad:
         bw0 = bin_widths[0]

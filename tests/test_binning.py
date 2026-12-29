@@ -3,6 +3,7 @@ import numpy as np
 from plotnine.scales import scale_x_continuous, scale_x_discrete
 from plotnine.stats.binning import (
     _adjust_breaks,
+    assign_bins,
     breaks_from_bins,
     breaks_from_binwidth,
     fuzzybreaks,
@@ -46,6 +47,21 @@ def test_breaks_from_binwidth():
     assert (breaks[1] + breaks[0]) / 2 == limits[0]
     assert (breaks[-1] + breaks[-2]) / 2 == limits[1]
     assert list(breaks) == list(breaks2)
+
+
+def test_assign_bins_sparse_weights():
+    result = assign_bins(
+        x=np.array([0.5, 1, 3.5, 7, 12]),
+        breaks=np.array([0, 1, 3, 4, 7, 10]),
+        weight=np.array([2, 1, 4, 2, 10]),
+        pad=True,
+    )
+
+    # Empty bins stay in place, and the out-of-range weight is excluded.
+    np.testing.assert_array_equal(result["count"], [0, 3, 0, 4, 2, 0, 0])
+    np.testing.assert_allclose(
+        result["density"] * result["width"], result["count"] / 9
+    )
 
 
 def test_fuzzybreaks():
