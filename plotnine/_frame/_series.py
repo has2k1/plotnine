@@ -128,14 +128,16 @@ def series(
                 )
             elif (
                 backend.is_pandas_like()
-                and s.dtype.is_integer()
+                and (s.dtype.is_integer() or s.dtype == nw.Boolean)
                 and s.null_count()
             ):
                 import pandas as pd
 
-                # Nullable pandas integers use the Narwhals spelling.
+                pandas_dtype = (
+                    "boolean" if s.dtype == nw.Boolean else str(s.dtype)
+                )
                 s = nw.from_native(
-                    pd.Series(s.to_list(), dtype=str(s.dtype)),
+                    pd.Series(s.to_list(), dtype=pandas_dtype),
                     series_only=True,
                 )
             else:

@@ -174,6 +174,25 @@ def test_scale_map_native_index(make_frame: Callable) -> None:
 
 
 @pytest.mark.pandas_only
+@pytest.mark.parametrize("make_frame", ["polars", "pyarrow"], indirect=True)
+def test_mixed_nullable_boolean_facets(make_frame: Callable) -> None:
+    import pandas as pd
+
+    first = pd.DataFrame({"x": [1, 2], "g": [True, False]})
+    second = make_frame({"x": [3, 4, 5], "g": [True, None, False]})
+    p = (
+        ggplot(first, aes("x", "x"))
+        + geom_point()
+        + geom_point(data=second)
+        + facet_wrap("g")
+    )
+    built = p.build()
+    assert built.layout.layout["g"].to_list() == [False, True, pd.NA]
+    assert built.layers[0].data.sort("x")["PANEL"].to_list() == [2, 1]
+    assert built.layers[1].data.sort("x")["PANEL"].to_list() == [2, 3, 1]
+
+
+@pytest.mark.pandas_only
 def test_mixed_layer_backends() -> None:
     import pandas as pd
     import polars as pl
