@@ -10,6 +10,7 @@ from plotnine import (
     geom_smooth,
     ggplot,
     stat_smooth,
+    xlim,
 )
 from plotnine.exceptions import PlotnineWarning
 
@@ -109,6 +110,31 @@ def test_discrete_x_fullrange():
     )
 
     assert p == "discrete_x_fullrange"
+
+
+def test_integer_x_fullrange_is_evaluated_at_n_points():
+    # The curve must not depend on whether x is stored as int or float
+    data = pd.DataFrame({"x": range(1, 7), "y": [1, 4, 9, 16, 25, 36]})
+
+    def smooth_data(data):
+        p = (
+            ggplot(data, aes("x", "y"))
+            + geom_smooth(
+                method="lm",
+                formula="y ~ x + I(x**2)",
+                fullrange=True,
+                n=20,
+            )
+            + xlim(0, 8)
+        )
+        return p.build().layers[0].data
+
+    int_x = smooth_data(data)
+    float_x = smooth_data(data.astype({"x": float}))
+
+    np.testing.assert_allclose(int_x["x"], np.linspace(0, 8, 20))
+    np.testing.assert_allclose(int_x["y"], int_x["x"] ** 2, atol=1e-8)
+    np.testing.assert_allclose(int_x["y"], float_x["y"])
 
 
 def test_continuous_x():
