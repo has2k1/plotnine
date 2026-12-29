@@ -280,6 +280,27 @@ def test_nullable_facet_and_colour(key: pd.Series) -> None:
     assert len(set(colours)) == 3
 
 
+@pytest.mark.pandas_only
+def test_nullable_facet_with_unused_levels() -> None:
+    df = pd.DataFrame(
+        {
+            "x": [1, 2, 3],
+            "g": pd.Series([1, pd.NA, 2], dtype="Int64"),
+            "cat": pd.Categorical(["a"] * 3, categories=["a", "b"]),
+        }
+    )
+    p = (
+        ggplot(df, aes("x", "x"))
+        + geom_point()
+        + facet_wrap(["g", "cat"], drop=False)
+    )
+    built = p.build()
+    layout = built.layout.layout
+    assert layout["g"].to_list() == [1, 1, 2, 2, pd.NA, pd.NA]
+    assert layout["cat"].to_list() == ["a", "b"] * 3
+    assert built.layers[0].data.sort("x")["PANEL"].to_list() == [1, 5, 3]
+
+
 def test_facet_grid_with_missing_categorical_values():
     data = pd.DataFrame(
         {

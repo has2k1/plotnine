@@ -509,28 +509,22 @@ def unique_combs(
     Generate all possible combinations of the values in the columns
     """
 
-    def _unique(s: nw.Series[Any]) -> list[Any]:
-        if s.name in categories:
-            levels = _facet_levels(s, categories[s.name])
-            if s.null_count():
-                levels.append(None)
-            return levels
-        return s.unique(maintain_order=True).to_list()
+    def _unique(s: nw.Series[Any]) -> DataFrame:
+        if s.name not in categories:
+            return s.unique(maintain_order=True).to_frame()
 
-    levels = [_unique(df[col]) for col in df.columns]
-    rows = list(itertools.product(*levels))
-    return frame.new(
-        {
-            col: frame.series(
-                [row[i] for row in rows],
-                col,
-                backend=df.implementation,
-                dtype=df[col].dtype,
-            )
-            for i, col in enumerate(df.columns)
-        },
-        backend=df.implementation,
-    )
+        levels = _facet_levels(s, categories[s.name])
+        if s.null_count():
+            levels.append(None)
+        return frame.series(
+            levels, s.name, backend=df.implementation, dtype=s.dtype
+        ).to_frame()
+
+    first, *rest = df.columns
+    combinations = _unique(df[first])
+    for name in rest:
+        combinations = combinations.join(_unique(df[name]), how="cross")
+    return combinations
 
 
 def layout_null(backend: Implementation) -> DataFrame:
