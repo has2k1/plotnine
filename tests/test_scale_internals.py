@@ -1018,10 +1018,20 @@ def test_scales_axis_positions():
     assert s.axis_positions == ("top", "right")
 
 
-def test_manual_colour_with_unmatched_and_missing_levels() -> None:
-    scale = scale_color_manual(
-        values=["red"],
-        limits=["a", np.nan],  # pyright: ignore[reportArgumentType]
-        na_value="grey",
+@pytest.mark.parametrize(
+    "limits", [[np.nan, "a", "b"], ["a", np.nan, "b"], ["a", "b", np.nan]]
+)
+def test_manual_colour_with_unmatched_and_missing_levels(
+    limits: list[str | float],
+) -> None:
+    data = pd.DataFrame({"x": range(4), "g": ["a", "b", "c", np.nan]})
+    p = (
+        ggplot(data, aes("x", "x", color="g"))
+        + geom_point()
+        + scale_color_manual(
+            values=["red", "blue"],
+            limits=limits,  # pyright: ignore[reportArgumentType]
+            na_value="grey",
+        )
     )
-    assert scale.map(["a", "b", np.nan]) == ["red", "grey", "grey"]
+    assert list(p.layer_data()["color"]) == ["red", "blue", "grey", "grey"]

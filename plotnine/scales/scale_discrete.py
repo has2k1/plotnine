@@ -193,8 +193,8 @@ class scale_discrete(
         if limits is None:
             limits = self.final_limits
 
-        n = int(np.sum(~frame.numpy_missing_mask(list(limits))))
-        pal = self.palette(n)
+        levels = [v for v in limits if not frame.is_missing_scalar(v)]
+        pal = self.palette(len(levels))
         if isinstance(pal, dict):
             # manual palette with specific assignments
             pal_match = []
@@ -207,7 +207,7 @@ class scale_discrete(
             if not isinstance(pal, np.ndarray):
                 pal = np.asarray(pal, dtype=object)
             pal_match = [
-                pal[i] if 0 <= i < len(pal) else None for i in match(x, limits)
+                pal[i] if 0 <= i < len(pal) else None for i in match(x, levels)
             ]
 
         if self.na_translate:
