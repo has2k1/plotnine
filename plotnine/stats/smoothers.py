@@ -459,8 +459,9 @@ def mavg(
     n = len(data)
 
     mean, std = _rolling_mean_std(y, method_args, params["se"])
-    # The plotted line starts one row after the first full window.
-    res = {"x": x[window:], "y": mean[window:]}
+    # Match the sampled windows before skipping the first results.
+    step = method_args.get("step")
+    res = {"x": x[::step][window:], "y": mean[window:]}
 
     if std is not None:
         stderr = std[window:]

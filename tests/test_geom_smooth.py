@@ -275,6 +275,21 @@ def test_mavg_large_offset(pyarrow: bool, se: bool) -> None:
         )
 
 
+def test_mavg_step() -> None:
+    x = np.arange(12)
+    p = ggplot(pd.DataFrame({"x": x, "y": x**2}), aes("x", "y"))
+    full = p + geom_smooth(method="mavg", method_args={"window": 3})
+    stepped = p + geom_smooth(
+        method="mavg", method_args={"window": 3, "step": 2}
+    )
+    expected = nw.from_native(full.layer_data())
+    actual = nw.from_native(stepped.layer_data())
+
+    np.testing.assert_array_equal(actual["x"], [6, 8, 10])
+    for column in ("y", "se", "ymin", "ymax"):
+        np.testing.assert_allclose(actual[column], expected[column][3::2])
+
+
 def test_mavg_intervals_across_batches() -> None:
     from scipy.stats import t
 
