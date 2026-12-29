@@ -34,7 +34,9 @@ from plotnine import (
 )
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 
-data = pd.DataFrame({"x": np.arange(10), "y": np.arange(10)})
+from .data import DataFrame
+
+data = DataFrame({"x": np.arange(10), "y": np.arange(10)})
 
 
 def test_labels():
@@ -87,6 +89,7 @@ def test_ggplot_parameters():
 
 
 def test_ggplot_parameters_grouped():
+    data = pd.DataFrame({"x": [1, 1, 2], "y": [1, 2, 3]})
     p = data.groupby("x") >> ggplot(aes("x"))
     assert isinstance(p.data, pd.DataFrame)
 
@@ -166,7 +169,7 @@ def test_calculated_aes():
     mapping4 = aes("x", y="func(..density..)")
     _test()
 
-    data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
+    data = DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
     p = ggplot(data) + geom_bar(aes(x="x", fill=after_stat("count + 2")))
     p.draw_test()
 
@@ -178,8 +181,8 @@ def test_calculated_aes():
 
 
 def test_after_scale_mapping():
-    data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
-    data2 = pd.DataFrame(
+    data = DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
+    data2 = DataFrame(
         {
             # Same as above, but add 2 of each unique element
             "x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4] + [1, 2, 3, 4] * 2
@@ -194,7 +197,7 @@ def test_after_scale_mapping():
 
 
 def test_add_aes():
-    data = pd.DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
+    data = DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
     p = ggplot(data) + geom_point()
     p += aes("var1", "var2")
     p.draw()
@@ -204,7 +207,7 @@ def test_add_aes():
 
 
 def test_add_labs():
-    data = pd.DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
+    data = DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
     p = ggplot(data) + geom_point() + labs(x="x title")
     p += aes("var1", "var2")
     p.draw()
@@ -271,13 +274,14 @@ def test_rrshift_piping():
     assert p.data is data
 
     with pytest.raises(PlotnineError):
-        data >> ggplot(data.copy(), aes("x", "y")) + geom_point()
+        data >> ggplot(data[:], aes("x", "y")) + geom_point()
 
     with pytest.raises(TypeError):
         "not a dataframe" >> ggplot(aes("x", "y")) + geom_point()
 
 
 def test_rrshift_piping_grouped():
+    data = pd.DataFrame({"x": [1, 1, 2], "y": [1, 2, 3]})
     p = data.groupby("x") >> ggplot(aes("x", "y")) + geom_point()
     assert p.data is data
 

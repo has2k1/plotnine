@@ -1,16 +1,17 @@
 import narwhals as nw
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, ggplot, stat_summary_bin
 from plotnine.exceptions import PlotnineWarning
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {
         "xd": list("aaaaabbbbcccccc"),
         "xc": range(15),
-        "y": [1, 2, 3, 4, 5, 1.5, 1.5, 6, 6, 5, 5, 5, 5, 5, 5],
+        "y": [1.0, 2, 3, 4, 5, 1.5, 1.5, 6, 6, 5, 5, 5, 5, 5, 5],
     }
 )
 

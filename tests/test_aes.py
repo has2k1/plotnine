@@ -1,6 +1,5 @@
 import narwhals as nw
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -21,9 +20,11 @@ from plotnine import (
 )
 from plotnine.mapping._atomic import broadcast_ae_value
 
-data = pd.DataFrame(
+from .data import DataFrame, categorical
+
+data = DataFrame(
     {
-        "x": pd.Categorical(["b", "d", "c", "a"], ordered=True),
+        "x": categorical(["b", "d", "c", "a"], ordered=True),
         "y": [1, 2, 3, 4],
     }
 )
@@ -53,7 +54,7 @@ def test_reorder_row_order():
 
 
 def test_labels_series():
-    p = ggplot(data, aes(x=data.x, y=data.y)) + geom_col() + labs(y="yy")
+    p = ggplot(data, aes(x=data["x"], y=data["y"])) + geom_col() + labs(y="yy")
     p.draw()
     assert p.labels.x == "x"
     assert p.labels.y == "yy"
@@ -127,7 +128,7 @@ def test_narwhals_unknown_names() -> None:
 
 
 def test_narwhals_axis_titles() -> None:
-    df = pd.DataFrame({"speed (km/h)": [1, 2], "x": [3, 4]})
+    df = DataFrame({"speed (km/h)": [1, 2], "x": [3, 4]})
     p = (
         ggplot(df, aes(x=nw.col("speed (km/h)")))
         + geom_point(aes(y=nw.col("x").alias("distance") * 2))
@@ -159,7 +160,7 @@ def test_narwhals_stage_labels() -> None:
     count = nw.col("count").alias("Observations")
     p = (
         ggplot(data, aes("x", after_stat(count)))
-        + geom_bar(data=data.iloc[:0])
+        + geom_bar(data=data[:0])
         + geom_bar()
     )
     p.draw_test()
@@ -191,7 +192,7 @@ def test_irregular_shapes():
 
 
 class TestTransScale:
-    df1 = pd.DataFrame({"var": np.arange(1, 11) / 10})
+    df1 = DataFrame({"var": np.arange(1, 11) / 10})
 
     def test_stat_function(self):
         p = (
@@ -214,12 +215,12 @@ class TestTransScale:
             assert p == "stat_ecdf"
 
     def test_stat_bin_2d(self):
-        data = pd.DataFrame({"x": [1, 10, 100, 1000], "y": range(4)})
+        data = DataFrame({"x": [1, 10, 100, 1000], "y": range(4)})
         p = ggplot(data, aes("x", "y")) + stat_bin_2d(bins=3) + scale_x_log10()
         assert p == "stat_bin_2d"
 
     def test_geom_crossbar(self):
-        data = pd.DataFrame({"x": "x", "y": np.linspace(0.1, 1, 10)})
+        data = DataFrame({"x": "x", "y": np.linspace(0.1, 1, 10)})
 
         p = (
             ggplot(data, aes("x", "y"))

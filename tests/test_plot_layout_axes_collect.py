@@ -3,7 +3,6 @@ Visual tests for composition axis and title collection
 """
 
 import narwhals as nw
-import pandas as pd
 from matplotlib.text import Text
 
 from plotnine import (
@@ -19,6 +18,8 @@ from plotnine import (
 from plotnine._utils.yippie import geom as g
 from plotnine._utils.yippie import plot
 from plotnine.composition import plot_layout
+
+from .data import DataFrame
 
 
 def test_collect_axes_across_row():
@@ -84,7 +85,7 @@ def test_collect_titles_without_axes():
 
 
 def test_collect_narwhals_titles() -> None:
-    df = pd.DataFrame({"x": [1, 2], "y": [3, 4], "z": [5, 6]})
+    df = DataFrame({"x": [1, 2], "y": [3, 4], "z": [5, 6]})
     x = nw.col("x")
     a, b = x.name.suffix("_2"), x.name.suffix("_3")
     for left, right, expected in [

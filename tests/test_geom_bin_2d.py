@@ -1,9 +1,10 @@
 import narwhals as nw
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_bin_2d, ggplot, scale_x_log10
+
+from .data import DataFrame
 
 n = 20  # Make even for best results
 reps = np.hstack(
@@ -11,7 +12,7 @@ reps = np.hstack(
 )
 diagonal = np.repeat(np.arange(n), reps)
 
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.hstack([diagonal, diagonal]),
         "y": np.hstack([diagonal, diagonal[::-1]]),
@@ -30,7 +31,7 @@ def test_drop_false():
 
 
 def test_scale_transformed_breaks():
-    data = pd.DataFrame({"x": [1, 10, 100, 1000], "y": range(4)})
+    data = DataFrame({"x": [1, 10, 100, 1000], "y": range(4)})
     p = ggplot(data, aes("x", "y")) + geom_bin_2d(
         breaks=([5, 50, 500], [0.5, 1.5, 2.5])
     )
@@ -41,9 +42,7 @@ def test_scale_transformed_breaks():
 
 
 def test_unequal_breaks_across_groups() -> None:
-    data = pd.DataFrame(
-        {"x": [1, -1, 1], "y": [0.5] * 3, "g": ["a", "b", "b"]}
-    )
+    data = DataFrame({"x": [1, -1, 1], "y": [0.5] * 3, "g": ["a", "b", "b"]})
     p = ggplot(data, aes("x", "y", group="g")) + geom_bin_2d(
         breaks=([0, 2, 10], [0, 1])
     )
@@ -55,7 +54,7 @@ def test_unequal_breaks_across_groups() -> None:
 
 @pytest.mark.parametrize(("x", "y"), [(0, 0.5), (0.5, 0), (0.5, 0.5), (1, 1)])
 def test_single_bin(x: float, y: float) -> None:
-    data = pd.DataFrame({"x": [x], "y": [y]})
+    data = DataFrame({"x": [x], "y": [y]})
     p = ggplot(data, aes("x", "y")) + geom_bin_2d(breaks=[0, 1])
     out = nw.from_native(p.layer_data())
     assert out.select("xmin", "xmax", "ymin", "ymax").rows() == [(0, 1, 0, 1)]
@@ -63,7 +62,7 @@ def test_single_bin(x: float, y: float) -> None:
 
 
 def test_drop_zero_weight_cells() -> None:
-    data = pd.DataFrame({"x": [0.5, 1.5], "w": [0, 1]})
+    data = DataFrame({"x": [0.5, 1.5], "w": [0, 1]})
     p = ggplot(data, aes("x", "x", weight="w"))
     breaks = [0, 1, 2]
     dropped = (p + geom_bin_2d(breaks=breaks, drop=True)).layer_data()
@@ -73,7 +72,7 @@ def test_drop_zero_weight_cells() -> None:
 
 
 def test_density_per_unit_area() -> None:
-    df = pd.DataFrame({"x": [0.5, 2], "y": [0.5, 0.5], "w": [0, 0]})
+    df = DataFrame({"x": [0.5, 2], "y": [0.5, 0.5], "w": [0, 0]})
     p = ggplot(df, aes("x", "y"))
     bins = geom_bin_2d(breaks=([0, 1, 3], [0, 1]), drop=False)
     out = (p + bins).layer_data()

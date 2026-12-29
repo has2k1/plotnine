@@ -33,8 +33,9 @@ from plotnine import (
     theme_void,
     theme_xkcd,
 )
-from plotnine.data import mtcars
 from plotnine.themes.themeable import themeable
+
+from .data import mtcars
 
 LT_MPL310 = version.parse(mpl.__version__) < version.parse("3.10")
 IS_CI = bool(os.environ.get("CI"))

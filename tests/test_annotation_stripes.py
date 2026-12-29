@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -13,8 +12,10 @@ from plotnine import (
     ggplot,
 )
 
+from .data import DataFrame
+
 n = 9
-data = pd.DataFrame({"x": np.arange(n) % 3 + 1, "y": range(n)})
+data = DataFrame({"x": np.arange(n) % 3 + 1, "y": range(n)})
 
 
 def test_annotation_stripes():
@@ -31,7 +32,7 @@ def test_annotation_stripes():
 def test_annotation_stripes_faceting():
     n = len(data)
 
-    data2 = pd.DataFrame(
+    data2 = DataFrame(
         {
             "x": np.hstack([data["x"], data["x"]]),
             "y": np.hstack([data["y"], data["y"]]),
@@ -117,7 +118,7 @@ def test_annotation_stripes_fill_direction_extend():
 
 def test_annotation_stripes_single_stripe():
     p = (
-        ggplot(data.assign(x=10))
+        ggplot(DataFrame({"x": 10, "y": data["y"]}))
         + annotation_stripes(fill=["#FF0000", "#00FF00"])
         + geom_point(aes("factor(x)", "y"))
     )
@@ -126,7 +127,7 @@ def test_annotation_stripes_single_stripe():
 
 
 def test_annotation_stripes_coord_trans():
-    data2 = data.assign(y=10.0 ** (data["y"] % 3))
+    data2 = DataFrame({"x": data["x"], "y": 10.0 ** (data["y"] % 3)})
     p = (
         ggplot(data2)
         + annotation_stripes(fill_range="no")

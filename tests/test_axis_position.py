@@ -10,7 +10,8 @@ from plotnine import (
     scale_y_continuous,
     theme,
 )
-from plotnine.data import mtcars
+
+from .data import mtcars
 
 p0 = ggplot(mtcars, aes("wt", "mpg")) + geom_point()
 

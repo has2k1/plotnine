@@ -1,15 +1,12 @@
 """
-Plots with the data of the other dataframe libraries that narwhals
-supports
-
-The whole test suite runs with pandas and polars data. These tests
-check that plots with the data of other libraries can be drawn.
+Native and mixed dataframe inputs independent of the selected test backend
 """
 
 from collections.abc import Callable
 from math import nan
 
 import narwhals as nw
+import pandas as pd
 import pytest
 
 from plotnine import (
@@ -29,7 +26,7 @@ from plotnine.data import load_dataset
 from plotnine.iapi import pos_scales
 
 pa = pytest.importorskip("pyarrow")
-pytest.importorskip("polars")
+pl = pytest.importorskip("polars")
 
 mpg = load_dataset("mpg", backend="polars").to_arrow()
 
@@ -72,15 +69,12 @@ def test_pyarrow_callback_arithmetic() -> None:
 
 def test_empty_polars_dataframe():
     # The columns of an empty polars dataframe have no type
-    import polars as pl
-
     p = ggplot(pl.DataFrame({"x": [], "y": []}), aes("x", "y")) + geom_point()
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def test_polars_temporal_arrays_outside_nanosecond_range() -> None:
     import numpy as np
-    import polars as pl
 
     from plotnine import _frame as frame
 
@@ -105,44 +99,32 @@ def test_polars_temporal_arrays_outside_nanosecond_range() -> None:
         )
 
 
-@pytest.mark.parametrize("library", ["pandas", "polars", "pyarrow"])
-def test_timedelta_column(library):
-    from datetime import timedelta
+native_frames = pytest.mark.parametrize(
+    "make_frame",
+    [pd.DataFrame, pl.DataFrame, pa.table],
+    ids=["pandas", "polars", "pyarrow"],
+)
 
-    import pandas as pd
+
+@native_frames
+def test_timedelta_column(make_frame: Callable) -> None:
+    from datetime import timedelta
 
     from plotnine import geom_line
 
-    df = pd.DataFrame(
+    df = make_frame(
         {
             "x": [timedelta(days=i, hours=3 * i) for i in range(10)],
             "y": range(10),
         }
     )
-    if library == "polars":
-        import polars as pl
-
-        df = pl.from_pandas(df)
-    elif library == "pyarrow":
-        df = pa.Table.from_pandas(df)
-
     p = ggplot(df, aes("x", "y")) + geom_line()
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
 
 
-@pytest.fixture(params=["pandas", "polars", "pyarrow"])
-def make_frame(request: pytest.FixtureRequest) -> Callable:
-    import pandas as pd
-    import polars as pl
-
-    return {
-        "pandas": pd.DataFrame,
-        "polars": pl.DataFrame,
-        "pyarrow": pa.table,
-    }[request.param]
-
-
-@pytest.mark.parametrize("make_frame", ["polars", "pyarrow"], indirect=True)
+@pytest.mark.parametrize(
+    "make_frame", [pl.DataFrame, pa.table], ids=["polars", "pyarrow"]
+)
 def test_layer_data_callback(make_frame: Callable) -> None:
     from polars import DataFrame
     from pyarrow import Table
@@ -161,6 +143,7 @@ def test_layer_data_callback(make_frame: Callable) -> None:
     assert nw.from_native(points, eager_only=True)["x"].to_list() == [2, 3]
 
 
+@native_frames
 def test_scale_map_native_index(make_frame: Callable) -> None:
     from plotnine import scale_x_continuous
     from plotnine.scales.scales import Scales
@@ -173,11 +156,10 @@ def test_scale_map_native_index(make_frame: Callable) -> None:
     assert mapped["x"].to_list() == [1, 2]
 
 
-@pytest.mark.pandas_only
-@pytest.mark.parametrize("make_frame", ["polars", "pyarrow"], indirect=True)
+@pytest.mark.parametrize(
+    "make_frame", [pl.DataFrame, pa.table], ids=["polars", "pyarrow"]
+)
 def test_mixed_nullable_boolean_facets(make_frame: Callable) -> None:
-    import pandas as pd
-
     first = pd.DataFrame({"x": [1, 2], "g": [True, False]})
     second = make_frame({"x": [3, 4, 5], "g": [True, None, False]})
     p = (
@@ -192,11 +174,7 @@ def test_mixed_nullable_boolean_facets(make_frame: Callable) -> None:
     assert built.layers[1].data.sort("x")["PANEL"].to_list() == [2, 3, 1]
 
 
-@pytest.mark.pandas_only
 def test_mixed_layer_backends() -> None:
-    import pandas as pd
-    import polars as pl
-
     from plotnine.stats.stat import stat
 
     inputs = []
@@ -229,20 +207,22 @@ def test_mixed_layer_backends() -> None:
         assert result.sort("x").select("x", "y", "PANEL").rows() == expected
 
 
-def test_generated_line_before_layer_data() -> None:
+@native_frames
+def test_generated_line_before_layer_data(make_frame: Callable) -> None:
     import numpy as np
 
     from plotnine import geom_hline
 
-    df = pa.table({"x": [0, 1], "y": [0, 1]})
+    df = make_frame({"x": [0, 1], "y": [0, 1]})
     p = (
         ggplot()
         + geom_hline(yintercept=np.array(1))
         + geom_point(aes("x", "y"), data=df)
     )
-    assert isinstance(p.layer_data(0), pa.Table)
+    assert type(p.layer_data(0)) is type(df)
 
 
+@native_frames
 def test_generated_layers(make_frame: Callable) -> None:
     from plotnine import annotate, expand_limits, geom_abline, geom_vline
 
@@ -256,6 +236,7 @@ def test_generated_layers(make_frame: Callable) -> None:
         + expand_limits(y=[-1, 2.5])
     )
     points = p.layer_data(0)
+    assert type(points) is type(df)
     built = p.build()
     for layer in built.layers[1:]:
         assert isinstance(layer.data.to_native(), type(points))
@@ -263,6 +244,7 @@ def test_generated_layers(make_frame: Callable) -> None:
     assert built.layout.panel_params[0].y.limits == (-1, 2.5)
 
 
+@native_frames
 def test_factor_limits(make_frame: Callable) -> None:
     from plotnine import geom_hline, scale_x_continuous, scale_x_discrete, xlim
 
@@ -290,6 +272,7 @@ def test_factor_limits(make_frame: Callable) -> None:
             assert isinstance(built.scales.get_scales("x"), scale_x_continuous)
 
 
+@native_frames
 def test_mixed_numeric_limits(make_frame: Callable) -> None:
     from plotnine import xlim
 
@@ -298,6 +281,7 @@ def test_mixed_numeric_limits(make_frame: Callable) -> None:
     assert p.build().layout.panel_params[0].x.limits == (0, 1.5)
 
 
+@native_frames
 def test_date_limits(make_frame: Callable) -> None:
     from datetime import date, datetime
 
@@ -312,6 +296,7 @@ def test_date_limits(make_frame: Callable) -> None:
     assert p.build().layout.panel_params[0].x.limits == (20089, 20092)
 
 
+@native_frames
 def test_numpy_datetime_limits(make_frame: Callable) -> None:
     from datetime import datetime
 
@@ -330,6 +315,7 @@ def test_numpy_datetime_limits(make_frame: Callable) -> None:
         assert built.layers[0].data["x"].to_list() == [20090]
 
 
+@native_frames
 def test_missing_timedelta(make_frame: Callable) -> None:
     from datetime import timedelta
 
@@ -347,6 +333,7 @@ def test_missing_timedelta(make_frame: Callable) -> None:
     np.testing.assert_allclose(offsets, [[1 / 86400, 1], [3 / 86400, 3]])
 
 
+@native_frames
 def test_numpy_timedelta_limits(make_frame: Callable) -> None:
     from datetime import timedelta
 
@@ -367,6 +354,7 @@ def test_numpy_timedelta_limits(make_frame: Callable) -> None:
         assert built.layers[0].data["x"].to_list() == [2]
 
 
+@native_frames
 def test_datetime_breaks(make_frame: Callable) -> None:
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -404,6 +392,7 @@ def test_datetime_breaks(make_frame: Callable) -> None:
 
 
 @pytest.mark.parametrize("geom", ["bar", "count"])
+@native_frames
 def test_missing_weights(make_frame: Callable, geom: str) -> None:
     df = make_frame(
         {
@@ -428,6 +417,7 @@ def test_missing_weights(make_frame: Callable, geom: str) -> None:
     ("x", "y", "expected"),
     [("factor(x)", "y", "uc"), ("y", "factor(x, ordered=True)", "co")],
 )
+@native_frames
 def test_kde_factor_order(
     make_frame: Callable, x: str, y: str, expected: str
 ) -> None:
@@ -440,6 +430,7 @@ def test_kde_factor_order(
     assert params["kde_params"]["var_type"] == expected
 
 
+@native_frames
 def test_numeric_factor_palette(make_frame: Callable) -> None:
     from plotnine import scale_color_manual
 
@@ -456,6 +447,7 @@ def test_numeric_factor_palette(make_frame: Callable) -> None:
     assert built.layers[0].data["color"].to_list() == ["red", "blue", "green"]
 
 
+@native_frames
 def test_after_stat_replaces_categories_and_literals(
     make_frame: Callable,
 ) -> None:
@@ -517,6 +509,7 @@ def test_after_stat_replaces_categories_and_literals(
 
 
 @pytest.mark.parametrize("explicit", [False, True])
+@native_frames
 def test_factor_stack_order(make_frame: Callable, explicit: bool) -> None:
     from plotnine import geom_col
 
@@ -561,6 +554,7 @@ def test_pyarrow_ordered_factor() -> None:
 
 
 @pytest.mark.parametrize("facet", [facet_wrap, facet_grid])
+@native_frames
 def test_missing_group_and_panel_keys(
     make_frame: Callable, facet: type[facet_wrap | facet_grid]
 ) -> None:
@@ -575,6 +569,7 @@ def test_missing_group_and_panel_keys(
     assert data["PANEL"].to_list() == [3, 2, 3, 1]
 
 
+@native_frames
 def test_missing_panel_shared_across_layers(make_frame: Callable) -> None:
     df = make_frame({"x": [1, 2], "a": ["A", "B"], "g": [1.0, nan]})
     other = make_frame({"x": [3, 4], "g": [None, 2.0]})
@@ -613,6 +608,7 @@ def test_pyarrow_factor_panels(grid: bool, drop: bool) -> None:
     assert panels == [2, 1, 3, 4 if drop else 5]
 
 
+@native_frames
 def test_facet_expression_helpers(make_frame: Callable) -> None:
     df = make_frame({"g": ["a", "b", "a"], "y": [1, 1, 2]})
     for expr in ("factor(g, categories=['b', 'a'])", "reorder(g, y)"):

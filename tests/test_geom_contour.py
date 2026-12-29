@@ -11,8 +11,9 @@ from plotnine import (
     geom_contour_filled,
     ggplot,
 )
-from plotnine.data import faithfuld
 from plotnine.exceptions import PlotnineWarning
+
+from .data import DataFrame, faithfuld
 
 p0 = ggplot(faithfuld, aes("waiting", "eruptions", z="density"))
 
@@ -43,7 +44,8 @@ def test_contour_level_can_map_to_colour():
 
 
 def test_duplicate_coordinates_emit_warning():
-    data = pd.concat([faithfuld, faithfuld.iloc[:5]], ignore_index=True)
+    surface = nw.from_native(faithfuld)
+    data = nw.concat([surface, surface[:5]]).to_native()
     p = ggplot(data, aes("waiting", "eruptions", z="density")) + geom_contour()
     with pytest.warns(PlotnineWarning):
         p.draw_test()
@@ -51,7 +53,7 @@ def test_duplicate_coordinates_emit_warning():
 
 def test_single_point_grid():
     # One point forms no grid cell for a contour to cross.
-    data = pd.DataFrame({"x": [1.0], "y": [1.0], "z": [1.0]})
+    data = DataFrame({"x": [1.0], "y": [1.0], "z": [1.0]})
     p = ggplot(data, aes("x", "y", z="z")) + geom_contour()
     with pytest.warns(PlotnineWarning):
         p.draw_test()
@@ -94,9 +96,12 @@ def test_filled_contour_levels_are_ordered():
 
 
 def test_facet_panels_share_breaks():
-    low = faithfuld.assign(panel="low")
-    high = faithfuld.assign(density=faithfuld["density"] * 3, panel="high")
-    data = pd.concat([low, high], ignore_index=True)
+    surface = nw.from_native(faithfuld)
+    low = surface.with_columns(panel=nw.lit("low"))
+    high = surface.with_columns(
+        density=nw.col("density") * 3, panel=nw.lit("high")
+    )
+    data = nw.concat([low, high]).to_native()
 
     p = (
         ggplot(data, aes("waiting", "eruptions", z="density"))
@@ -113,8 +118,15 @@ def test_facet_panels_share_breaks():
 
 
 def test_missing_surface_values_leave_holes():
-    data = faithfuld.copy()
-    data.loc[data.index[:20], "density"] = np.nan
+    density = faithfuld["density"].to_numpy().copy()
+    density[:20] = np.nan
+    data = DataFrame(
+        {
+            "waiting": faithfuld["waiting"],
+            "eruptions": faithfuld["eruptions"],
+            "density": density,
+        }
+    )
     p = ggplot(data, aes("waiting", "eruptions", z="density")) + geom_contour()
     with pytest.warns(PlotnineWarning):
         assert p == "missing_z"
@@ -123,9 +135,12 @@ def test_missing_surface_values_leave_holes():
 def test_rotated_grid_draws_complete_contours():
     angle = np.pi / 6
     x, y = faithfuld["waiting"], faithfuld["eruptions"]
-    data = faithfuld.assign(
-        rx=np.cos(angle) * x - np.sin(angle) * y,
-        ry=np.sin(angle) * x + np.cos(angle) * y,
+    data = DataFrame(
+        {
+            "rx": np.cos(angle) * x - np.sin(angle) * y,
+            "ry": np.sin(angle) * x + np.cos(angle) * y,
+            "density": faithfuld["density"],
+        }
     )
     p = ggplot(data, aes("rx", "ry", z="density")) + geom_contour()
     assert p == "rotated_grid"

@@ -9,6 +9,8 @@ from plotnine.stats.binning import (
     fuzzybreaks,
 )
 
+from .data import DataFrame
+
 
 def test_breaks_from_bins():
     n = 10
@@ -150,11 +152,10 @@ def test_cut_matches_pandas(right, include_lowest):
 
 
 def test_discrete_bins_ignore_tick_selection() -> None:
-    import pandas as pd
 
     from plotnine import aes, ggplot, stat_bin_2d, stat_summary_bin
 
-    data = pd.DataFrame({"x": ["a", "b", "c"], "y": [1, 2, 3]})
+    data = DataFrame({"x": ["a", "b", "c"], "y": [1, 2, 3]})
     for ticks in (["a"], []):
         p = ggplot(data, aes("x", "y")) + scale_x_discrete(breaks=ticks)
         cells = (p + stat_bin_2d(bins=2)).layer_data()
@@ -166,11 +167,10 @@ def test_discrete_bins_ignore_tick_selection() -> None:
 
 
 def test_constant_coordinate_bins() -> None:
-    import pandas as pd
 
     from plotnine import aes, ggplot, stat_bin_2d, stat_summary_bin
 
-    data = pd.DataFrame({"x": [1, 1, 1], "y": [1, 2, 3]})
+    data = DataFrame({"x": [1, 1, 1], "y": [1, 2, 3]})
     p = ggplot(data, aes("x", "y"))
     summary = (p + stat_summary_bin(fun_data="mean_se")).layer_data()
     assert list(summary["x"]) == [1]
@@ -184,13 +184,12 @@ def test_constant_coordinate_bins() -> None:
 
 @pytest.mark.parametrize("dtype", ["int64", "uint64"])
 def test_large_integer_bins(dtype: str) -> None:
-    import pandas as pd
 
     from plotnine import aes, ggplot, stat_bin_2d, stat_summary_bin
 
     b = 2**53
     edges = [b - 2, b, b + 2]
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": np.array([b, b + 1], dtype=dtype), "y": [0.25, 0.75]}
     )
     p = ggplot(data, aes("x", "y"))

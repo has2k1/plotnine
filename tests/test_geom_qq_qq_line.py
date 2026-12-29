@@ -1,12 +1,13 @@
 import narwhals as nw
 import numpy as np
-import pandas as pd
 from scipy.stats import norm
 
 from plotnine import aes, geom_qq, geom_qq_line, ggplot
 
+from .data import DataFrame
+
 random_state = np.random.RandomState(1234567890)
-normal_data = pd.DataFrame({"x": random_state.normal(size=100)})
+normal_data = DataFrame({"x": random_state.normal(size=100)})
 
 
 def test_normal():
@@ -24,7 +25,7 @@ def test_normal_with_line():
 def test_line_through_sample_quartiles():
     # The line passes through the quartiles of the sample computed
     # with R's default quantile type, as in ggplot2
-    data = pd.DataFrame({"x": [1.0, 2, 3, 4, 10]})
+    data = DataFrame({"x": [1.0, 2, 3, 4, 10]})
     p = ggplot(data, aes(sample="x")) + geom_qq_line()
     line = nw.from_native(p.layer_data())
     slope = np.diff(line["y"])[0] / np.diff(line["x"])[0]

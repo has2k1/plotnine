@@ -2,7 +2,6 @@ import string
 from typing import Literal
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -31,17 +30,19 @@ from plotnine import (
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.layer import layer
 
+from .data import DataFrame
+
 n = 6
 m = 10
 random_state = np.random.RandomState(1234567890)
-data1 = pd.DataFrame({"x": [1, 2, 1, 2], "y": [1, 1, 2, 2]})
-data2 = pd.DataFrame(
+data1 = DataFrame({"x": [1, 2, 1, 2], "y": [1, 1, 2, 2]})
+data2 = DataFrame(
     {
         "x": np.repeat(range(n + 1), range(n + 1)),
         "z": np.repeat(range(n // 2), range(3, n * 2, 4)),
     }
 )
-data3 = pd.DataFrame(
+data3 = DataFrame(
     {
         "x": random_state.choice(["A", "B"], n * m),
         "y": random_state.randint(0, 20, n * m),
@@ -52,7 +53,7 @@ random_state.seed(1234567890)
 
 
 def test_jitter():
-    data1 = pd.DataFrame({"x": [1, 2, 1, 2], "y": [1, 1, 2, 2]})
+    data1 = DataFrame({"x": [1, 2, 1, 2], "y": [1, 1, 2, 2]})
     p = (
         ggplot(data1, aes("x", "y"))
         + geom_point(size=10)
@@ -88,10 +89,7 @@ def test_stack():
 
 
 def test_stack_negative():
-    data = data1.copy()
-    _loc = data.columns.get_loc
-    data.iloc[0, _loc("y")] *= -1
-    data.iloc[len(data) - 1, _loc("y")] *= -1
+    data = DataFrame({"x": [1, 2, 1, 2], "y": [-1, 1, 2, -2]})
     p = (
         ggplot(data)
         + geom_col(aes("factor(x)", "y", fill="factor(y)"), position="stack")
@@ -105,7 +103,7 @@ def test_stack_negative():
 
 
 def test_stack_non_linear_scale():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": "x",
             "value": [0.1, 10, 100, 1000],
@@ -139,7 +137,7 @@ def test_dodge():
 
 
 def test_dodge_preserve_single():
-    data1 = pd.DataFrame({"x": ["a", "b", "b"], "y": ["a", "a", "b"]})
+    data1 = DataFrame({"x": ["a", "b", "b"], "y": ["a", "a", "b"]})
     p = ggplot(data1, aes("x", fill="y")) + geom_bar(
         position=position_dodge(preserve="single")
     )
@@ -147,9 +145,7 @@ def test_dodge_preserve_single():
 
 
 def test_dodge_preserve_single_text():
-    data1 = pd.DataFrame(
-        {"x": ["a", "b", "b", "b"], "y": ["a", "a", "b", "b"]}
-    )
+    data1 = DataFrame({"x": ["a", "b", "b", "b"], "y": ["a", "a", "b", "b"]})
 
     d = position_dodge(preserve="single", width=0.9)
     p = (
@@ -166,7 +162,7 @@ def test_dodge_preserve_single_text():
 
 
 def test_dodge_segment():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": list("aaaabbbb"),
             "y": [1, 2, 4, 5, 6, 7, 9, 10],
@@ -226,7 +222,7 @@ def test_dodge2_preserve_single_interval(
     left: list[int], centres: list[float], width: float
 ) -> None:
     # The lone rectangle in the second panel shares the first panel's width.
-    data = pd.DataFrame({"left": [*left, 0], "panel": [1, 1, 1, 2]})
+    data = DataFrame({"left": [*left, 0], "panel": [1, 1, 1, 2]})
     p = (
         ggplot(data, aes(xmin="left", xmax="left + 1", ymin=0, ymax=1))
         + geom_rect(position=position_dodge2(preserve="single", padding=0))
@@ -239,7 +235,7 @@ def test_dodge2_preserve_single_interval(
 
 
 def test_jitterdodge():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": np.ones(n * 2),
             "y": np.repeat(np.arange(n), 2),
@@ -271,7 +267,7 @@ def test_position_from_geom():
 
 
 def test_dodge_empty_data():
-    empty_data = pd.DataFrame({"x": [], "y": []})
+    empty_data = DataFrame({"x": [], "y": []})
     p = (
         ggplot(data1, aes("x", "y"))
         + geom_point()
@@ -287,9 +283,13 @@ def test_dodge_empty_data():
 @pytest.mark.parametrize("order", [[0, 1, 2, 3], [0, 2, 1, 3]])
 @pytest.mark.parametrize("as_array", [False, True])
 def test_dodge_width_per_row(order: list[int], as_array: bool) -> None:
-    data = pd.DataFrame(
-        {"x": 1, "g": [1, 2, 1, 2], "f": ["a", "a", "b", "b"]}
-    ).iloc[order]
+    data = DataFrame(
+        {
+            "x": 1,
+            "g": np.array([1, 2, 1, 2])[order],
+            "f": np.array(["a", "a", "b", "b"])[order],
+        }
+    )
     width = np.array([0.8, 0.4, 0.6, 0.6])[order]
     if not as_array:
         width = width.tolist()
@@ -307,7 +307,7 @@ def test_dodge_width_per_row(order: list[int], as_array: bool) -> None:
 def test_dodge2_censored_intervals(
     preserve: Literal["single", "total"],
 ) -> None:
-    data = pd.DataFrame({"left": [0, 3, 3], "panel": [1, 1, 2]})
+    data = DataFrame({"left": [0, 3, 3], "panel": [1, 1, 2]})
     p = (
         ggplot(data, aes(xmin="left", xmax="left + 1", ymin=0, ymax=1))
         + geom_rect(position=position_dodge2(preserve=preserve))
@@ -324,7 +324,7 @@ def test_dodge2_censored_intervals(
 
 def test_dodge2_nested_intervals() -> None:
     # Three intervals lie inside [0, 10]. [10, 14] only touches it.
-    data = pd.DataFrame({"left": [7, 0, 5, 10, 1], "right": [9, 10, 7, 14, 3]})
+    data = DataFrame({"left": [7, 0, 5, 10, 1], "right": [9, 10, 7, 14, 3]})
     p = ggplot(
         data, aes(xmin="left", xmax="right", ymin=0, ymax="right")
     ) + geom_rect(position=position_dodge2(padding=0))
@@ -336,7 +336,7 @@ def test_dodge2_nested_intervals() -> None:
 
 
 def test_dodge2_censored_points() -> None:
-    data = pd.DataFrame({"x": [1, 3, 3], "y": 1, "panel": [1, 1, 2]})
+    data = DataFrame({"x": [1, 3, 3], "y": 1, "panel": [1, 1, 2]})
     p = (
         ggplot(data, aes("x", "y"))
         + geom_point(position=position_dodge2(width=0.8))
@@ -351,7 +351,7 @@ def test_dodge2_censored_points() -> None:
 
 
 def test_dodge2_preserves_overlapping_bar_widths() -> None:
-    df = pd.DataFrame({"x": [1, 1.5], "g": ["a", "b"]})
+    df = DataFrame({"x": [1.0, 1.5], "g": ["a", "b"]})
     p = ggplot(df, aes(group="g"))
     dodge = position_dodge2(preserve="single", padding=0)
     bars = p + geom_col(aes("x", y=1), width=1, position=dodge)

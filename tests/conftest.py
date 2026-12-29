@@ -5,10 +5,10 @@ import shutil
 import types
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
+import pytest
 from matplotlib.testing.compare import compare_images
 
 from plotnine import ggplot, theme
@@ -22,9 +22,6 @@ from plotnine.composition import (
 )
 from plotnine.options import set_option
 from plotnine.themes.theme import DEFAULT_RCPARAMS
-
-if TYPE_CHECKING:
-    from plotnine.typing import DataLike
 
 TOLERANCE = 2  # Default tolerance for the tests
 DPI = 72  # Default DPI for the tests
@@ -43,37 +40,30 @@ set_option("figure_size", (640 / DPI, 480 / DPI))
 # Give compositions and standalone insets more room than a single plot.
 default_composition_theme = theme(figure_size=(8, 6), dpi=DPI)
 
-# The dataframe library that the plots are tested with. The tests
-# create pandas dataframes, and with the polars backend the data is
-# converted to polars just before it enters a plot. That way, every
-# plot in the test suite also tests the polars backend.
-BACKEND = os.environ.get("PLOTNINE_TEST_BACKEND", "pandas")
 KNOWN_FAILURES_FILE = Path(__file__).parent / "known_failures_polars.txt"
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--backend",
-        default=None,
+        default=os.environ.get("PLOTNINE_TEST_BACKEND", "pandas"),
         choices=("pandas", "polars"),
         help="Dataframe library to test the plots with.",
     )
 
 
-def pytest_configure(config):
-    global BACKEND
-    BACKEND = config.getoption("--backend") or BACKEND
+def pytest_configure(config: pytest.Config) -> None:
+    # Test modules construct dataframes during collection in each worker.
+    os.environ["PLOTNINE_TEST_BACKEND"] = config.getoption("--backend")
     config.addinivalue_line(
         "markers",
         "pandas_only: the test uses features that only pandas has, "
         "e.g. the index",
     )
-    if BACKEND == "polars":
-        _use_polars_data()
 
 
-def pytest_report_header(config):
-    return f"plotnine dataframe backend: {BACKEND}"
+def pytest_report_header(config: pytest.Config) -> str:
+    return f"plotnine dataframe backend: {config.getoption('--backend')}"
 
 
 def _read_known_failures() -> set[str]:
@@ -87,7 +77,9 @@ def _read_known_failures() -> set[str]:
     }
 
 
-def pytest_collection_modifyitems(config, items):
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
     """
     Mark the tests that are known to fail with polars
 
@@ -95,9 +87,7 @@ def pytest_collection_modifyitems(config, items):
     updated when a test starts passing. The tests that use features
     that only pandas has are skipped.
     """
-    import pytest
-
-    if BACKEND != "polars":
+    if config.getoption("--backend") != "polars":
         return
 
     known = _read_known_failures()
@@ -109,67 +99,6 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(
                 pytest.mark.xfail(reason="Known polars failure", strict=True)
             )
-
-
-def pandas_to_polars(data):
-    """
-    Convert a pandas dataframe to polars, the way a polars user
-    would have created it
-    """
-    import pandas as pd
-    import polars as pl
-    import pyarrow as pa
-
-    # geopandas dataframes (subclasses) are pandas only
-    if type(data) is not pd.DataFrame:
-        return data
-
-    columns = {}
-    for name, col in data.items():
-        name = str(name)
-        if isinstance(col.dtype, pd.CategoricalDtype):
-            cats = [str(c) for c in col.cat.categories]
-            values = [None if pd.isna(v) else str(v) for v in col]
-            # A polars Categorical has the categories in lexical order.
-            # A custom order requires an Enum, which is ordinal.
-            custom_order = cats != sorted(cats)
-            if col.cat.ordered or custom_order:
-                dtype = pl.Enum(cats)
-            else:
-                dtype = pl.Categorical
-            columns[name] = pl.Series(name, values, dtype=pl.String).cast(
-                dtype
-            )
-        else:
-            try:
-                columns[name] = pl.from_pandas(col)
-            except (pa.ArrowInvalid, TypeError):
-                if col.dtype != object:
-                    raise
-                # Mixed objects can raise a plain TypeError in Polars.
-                # Preserve them only if Arrow also rejects the values.
-                try:
-                    pa.Array.from_pandas(col)
-                except (pa.ArrowInvalid, pa.ArrowTypeError):
-                    columns[name] = pl.Series(name, list(col), dtype=pl.Object)
-                else:
-                    raise
-    return pl.DataFrame(columns)
-
-
-def _use_polars_data() -> None:
-    """
-    Convert pandas dataframes to polars as they enter a plot
-    """
-    from plotnine.layer import layer
-
-    original = layer._make_layer_data
-
-    def _make_layer_data(self: layer, plot_data: "DataLike") -> None:
-        self._data = pandas_to_polars(self._data)
-        original(self, pandas_to_polars(plot_data))
-
-    layer._make_layer_data = _make_layer_data
 
 
 tests_dir = Path(__file__).parent

@@ -19,7 +19,7 @@ from plotnine._utils import (
     remove_missing,
     uniquecols,
 )
-from plotnine.data import mtcars
+from plotnine.data import load_dataset
 
 
 def test__margins():
@@ -51,6 +51,7 @@ def test__margins():
 
 
 def test_add_margins():
+    mtcars = load_dataset("mtcars", backend="pandas")
     data = mtcars.loc[:, ["mpg", "disp", "vs", "am", "gear"]]
     n = len(data)
     all_lst = ["(all)"] * n

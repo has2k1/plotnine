@@ -37,6 +37,8 @@ from plotnine.scales.scale_size import (
 )
 from plotnine.scales.scale_xy import scale_x_binned, scale_y_binned
 
+from .data import DataFrame
+
 
 @pytest.mark.parametrize(
     ("right", "expected"),
@@ -262,7 +264,7 @@ def test_disabled_breaks_disable_a_non_position_guide(breaks):
 
 
 def test_binned_position_restores_bar_coordinates_after_statistics():
-    data = pd.DataFrame({"x": [1, 2, 8, 9]})
+    data = DataFrame({"x": [1, 2, 8, 9]})
     p = (
         ggplot(data, aes("x"))
         + geom_bar()
@@ -278,7 +280,7 @@ def test_binned_position_restores_bar_coordinates_after_statistics():
 
 
 def test_scale_x_binned_geom_bar():
-    data = pd.DataFrame({"x": [1, 2, 7, 8, 9]})
+    data = DataFrame({"x": [1, 2, 7, 8, 9]})
     p = ggplot(data, aes("x")) + geom_bar() + scale_x_binned(breaks=[5])
 
     assert p == "scale_x_binned_geom_bar"

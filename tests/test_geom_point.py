@@ -1,7 +1,6 @@
 import string
 
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -14,9 +13,11 @@ from plotnine import (
     scale_shape_manual,
 )
 
+from .data import DataFrame
+
 
 def test_aesthetics():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "a": range(5),
             "b": 2,
@@ -56,7 +57,7 @@ def test_aesthetics():
 
 
 def test_no_fill():
-    data = pd.DataFrame({"x": range(5), "y": range(5)})
+    data = DataFrame({"x": range(5), "y": range(5)})
 
     p = (
         ggplot(data, aes("x", "y"))
@@ -76,7 +77,7 @@ def test_no_fill():
 def test_legend_transparency():
     n = 5
 
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": list(range(n)) * 3,
             "y": [1] * n + [2] * n + [3] * n,
@@ -94,7 +95,7 @@ def test_legend_transparency():
 
 
 class TestColorFillonUnfilledShape:
-    data = pd.DataFrame({"x": range(6), "y": range(6), "z": list("aabbcc")})
+    data = DataFrame({"x": range(6), "y": range(6), "z": list("aabbcc")})
     p = (
         ggplot(data, aes("x", "y"))
         + geom_point(shape="3", size=10, stroke=3)
@@ -130,7 +131,7 @@ def test_custom_shapes():
     shapes = [rf"$\mathrm{{{x}}}$" for x in string.ascii_uppercase]
     theta = np.linspace(0, 2 * np.pi * (1 - 1 / n), n)
 
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": np.sin(theta),
             "y": np.cos(theta),

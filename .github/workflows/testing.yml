@@ -30,7 +30,6 @@ jobs:
           - python-version: 3.14
             resolution: "highest"
             backend: "pandas"
-          # The test data is converted to polars before it is plotted
           - python-version: 3.14
             resolution: "highest"
             backend: "polars"

@@ -3,7 +3,6 @@ Numerical comparisons of density estimates and smooths with statsmodels
 """
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -13,9 +12,10 @@ from plotnine import (
     geom_smooth,
     ggplot,
 )
-from plotnine.data import mtcars
 from plotnine.stats._kde import KDEUnivariate, kde_multivariate
 from plotnine.stats._ols import add_constant, fit_least_squares
+
+from .data import DataFrame, categorical, mtcars
 
 sm = pytest.importorskip("statsmodels.api")
 
@@ -119,9 +119,9 @@ def test_categorical_kde(
     override: str | None,
     expected: str,
 ) -> None:
-    data = pd.DataFrame(
+    data = DataFrame(
         {
-            "x": pd.Categorical(["a", "b"] * 6, ordered=ordered),
+            "x": categorical(["a", "b"] * 6, ordered=ordered),
             "y": range(12),
         }
     )
@@ -132,7 +132,7 @@ def test_categorical_kde(
 
 
 def test_mixed_pointdensity() -> None:
-    data = pd.DataFrame({"x": x, "y": np.arange(len(x)) % 3})
+    data = DataFrame({"x": x, "y": np.arange(len(x)) % 3})
     plot = ggplot(data, aes("x", "y")) + geom_pointdensity(
         kde_params={"var_type": "cu"}
     )
@@ -148,7 +148,7 @@ def test_smooth_predictions(method: str) -> None:
     xs = np.linspace(0, 10, 100)
     ys = 2 + 0.5 * xs + rng.normal(size=len(xs))
     weights = rng.uniform(0.5, 2, len(xs))
-    data = pd.DataFrame({"x": xs, "y": ys, "w": weights})
+    data = DataFrame({"x": xs, "y": ys, "w": weights})
     mapping = aes("x", "y", weight="w") if method == "wls" else aes("x", "y")
     level = 0.9
     plot = ggplot(data, mapping) + geom_smooth(method=method, level=level)

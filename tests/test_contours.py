@@ -4,7 +4,6 @@ import pytest
 from narwhals import Implementation
 
 from plotnine import _frame as frame
-from plotnine.data import faithfuld
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.stats import contours
 from plotnine.stats.contours import (
@@ -13,6 +12,8 @@ from plotnine.stats.contours import (
     estimate_grid_angle,
     rotate_xy,
 )
+
+from .data import faithfuld
 
 # The contour helpers work with narwhals dataframes. These tests use
 # pandas dataframes.

@@ -13,19 +13,21 @@ from plotnine import (
     geom_smooth,
     ggplot,
 )
-from plotnine.data import mpg, mtcars
+
+from .data import DataFrame, categorical, mpg, mtcars
 
 n = 10
-data = pd.DataFrame(
+var1 = np.repeat(range(n // 2), 2)
+data = DataFrame(
     {
         "x": range(n),
         "y": range(n),
-        "var1": np.repeat(range(n // 2), 2),
+        "var1": var1,
+        "class": var1,
+        "g": var1,
         "var2": np.tile(["a", "b"], n // 2),
     }
 )
-data["class"] = data["var1"]  # python keyword as column
-data["g"] = data["var1"]  # variable as a column
 
 g = ggplot(data, aes("x", "y")) + geom_point(
     aes(color="factor(var1)"), size=5, show_legend=False
@@ -45,7 +47,7 @@ def test_facet_wrap_one_var():
 
 
 def test_integer_predictions_with_free_scales() -> None:
-    df = pd.DataFrame(
+    df = DataFrame(
         {"x": [1, 2, 4] * 2, "y": [1, 3, 2] * 2, "f": list("aaabbb")}
     )
     p = ggplot(df, aes("x", "y")) + geom_smooth(method="lm")
@@ -151,13 +153,12 @@ def test_facet_grid_scales_free_x():
 
 
 def test_facet_grid_drop_false():
-    data = mpg.copy()
-    data["drv"] = pd.Categorical(data["drv"], ["4", "f", "r", "Q"])
+    drv = "factor(drv, categories=['4', 'f', 'r', 'Q'])"
 
     p = (
-        ggplot(data, aes(x="displ", y="hwy"))
+        ggplot(mpg, aes(x="displ", y="hwy"))
         + geom_point()
-        + facet_grid("drv", drop=False)
+        + facet_grid(drv, drop=False)
     )
     assert p == "facet_grid_drop_false"
 
@@ -222,9 +223,7 @@ def test_array_mapping_and_evaluation():
     # GH548
     # When we map to array/series of values, the aes evaluation
     # should not mix up the values.
-    data = pd.DataFrame(
-        {"x": range(12), "y": range(12), "g": list("abcd") * 3}
-    )
+    data = DataFrame({"x": range(12), "y": range(12), "g": list("abcd") * 3})
 
     # should be the same as if color="g"
     p = (
@@ -237,21 +236,18 @@ def test_array_mapping_and_evaluation():
 
 
 def test_facetting_with_unused_categories():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "row": ["a", "a", "b", "b"],
-            "col": pd.Categorical(
-                ["u", "v", "u", "v"],
-                # Edge case was triggered when the unsed category
-                # was listed before a used category i.e. x before v
-                categories=["u", "x", "v"],
-            ),
+            "col": ["u", "v", "u", "v"],
             "x": 1,
             "y": 1,
         }
     )
 
-    p = ggplot(data, aes("x", "y")) + geom_point() + facet_grid("row", "col")
+    # The unused level x precedes a used level.
+    col = "factor(col, categories=['u', 'x', 'v'])"
+    p = ggplot(data, aes("x", "y")) + geom_point() + facet_grid("row", col)
 
     # No exception
     p.draw_test()  # pyright: ignore
@@ -302,15 +298,12 @@ def test_nullable_facet_with_unused_levels() -> None:
 
 
 def test_facet_grid_with_missing_categorical_values():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [0.0] * 6,
             "y": [0.0] * 6,
             "row": ["a", "a", "a", "b", "b", "b"],
-            "col": pd.Categorical(
-                ["x", "y", None, "x", "y", None],
-                categories=["x", "y"],
-            ),
+            "col": categorical(["x", "y", None, "x", "y", None]),
         }
     )
 
@@ -353,7 +346,7 @@ def test_mixed_backend_nullable_facet_keys() -> None:
 
 @pytest.mark.parametrize("axis", ["rows", "cols"])
 def test_grid_margins_follow_facet_order(axis: str) -> None:
-    points = pd.DataFrame({"a": ["A", "A"], "b": ["u", "v"], "x": [1, 2]})
+    points = DataFrame({"a": ["A", "A"], "b": ["u", "v"], "x": [1, 2]})
     facets = (
         facet_grid(rows=["a", "b"], margins=True)
         if axis == "rows"
@@ -387,9 +380,7 @@ def test_grid_margins_follow_facet_order(axis: str) -> None:
 
 
 def test_categorical_facet_named_df() -> None:
-    points = pd.DataFrame(
-        {"x": [1, 2, 3], "df": pd.Categorical(["a", "b", "a"])}
-    )
+    points = DataFrame({"x": [1, 2, 3], "df": categorical(["a", "b", "a"])})
     p = ggplot(points, aes("x", "x")) + geom_point() + facet_wrap("df")
     p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
     assert p.built.layout.layout["df"].to_list() == ["a", "b"]

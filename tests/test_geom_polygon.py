@@ -1,12 +1,13 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import aes, coord_radial, geom_polygon, ggplot
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {
         "x": ([1, 2, 3, 2] + [5, 6, 7] + [9, 9, 10, 11, 11, 10]),
-        "y": ([2, 3, 2, 1] + [1, 3, 1] + [1.5, 2.5, 3, 2.5, 1.5, 1]),
+        "y": ([2.0, 3, 2, 1] + [1, 3, 1] + [1.5, 2.5, 3, 2.5, 1.5, 1]),
         "z": ([1] * 4 + [2] * 3 + [3] * 6),
     }
 )
@@ -50,17 +51,14 @@ def holed_and_solid(solid_subgroup=0):
     `solid_subgroup` identifies the solid square's only ring. A missing
     value represents the same ring as an explicit number.
     """
-    outer = {"x": [0, 4, 4, 0], "y": [0, 0, 4, 4], "sub": 0, "g": "holed"}
-    # Opposite winding makes this inner ring a hole.
-    hole = {"x": [1, 1, 3, 3], "y": [1, 3, 3, 1], "sub": 1, "g": "holed"}
-    solid = {
-        "x": [5, 9, 9, 5],
-        "y": [0, 0, 4, 4],
-        "sub": solid_subgroup,
-        "g": "solid",
-    }
-    return pd.concat(
-        [pd.DataFrame(d) for d in (outer, hole, solid)], ignore_index=True
+    # Opposite winding makes the inner ring a hole.
+    return DataFrame(
+        {
+            "x": [0, 4, 4, 0] + [1, 1, 3, 3] + [5, 9, 9, 5],
+            "y": [0, 0, 4, 4] + [1, 3, 3, 1] + [0, 0, 4, 4],
+            "sub": np.repeat([0, 1, solid_subgroup], 4),
+            "g": ["holed"] * 8 + ["solid"] * 4,
+        }
     )
 
 

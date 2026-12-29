@@ -1,8 +1,9 @@
 import pytest
 
 from plotnine import aes, facet_wrap, geom_point, ggplot, theme
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError
+
+from .data import mtcars
 
 p = ggplot(mtcars, aes("wt", "mpg")) + geom_point()
 

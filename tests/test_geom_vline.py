@@ -1,10 +1,11 @@
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_point, geom_vline, ggplot
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {"xintercept": [1, 2], "x": [0.5, 3], "y": [-1, 1], "z": range(2)}
 )
 

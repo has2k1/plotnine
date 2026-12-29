@@ -1,19 +1,20 @@
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_path, geom_point, ggplot
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.layer import Layers, layer
 
-data = pd.DataFrame({"x": range(10), "y": range(10)})
+from .data import DataFrame
+
+data = DataFrame({"x": range(10), "y": range(10)})
 colors = ["red", "green", "blue"]
 
 n = 5000
 prg = np.random.RandomState(123)
-larger_data = pd.DataFrame(
+larger_data = DataFrame(
     {"x": prg.uniform(1, 1000, size=n), "y": prg.uniform(1, 1000, size=n)}
 )
 

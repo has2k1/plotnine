@@ -1,10 +1,11 @@
 import narwhals as nw
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_dotplot, ggplot, stat_bindot
 
-data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
+from .data import DataFrame
+
+data = DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
 
 
 def test_dotdensity():
@@ -53,7 +54,7 @@ def test_binaxis_y_binpositions_all():
     # The y values are not sorted, stat_bindot sorts them before
     # assigning the bins found across all the groups. The counts
     # must remain with the right group and bin center.
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "g": list("abababbaba"),
             "y": [4, 1, 3, 2, 4, 3, 4, 2, 3, 4],
@@ -84,7 +85,7 @@ def test_binaxis_y_binpositions_all():
 
 def test_drop():
     # Points with zero weight create empty bins
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [4, 1, 3, 2, 4, 3, 4, 2, 3, 4],
             "w": [1, 0, 1, 0, 1, 1, 1, 0, 1, 1],
@@ -104,7 +105,7 @@ def test_drop():
 
 
 class TestGrouping:
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4],
             "g": [1, 2, 22, 3, 33, 333, 4, 44, 444, 4444],
@@ -144,7 +145,7 @@ class TestGrouping:
 
 @pytest.mark.parametrize("options", [{}, {"bins": 3}, {"binwidth": 0.5}])
 def test_histodot_breaks(options: dict) -> None:
-    data = pd.DataFrame({"x": [0.5, 1.5]})
+    data = DataFrame({"x": [0.5, 1.5]})
     p = ggplot(data, aes("x")) + stat_bindot(
         method="histodot", geom="point", breaks=[0, 1, 3], **options
     )
@@ -155,7 +156,7 @@ def test_histodot_breaks(options: dict) -> None:
 def test_histodot_y_breaks() -> None:
     from plotnine import scale_y_log10
 
-    data = pd.DataFrame({"x": [1, 1], "y": [5, 50]})
+    data = DataFrame({"x": [1, 1], "y": [5, 50]})
     p = (
         ggplot(data, aes("x", "y"))
         + stat_bindot(
@@ -174,7 +175,7 @@ def test_histodot_y_breaks() -> None:
 
 def test_tied_weights_across_groups() -> None:
     weights = range(1, 18)
-    data = pd.DataFrame({"x": 0, "w": weights, "g": [w % 2 for w in weights]})
+    data = DataFrame({"x": 0, "w": weights, "g": [w % 2 for w in weights]})
     p = ggplot(data, aes("x", weight="w", group="g")) + stat_bindot(
         binpositions="all", binwidth=0.5, geom="point"
     )
@@ -185,7 +186,7 @@ def test_tied_weights_across_groups() -> None:
 def test_negative_integer_weight() -> None:
     from plotnine.exceptions import PlotnineError
 
-    data = pd.DataFrame({"x": [0.5, 0.6], "w": [-1, 1]})
+    data = DataFrame({"x": [0.5, 0.6], "w": [-1, 1]})
     p = ggplot(data, aes("x", weight="w")) + stat_bindot(
         geom="point", binwidth=1
     )
@@ -196,7 +197,7 @@ def test_negative_integer_weight() -> None:
 def test_zero_weight_bins() -> None:
     from plotnine import after_stat
 
-    data = pd.DataFrame({"x": [0.5, 0.6], "w": [0, 0]})
+    data = DataFrame({"x": [0.5, 0.6], "w": [0, 0]})
     p = ggplot(data, aes("x", weight="w"))
     dropped = p + stat_bindot(geom="point", binwidth=1, drop=True)
     kept = p + stat_bindot(
@@ -210,7 +211,7 @@ def test_zero_weight_bins() -> None:
 def test_dotdensity_aesthetics() -> None:
     from plotnine import after_stat
 
-    data = pd.DataFrame({"x": [1, 1, 2]})
+    data = DataFrame({"x": [1, 1, 2]})
     p = ggplot(data, aes("x")) + stat_bindot(
         aes(y=after_stat("density")), geom="point", binwidth=0.5
     )
@@ -220,7 +221,7 @@ def test_dotdensity_aesthetics() -> None:
 
 
 def test_zero_weight_y_dots() -> None:
-    data = pd.DataFrame({"x": [1, 1], "y": [0.5, 1.5], "w": [0, 0]})
+    data = DataFrame({"x": [1, 1], "y": [0.5, 1.5], "w": [0, 0]})
     p = ggplot(data, aes("x", "y", weight="w")) + geom_dotplot(
         binaxis="y", binwidth=1
     )
@@ -229,7 +230,7 @@ def test_zero_weight_y_dots() -> None:
 
 @pytest.mark.parametrize("axis", ["x", "y"])
 def test_unequal_dot_widths(axis: str) -> None:
-    data = pd.DataFrame({"v": [0.5, 1.5, 1.5]})
+    data = DataFrame({"v": [0.5, 1.5, 1.5]})
     mapping = aes("v") if axis == "x" else aes(1, "v")
     p = ggplot(data, mapping) + geom_dotplot(
         method="histodot", breaks=[0, 1, 3], binaxis=axis
@@ -251,7 +252,7 @@ def test_unequal_dot_widths(axis: str) -> None:
 
 @pytest.mark.parametrize("weight", [0, 2])
 def test_histodot_empty_bins(weight: int) -> None:
-    data = pd.DataFrame({"x": [0.5], "w": [weight]})
+    data = DataFrame({"x": [0.5], "w": [weight]})
     p = ggplot(data, aes("x", weight="w"))
     options = {"method": "histodot", "geom": "point", "breaks": [0, 1, 2]}
     dropped = p + stat_bindot(drop=True, **options)
@@ -266,7 +267,7 @@ def test_histodot_empty_bins(weight: int) -> None:
 def test_automatic_y_bins() -> None:
     from plotnine.exceptions import PlotnineWarning
 
-    data = pd.DataFrame({"x": [1] * 4, "y": [0, 1, 2, 100]})
+    data = DataFrame({"x": [1] * 4, "y": [0, 1, 2, 100]})
     p = ggplot(data, aes("x", "y")) + stat_bindot(binaxis="y", geom="point")
     with pytest.warns(PlotnineWarning, match="bins=4"):
         out = p.layer_data()
@@ -279,7 +280,7 @@ def test_censored_y_dots() -> None:
     from plotnine import ylim
     from plotnine.exceptions import PlotnineWarning
 
-    df = pd.DataFrame({"x": [1, 1], "y": [100.2, 101.3]})
+    df = DataFrame({"x": [1, 1], "y": [100.2, 101.3]})
     p = ggplot(df, aes("x", "y")) + ylim(0, 1)
     with pytest.warns(PlotnineWarning, match="Removed 2 rows"):
         assert len((p + geom_dotplot(binaxis="y")).layer_data()) == 0
@@ -292,7 +293,7 @@ def test_censored_y_dots() -> None:
 def test_free_y_dot_limits() -> None:
     from plotnine import facet_wrap
 
-    df = pd.DataFrame({"x": [1, 1], "y": [0, 100], "f": ["a", "b"]})
+    df = DataFrame({"x": [1, 1], "y": [0, 100], "f": ["a", "b"]})
     p = (
         ggplot(df, aes("x", "y"))
         + geom_dotplot(binaxis="y", binwidth=1)

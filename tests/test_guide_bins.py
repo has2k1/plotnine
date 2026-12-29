@@ -23,12 +23,14 @@ from plotnine.scales.scale_manual import scale_color_manual, scale_shape_manual
 from plotnine.scales.scale_shape import scale_shape_binned
 from plotnine.scales.scale_size import scale_size_binned
 
+from .data import DataFrame
+
 if TYPE_CHECKING:
     from plotnine.guides.guide_colorbar import GuideElementsColorbar
     from plotnine.typing import Orientation
 
 
-data = pd.DataFrame({"x": range(10), "y": range(10), "z": range(10)})
+data = DataFrame({"x": range(10), "y": range(10), "z": range(10)})
 
 
 def test_binned_guides_are_part_of_the_public_api():
@@ -47,7 +49,7 @@ def test_binned_guides_are_part_of_the_public_api():
     ],
 )
 def test_binned_scale_default_guide_is_resolved(aesthetic, scale, guide_type):
-    data = pd.DataFrame({"x": [1, 2], "y": [1, 2], "z": [0, 1]})
+    data = DataFrame({"x": [1, 2], "y": [1, 2], "z": [0, 1]})
     p = ggplot(data, aes("x", "y", **{aesthetic: "z"})) + geom_point() + scale
 
     p.draw_test()

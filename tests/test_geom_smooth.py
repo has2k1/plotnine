@@ -18,6 +18,8 @@ from plotnine import (
 )
 from plotnine.exceptions import PlotnineWarning
 
+from .data import DataFrame
+
 random_state = np.random.RandomState(1234567890)
 n = 100
 
@@ -25,31 +27,29 @@ n = 100
 x = np.linspace(0, 1, n)
 y = 4 * x + 5
 y_noisy = y + 0.1 * random_state.randn(n)
-linear_data = pd.DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
+linear_data = DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
 
 
 # non-linear relationship
 x = np.linspace(-2 * np.pi, 2 * np.pi, n)
 y = np.sin(x)
 y_noisy = y + 0.1 * random_state.randn(n)
-non_linear_data = pd.DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
+non_linear_data = DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
 
 # discrete_x
-discrete_data_x = pd.DataFrame(
+discrete_data_x = DataFrame(
     {"x": range(10), "y": [1, 2, 3, 4, 4, 5, 6, 7, 8, 9]}
 )
 
 # continuous_x
-continuous_data_x = pd.DataFrame(
-    {"x": np.arange(1, 21) + 0.2, "y": range(1, 21)}
-)
+continuous_data_x = DataFrame({"x": np.arange(1, 21) + 0.2, "y": range(1, 21)})
 
 # linear relationship, values greater than zero
 n = 10
 x = np.arange(1, 1 + n)
 y = x + 11
 y_noisy = y + random_state.rand(n)
-linear_data_gtz = pd.DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
+linear_data_gtz = DataFrame({"x": x, "y": y, "y_noisy": y_noisy})
 
 
 @pytest.mark.parametrize("se", [False, True])
@@ -62,7 +62,7 @@ def test_auto_method(
         monkeypatch.setitem(sys.modules, "skmisc.loess", None)
 
     x = np.linspace(0, 6, largest + 150)
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": x, "y": np.sin(x), "g": np.arange(len(x)) < largest}
     )
     plot = ggplot(data, aes("x", "y", group="g")) + geom_smooth(se=se)
@@ -231,7 +231,7 @@ class TestOther:
     [{}, {"formula": "y ~ x"}, {"method_args": {"family": "gaussian"}}],
 )
 def test_glm_prediction_se(kwargs: dict) -> None:
-    data = pd.DataFrame({"x": [1, 2, 3, 4, 5], "y": [1, 3, 2, 5, 4]})
+    data = DataFrame({"x": [1, 2, 3, 4, 5], "y": [1, 3, 2, 5, 4]})
     p = ggplot(data, aes("x", "y"))
     smooth = geom_smooth(aes(color=after_stat("se")), method="glm", **kwargs)
     out = nw.from_native((p + smooth).layer_data())
@@ -254,7 +254,7 @@ def test_mavg_large_offset(pyarrow: bool, se: bool) -> None:
     if pyarrow:
         df = pytest.importorskip("pyarrow").table(values)
     else:
-        df = pd.DataFrame(values)
+        df = DataFrame(values)
     p = ggplot(df, aes("x", "y")) + geom_smooth(
         method="mavg", method_args={"window": 3}, se=se
     )
@@ -277,7 +277,7 @@ def test_mavg_large_offset(pyarrow: bool, se: bool) -> None:
 
 def test_mavg_step() -> None:
     x = np.arange(12)
-    p = ggplot(pd.DataFrame({"x": x, "y": x**2}), aes("x", "y"))
+    p = ggplot(DataFrame({"x": x, "y": x**2}), aes("x", "y"))
     full = p + geom_smooth(method="mavg", method_args={"window": 3})
     stepped = p + geom_smooth(
         method="mavg", method_args={"window": 3, "step": 2}
@@ -297,7 +297,7 @@ def test_mavg_intervals_across_batches() -> None:
     window = 512
     x = np.arange(1600)
     y = x**2
-    p = ggplot(pd.DataFrame({"x": x, "y": y}), aes("x", "y")) + geom_smooth(
+    p = ggplot(DataFrame({"x": x, "y": y}), aes("x", "y")) + geom_smooth(
         method="mavg", method_args={"window": window}, se=True
     )
     out = nw.from_native(p.layer_data())
@@ -315,7 +315,7 @@ def test_mavg_intervals_across_batches() -> None:
 
 
 def test_sorts_by_x():
-    data = pd.DataFrame({"x": [5, 0, 1, 2, 3, 4], "y": range(6)})
+    data = DataFrame({"x": [5, 0, 1, 2, 3, 4], "y": range(6)})
     p = ggplot(data, aes("x", "y")) + geom_smooth(stat="identity")
 
     assert p == "sorts_by_x"
@@ -332,10 +332,10 @@ def test_legend_fill_ratio():
 
 
 def test_init_and_fit_kwargs():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": np.arange(11),
-            "y": [0, 0, 0, 0.05, 0.25, 0.5, 0.75, 0.95, 1, 1, 1],
+            "y": [0.0, 0, 0, 0.05, 0.25, 0.5, 0.75, 0.95, 1, 1, 1],
         }
     )
 
@@ -361,7 +361,7 @@ mu = 0
 sigma = 0.065
 noise = random_state.randn(n) * sigma + mu
 x = np.linspace(-2 * np.pi, 2 * np.pi, n)
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": x,
         "y": np.sin(x) + noise,
@@ -420,8 +420,13 @@ class TestFormula:
 
 def test_auto_method_counts_groups_within_panels() -> None:
     x = np.linspace(0, 1, 1100)
-    data = pd.DataFrame({"x": x, "y": x**2})
-    panels = pd.concat([data.assign(f=i) for i in range(2)])
+    panels = DataFrame(
+        {
+            "x": np.tile(x, 2),
+            "y": np.tile(x**2, 2),
+            "f": np.repeat([0, 1], len(x)),
+        }
+    )
     p = ggplot(panels, aes("x", "y")) + facet_wrap("f") + stat_smooth(se=False)
 
     assert p.build().layers[0].stat.params["method"] == "loess"
@@ -445,11 +450,11 @@ def test_auto_method_excludes_censored_pairs() -> None:
     x = np.arange(2000, dtype=float)
     y = np.sin(x / 300)
     y[-1] = 5
-    data = pd.DataFrame({"x": x, "y": y})
+    data = DataFrame({"x": x, "y": y})
     p = ggplot(data, aes("x", "y")) + geom_smooth(se=False)
     censored = (p + ylim(-2, 2)).layer_data()
     trimmed = (
-        ggplot(data.iloc[:-1], aes("x", "y")) + geom_smooth(se=False)
+        ggplot(data[:-1], aes("x", "y")) + geom_smooth(se=False)
     ).layer_data()
     np.testing.assert_allclose(censored["y"], trimmed["y"])
     assert len((p + ylim(6, 7)).layer_data()) == 0
