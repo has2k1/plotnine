@@ -219,11 +219,8 @@ class stat_smooth(stat):
             # Not enough data to fit
             return pd.DataFrame()
 
-        if data["x"].dtype.kind == "i":
-            if self.params["fullrange"]:
-                xseq = scales.x.dimension()
-            else:
-                xseq = np.sort(x_unique)
+        if data["x"].dtype.kind == "i" and not self.params["fullrange"]:
+            xseq = np.sort(x_unique)
         else:
             if self.params["fullrange"]:
                 rangee = scales.x.dimension()
