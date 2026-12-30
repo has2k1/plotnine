@@ -142,7 +142,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">plotnine 999.post1+g341208129</span>
+    <span class="navbar-title">plotnine 999.post1+g3c117a9f2</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -208,8 +208,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    inherit_aes<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    show_legend<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    raster<span class="op">=</span><span class="va">False</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    hatch_linewidth<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Fill the regions between neighbouring contour values from a two-dimensional kernel density estimate.</p>
 </div>
@@ -257,10 +258,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td></td>
 </tr>
 <tr class="odd">
+<td>hatch</td>
+<td><code class="sourceCode python py"><span class="va">None</span></code></td>
+</tr>
+<tr class="even">
 <td>linetype</td>
 <td><code class="sourceCode python py"><span class="co">'solid'</span></code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>size</td>
 <td><code class="sourceCode python py"><span class="fl">0.5</span></code></td>
 </tr>
@@ -269,6 +274,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>The <strong>bold</strong> aesthetics are required.</p>
 <p><strong>Aesthetics Descriptions</strong></p>
 <dl>
+<dt><code>hatch</code></dt>
+<dd>
+<p>Set a pattern such as <code>hatch="//"</code> or map a discrete variable to <code>hatch</code>. Strokes use <code>color</code> and <code>alpha</code>. Leave <code>color</code> unset for black strokes without an outline.</p>
+</dd>
 <dt><code>subgroup</code></dt>
 <dd>
 <p>Identify the rings within one <code>group</code>. The first ring forms the exterior; each later ring with the opposite winding direction forms a hole.</p>
@@ -302,6 +311,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <dt><code><span class="doc-parameter-name">raster</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">False</span></code></dt>
 <dd>
 <p>If <code>True</code>, draw onto this layer a raster (bitmap) object even ifthe final image is in vector format.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">hatch_linewidth</span></code></dt>
+<dd>
+<p>Width of hatch strokes in points, independent of the outline <code>size</code>. The default (<code>None</code>) uses Matplotlib’s <code>hatch.linewidth</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">**kwargs</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span></code></dt>
 <dd>
