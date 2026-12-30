@@ -1,6 +1,7 @@
 import narwhals as nw
 import numpy as np
 import pytest
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.collections import PolyCollection
 
 from plotnine import (
@@ -11,6 +12,7 @@ from plotnine import (
     geom_histogram,
     geom_text,
     ggplot,
+    scale_hatch_identity,
     scale_x_sqrt,
 )
 from plotnine.exceptions import PlotnineError
@@ -52,6 +54,28 @@ def test_col_hatch() -> None:
     )
 
     assert p == "col_hatch"
+
+
+def test_col_hatch_overlap() -> None:
+    df = DataFrame({"x": [1, 1], "y": [4, 2], "h": ["////", ""]})
+    p = (
+        ggplot(df, aes("x", "y", hatch="h"))
+        + geom_col(position="identity", fill="white", color="black")
+        + scale_hatch_identity(guide=None)
+    )
+    fig = p.draw()
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    pixels = np.asarray(canvas.buffer_rgba())[::-1, :, :3]
+
+    # Sample inside each bar, away from the outlines.
+    (x1, y1), (x2, y2), (_, y3), (_, y4) = (
+        fig.axes[0]
+        .transData.transform([(0.8, 0.5), (1.2, 1.5), (0.8, 2.5), (1.2, 3.5)])
+        .astype(int)
+    )
+    assert np.all(pixels[y1:y2, x1:x2] == 255)
+    assert np.any(pixels[y3:y4, x1:x2] < 128)
 
 
 def test_col_hatch_continuous_raises() -> None:

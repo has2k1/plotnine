@@ -143,7 +143,7 @@ class geom_polygon(geom):
                     )
                 )
             facecolor.append("none" if fill is None else fill)
-            edgecolor.append(df["color"].item(0) or "none")
+            edgecolor.append(df["color"].item(0))
             linestyle.append(df["linetype"].item(0))
             linewidth.append(df["linewidth"].item(0))
             hatch.append(
@@ -151,26 +151,17 @@ class geom_polygon(geom):
             )
             alpha.append(df["alpha"].item(0))
 
-        cls = PathCollection if has_subgroups else PolyCollection
-        col = cls(
-            polygons,
-            facecolors=facecolor,
-            edgecolors=edgecolor,
-            linestyles=linestyle,
-            linewidths=linewidth,
-            zorder=params["zorder"],
-            rasterized=params["raster"],
-        )
-
-        ax.add_collection(col)
-        _add_hatch_overlays(
+        _draw_polygons(
             ax,
             polygons,
-            hatch,
-            [e if e != "none" else None for e in edgecolor],
-            alpha,
             params,
-            cls,
+            PathCollection if has_subgroups else PolyCollection,
+            facecolor=facecolor,
+            color=edgecolor,
+            linestyle=linestyle,
+            linewidth=linewidth,
+            hatch=hatch,
+            alpha=alpha,
         )
 
     @staticmethod
@@ -234,26 +225,46 @@ class geom_polygon(geom):
         return da
 
 
-def _add_hatch_overlays(
+def _draw_polygons(
     ax: Axes,
     polygons: Sequence[Any],
-    hatch: Sequence[Any],
-    color: Sequence[Any],
-    alpha: Sequence[float],
     params: dict[str, Any],
     cls: type[PathCollection | PolyCollection],
+    *,
+    facecolor: Sequence[Any],
+    color: Sequence[Any] | None,
+    linestyle: Sequence[Any],
+    linewidth: Sequence[float] | npt.NDArray[Any],
+    hatch: Sequence[Any],
+    alpha: Sequence[float],
 ) -> None:
     """
-    Draw hatch strokes over polygons that another collection already filled
-
-    A matplotlib `Collection` takes one hatch pattern for all of its paths, so
-    each distinct pattern needs a collection of its own. These carry no fill
-    and no border: the caller's collection drew both, and drawing the border
-    again would double its stroke and lose its linetype.
+    Draw polygons in data order so later fills cover earlier hatches
     """
     import matplotlib as mpl
 
-    groups: dict[str, list[int]] = {}
+    edgecolor = (
+        ["none" if frame.is_missing_scalar(c) else c for c in color]
+        if color is not None
+        else None
+    )
+
+    def draw_fills(start: int, stop: int) -> None:
+        ax.add_collection(
+            cls(
+                polygons[start:stop],
+                facecolors=facecolor[start:stop],
+                edgecolors=edgecolor[start:stop]
+                if edgecolor is not None
+                else "none",
+                linestyles=linestyle[start:stop],
+                linewidths=linewidth[start:stop],
+                zorder=params["zorder"],
+                rasterized=params["raster"],
+            )
+        )
+
+    start = 0
     for i, pattern in enumerate(hatch):
         if frame.is_missing_scalar(pattern):
             continue
@@ -263,22 +274,8 @@ def _add_hatch_overlays(
                 "a string (e.g. '/', '//', 'xx', '.o'). If you mapped a "
                 "variable to hatch, ensure it is a string column."
             )
-        if pattern:
-            groups.setdefault(pattern, []).append(i)
-    if not groups:
-        return
-
-    # matplotlib takes the hatch colour from the edge, and plotnine's default
-    # `color` is None -- which would leave the strokes invisible. Fall back to
-    # the colour the legend key ends up using.
-    default = mpl.rcParams["patch.edgecolor"]
-    colors = to_rgba(
-        [default if frame.is_missing_scalar(c) else c for c in color], alpha
-    )
-
-    for pattern, idx in sorted(groups.items()):
-        # matplotlib will allow some characters to fail silently (eg.: by
-        # drawing an empty bar), so we raise here.
+        if not pattern:
+            continue
         invalid = set(pattern) - _VALID_HATCH
         if invalid:
             raise PlotnineError(
@@ -286,16 +283,31 @@ def _add_hatch_overlays(
                 f"{''.join(sorted(invalid))!r} is not a hatch character. "
                 r"Valid characters are '-+|/\xXoO.*'."
             )
-        overlay = cls(
-            [polygons[i] for i in idx],
-            facecolors="none",
-            edgecolors=[colors[i] for i in idx],
-            linewidths=0,
-            zorder=params["zorder"],
-            rasterized=params["raster"],
+
+        # Matplotlib allows one hatch pattern per collection. Draw each
+        # hatch as a transparent, borderless overlay immediately after
+        # its fill so later polygons can cover it.
+        draw_fills(start, i + 1)
+        start = i + 1
+        stroke = color[i] if color is not None else None
+        if frame.is_missing_scalar(stroke):
+            stroke = mpl.rcParams["patch.edgecolor"]
+        ax.add_collection(
+            cls(
+                [polygons[i]],
+                facecolors="none",
+                edgecolors=[to_rgba(stroke, alpha[i])],
+                linewidths=0,
+                hatch=pattern,
+                zorder=params["zorder"],
+                rasterized=params["raster"],
+            )
         )
-        overlay.set_hatch(pattern)
-        ax.add_collection(overlay)
+
+    # The loop draws fills only up to the last visible hatch.
+    # If no hatch is visible, all polygons still need drawing.
+    if start < len(polygons):
+        draw_fills(start, len(polygons))
 
 
 def compound_path(rings: list[npt.NDArray[Any]]) -> Path:

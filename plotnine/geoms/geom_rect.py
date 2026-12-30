@@ -9,7 +9,7 @@ from .. import _frame as frame
 from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from .geom import geom
-from .geom_polygon import _add_hatch_overlays, geom_polygon
+from .geom_polygon import _draw_polygons, geom_polygon
 
 if typing.TYPE_CHECKING:
     from typing import Any
@@ -129,34 +129,23 @@ def fill_rects(
         frame.to_numpy(data["ymax"]),
     )
     verts = [[(l, b), (l, t), (r, t), (r, b)] for (l, r, b, t) in limits]
-    fill = to_rgba(data["fill"], data["alpha"])
-    color = data["color"].to_list()
-
-    # prevent unnecessary borders
-    if frame.numpy_missing_mask(data["color"]).all():
-        color = "none"
-
-    col = PolyCollection(
-        verts,
-        facecolors=fill,
-        edgecolors=color,
-        linestyles=data["linetype"].to_list(),
-        linewidths=linewidth,
-        zorder=params["zorder"],
-        rasterized=params["raster"],
+    color = (
+        None
+        if frame.numpy_missing_mask(data["color"]).all()
+        else data["color"].to_list()
     )
-    ax.add_collection(col)
-
-    if "hatch" in data.columns:
-        _add_hatch_overlays(
-            ax,
-            verts,
-            data["hatch"].to_list(),
-            data["color"].to_list(),
-            data["alpha"].to_list(),
-            params,
-            PolyCollection,
-        )
+    _draw_polygons(
+        ax,
+        verts,
+        params,
+        PolyCollection,
+        facecolor=to_rgba(data["fill"], data["alpha"]),
+        color=color,
+        linestyle=data["linetype"].to_list(),
+        linewidth=linewidth,
+        hatch=data["hatch"].to_list() if "hatch" in data.columns else [],
+        alpha=data["alpha"].to_list(),
+    )
 
 
 def _rectangles_to_polygons(df: DataFrame) -> DataFrame:
