@@ -76,7 +76,7 @@ title: Changelog
 - [](:class:`~plotnine.geom_bar`) and [](:class:`~plotnine.geom_col`) gained a
   `hatch` aesthetic. Bars can now be hatched either literally (e.g.
   `geom_col(hatch="//")`) or as a discrete mapping
-  (e.g. `aes(hatch="grp")`). The hatch color is taken from the `color`
+  (e.g. `aes(hatch="grp")`). The hatch colour is taken from the `color`
   aesthetic, following matplotlib's edgecolor convention. A family of new
   scales is available: [](:class:`~plotnine.scale_hatch`),
   [](:class:`~plotnine.scale_hatch_discrete`),
