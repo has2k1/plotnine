@@ -1,6 +1,6 @@
 import numpy as np
 
-from plotnine import aes, coord_radial, geom_polygon, ggplot
+from plotnine import aes, coord_radial, geom_col, geom_polygon, ggplot
 
 from .data import DataFrame
 
@@ -42,6 +42,17 @@ def test_no_fill():
         + geom_polygon(aes(y="y+4"), fill="none", color="blue", size=2)
     )
     assert p == "no_fill"
+
+
+def test_empty_outline_colour() -> None:
+    df = DataFrame({"x": [1, 2, 3], "y": [1, 2, 1], "g": ["a"] * 3})
+    p = ggplot(df, aes("x", "y", fill="g"))
+    polygon = p + geom_polygon(color="")
+    bars = p + geom_col(color="") + coord_radial()
+    for plot in (polygon, bars):
+        for collection in plot.draw().axes[0].collections:
+            edges = np.asarray(collection.get_edgecolor())
+            assert not edges[:, 3].any()
 
 
 def holed_and_solid(solid_subgroup=0):

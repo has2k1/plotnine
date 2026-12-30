@@ -149,7 +149,9 @@ class geom_polygon(geom):
                 )
             facecolor.append("none" if fill is None else fill)
             edgecolor.append(
-                "none" if frame.is_missing_scalar(color) else color
+                "none"
+                if frame.is_missing_scalar(color) or color == ""
+                else color
             )
             linestyle.append(df["linetype"].item(0))
             linewidth.append(df["linewidth"].item(0))
@@ -196,7 +198,7 @@ class geom_polygon(geom):
         linewidth = np.min([linewidth, da.width / 4, da.height / 4])
 
         edgecolor = data["color"]
-        if frame.is_missing_scalar(edgecolor):
+        if frame.is_missing_scalar(edgecolor) or edgecolor == "":
             edgecolor = "none"
             linewidth = 0
 
