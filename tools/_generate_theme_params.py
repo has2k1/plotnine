@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 
 """
-Print annotated `plotnine.themes.theme.__init__` themeable params from
-`themeable` docstrings.
+Generate parameter annotations for `theme`
 
-Note that the resulting output requires some manual deduplication.
+Keep existing annotations and infer missing ones from themeable
+docstrings. Review inferred types and reuse existing aliases where
+appropriate.
 """
 
 import inspect
@@ -43,16 +44,20 @@ def _param_type(name: str) -> str | None:
     return None
 
 
-def main():
-    for name in inspect.signature(theme.__init__).parameters:
+def main() -> None:
+    """Print the themeable parameters in declaration order"""
+    for name, param in inspect.signature(theme.__init__).parameters.items():
         if name in _SKIP:
             continue
-        if (ann := _param_type(name)) is None:
-            print(f"        {name}=None,  # FIXME")
-        else:
+        ann = param.annotation
+        if ann is inspect.Parameter.empty:
+            ann = _param_type(name)
+            if ann is None:
+                print(f"        {name}=None,  # FIXME")
+                continue
             if not re.search(r"\bNone$", ann):
                 ann = f"{ann} | None"
-            print(f"        {name}: {ann} = None,")
+        print(f"        {name}: {ann} = {param.default!r},")
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ from .. import _frame as frame
 
 if TYPE_CHECKING:
     from plotnine._mpl.layout_manager._plot_layout_items import TagPosition
+    from plotnine.ggplot import PlotAddable
 
 __all__ = ("geom", "legend", "plot", "rotate", "tag")
 
@@ -131,7 +132,7 @@ class _Rotate:
         return theme(**{name: element_text(angle=angle)})  # pyright: ignore[reportArgumentType]
 
 
-def tag(s, position: "TagPosition" = "topleft"):
+def tag(s: str, position: "TagPosition" = "topleft") -> list["PlotAddable"]:
     """
     Create a tag at a position
     """

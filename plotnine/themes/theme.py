@@ -11,7 +11,7 @@ from .targets import ThemeTargets
 from .themeable import Themeables, themeable
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
     from typing import Protocol, Self, TypeAlias
 
     from matplotlib import RcParams
@@ -52,6 +52,9 @@ if typing.TYPE_CHECKING:
         def __call__(
             self, /, key: str | tuple[str, str], default: Any = None
         ) -> Any: ...
+
+    class _GetAlignment(Protocol):
+        def __call__(self, /, name: str) -> float: ...
 
 
 # All complete themes are initiated with these rcparams. They
@@ -257,7 +260,7 @@ class theme:
         axis_ticks_length_major_y: complex | None = None,
         axis_ticks_length_major_theta: complex | None = None,
         axis_ticks_length_major_r: complex | None = None,
-        axis_ticks_length_major: float | None = None,
+        axis_ticks_length_major: complex | None = None,
         axis_ticks_length_minor_x: complex | None = None,
         axis_ticks_length_minor_y: complex | None = None,
         axis_ticks_length_minor_theta: complex | None = None,
@@ -273,7 +276,7 @@ class theme:
         plot_margin_bottom: float | None = None,
         plot_margin: float | None = None,
         panel_ontop: bool | None = None,
-        aspect_ratio: float | None = None,
+        aspect_ratio: float | Literal["auto"] | None = None,
         dpi: float | None = None,
         figure_format: str | None = None,
         figure_size: tuple[float, float] | None = None,
@@ -384,11 +387,11 @@ class theme:
         return self.themeables.getp((name, "margin"))
 
     @cached_property
-    def get_ha(self) -> Callable[[str], float]:
+    def get_ha(self) -> _GetAlignment:
         return self.themeables.get_ha
 
     @cached_property
-    def get_va(self) -> Callable[[str], float]:
+    def get_va(self) -> _GetAlignment:
         return self.themeables.get_va
 
     def apply(self) -> None:
