@@ -31,7 +31,7 @@ class scale_hatch(scale_discrete[OptionalLegend]):
     _: KW_ONLY
     guide: OptionalLegend = "legend"
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         from mizani.palettes import manual_pal
 
         super().__post_init__()
@@ -46,7 +46,7 @@ class scale_hatch_ordinal(scale_hatch):
 
     _aesthetics = ["hatch"]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         super().__post_init__()
 
         warn(
@@ -67,7 +67,7 @@ class scale_hatch_continuous(scale_continuous):
     `scale_linetype_continuous`.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         raise PlotnineError("A continuous variable cannot be mapped to hatch")
 
 
