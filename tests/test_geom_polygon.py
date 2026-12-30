@@ -86,3 +86,10 @@ def test_numbered_subgroups_preserve_polar_polygon_holes():
     )
     assert numbered == "holes_polar"
     assert missing == "holes_polar"
+
+
+def test_polygon_ignores_mapped_hatch() -> None:
+    p = ggplot(data, aes("x", "y", group="factor(z)")) + geom_polygon(
+        aes(hatch="factor(z)")
+    )
+    assert not any(c.get_hatch() for c in p.draw().axes[0].collections)

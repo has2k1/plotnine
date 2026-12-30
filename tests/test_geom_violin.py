@@ -159,3 +159,8 @@ def test_violin_without_x():
     df = DataFrame({"y": [1, 2, 2, 3, 3, 3, 4, 4, 5]})
     p = ggplot(df, aes(y="y")) + geom_violin()
     p.draw_test()
+
+
+def test_violin_ignores_inherited_hatch() -> None:
+    p = ggplot(data, aes("x", "y", hatch="x")) + geom_violin()
+    assert not any(c.get_hatch() for c in p.draw().axes[0].collections)

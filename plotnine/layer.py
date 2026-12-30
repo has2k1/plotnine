@@ -284,6 +284,11 @@ class layer:
         if self.inherit_aes:
             self.mapping = self.mapping.inherit(plot_mapping)
 
+        # Several geoms share polygon drawing, but only those that
+        # declare hatch can show the corresponding legend keys.
+        if "hatch" in self.mapping and "hatch" not in self.geom.aesthetics():
+            del self.mapping["hatch"]
+
         # aesthetics set as parameters override the same
         # aesthetics set as mappings, so we can ignore
         # those in the mapping
