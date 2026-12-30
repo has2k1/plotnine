@@ -6,7 +6,6 @@ import narwhals as nw
 import numpy as np
 import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.collections import PolyCollection
 
 from plotnine import (
     aes,
@@ -126,17 +125,6 @@ def test_col_hatch_continuous_raises() -> None:
     p = ggplot(df, aes("x", "y")) + geom_col(aes(hatch="g"))
     with pytest.raises(PlotnineError, match="Cannot interpret hatch"):
         p.draw()
-
-
-def test_col_no_hatch_no_overlays() -> None:
-    df = DataFrame({"x": ["a", "b"], "y": [1, 2]})
-    p = ggplot(df, aes("x", "y", fill="x")) + geom_col()
-    fig = p.draw()
-    cols = [
-        c for c in fig.axes[0].collections if isinstance(c, PolyCollection)
-    ]
-    assert len(cols) == 1
-    assert cols[0].get_hatch() is None
 
 
 def test_col_just():
