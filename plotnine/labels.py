@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING
 
 from .iapi import labels_view
@@ -54,7 +54,7 @@ class labs:
     Name of the fill legend/colourbar.
     """
 
-    hatch: str | None = None
+    hatch: str | None = field(default=None, kw_only=True)
     """
     Name of the hatch legend.
     """

@@ -59,6 +59,10 @@ def test_labels():
     assert gg.labels.title == "title2"
     assert gg.labels.caption == "caption2"
 
+    gg = gg + labs(*([None] * 10), "Plot title", hatch="Drive")
+    assert gg.labels.title == "Plot title"
+    assert gg.labels.hatch == "Drive"
+
 
 def test_ggplot_parameters():
     p = ggplot(data, aes("x"))
