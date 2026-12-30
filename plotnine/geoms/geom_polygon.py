@@ -195,7 +195,9 @@ class geom_polygon(geom):
         linewidth = data["size"] * SIZE_FACTOR
         linewidth = np.min([linewidth, da.width / 4, da.height / 4])
 
-        if data["color"] is None:
+        edgecolor = data["color"]
+        if frame.is_missing_scalar(edgecolor):
+            edgecolor = "none"
             linewidth = 0
 
         facecolor = to_rgba(data["fill"], data["alpha"])
@@ -209,7 +211,7 @@ class geom_polygon(geom):
             linewidth=linewidth,
             linestyle=data["linetype"],
             facecolor=facecolor,
-            edgecolor=data["color"],
+            edgecolor=edgecolor,
             capstyle="projecting",
         )
         da.add_artist(rect)

@@ -96,10 +96,11 @@ def test_col_hatch_overlap() -> None:
         ("#aabbcc00", "black", 0),
         (None, "0.5", 0.2),
         (None, "C0", 0.2),
+        (np.nan, "red", 0.2),
     ],
 )
 def test_col_hatch_colour(
-    outline: str | None, default: str, opacity: float
+    outline: str | float | None, default: str, opacity: float
 ) -> None:
     from matplotlib.collections import PolyCollection
     from matplotlib.colors import to_rgba
@@ -122,7 +123,9 @@ def test_col_hatch_colour(
         assert not patterns
         return
 
-    expected = to_rgba(outline or default, opacity)
+    expected = to_rgba(
+        outline if isinstance(outline, str) else default, opacity
+    )
     assert len(patterns) == 2
     for artist in patterns:
         colour = (
