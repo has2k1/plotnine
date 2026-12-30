@@ -1,4 +1,3 @@
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -19,7 +18,9 @@ from plotnine.exceptions import PlotnineError
 from plotnine.geoms.geom import geom
 from plotnine.layer import layer
 
-data = pd.DataFrame({"col1": [1, 2, 3, 4], "col2": 2, "col3": list("abcd")})
+from .data import DataFrame
+
+data = DataFrame({"col1": [1, 2, 3, 4], "col2": 2, "col3": list("abcd")})
 
 
 def test_geom_basics():
@@ -34,7 +35,7 @@ def test_geom_basics():
     assert g.data is data
 
     # geom data should not mess with the main data
-    data_copy = data.copy()
+    data_copy = data[:]
     p = ggplot(data, aes("col", "mpg")) + geom_abc(data_copy)
     assert p.data is data
     assert p.layers[0].geom.data is data_copy

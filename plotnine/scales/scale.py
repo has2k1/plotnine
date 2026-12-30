@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING, Generic, cast
 
 import numpy as np
 
+from .. import _frame as frame
 from .._utils.registry import Register
 from ..exceptions import PlotnineError
-from ..mapping._asis import is_asis
+from ..mapping._eval_environment import Categorical
 from ..mapping.aes import is_position_aes, rename_aesthetics
+from ..mapping.evaluation import as_evaluated
 from ._runtime_typing import (
     BreaksUserT,
     GuideTypeT,
@@ -23,12 +25,53 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from typing import Any
 
-    import pandas as pd
-    from numpy.typing import NDArray
-
+    from plotnine._frame import DataFrame, Series
+    from plotnine.mapping.evaluation import EvaluatedData
+    from plotnine.scales.limits import _lim
     from plotnine.typing import ScaledAestheticsName
 
     from ..iapi import range_view, scale_view
+
+
+def scale_values(values: Series | Categorical, *, train: bool = False) -> Any:
+    """
+    Prepare a column for scale training, mapping or transformation
+
+    Parameters
+    ----------
+    values :
+        Column values for the current layer or panel, together with
+        their declared categories when available.
+    train :
+        Set to `True` to retain the levels and order declared by
+        a categorical mapping during training.
+
+    Returns
+    -------
+    :
+        For a categorical mapping, training receives the column with
+        its declared levels. Palette lookup receives the original keys,
+        so numeric keys stay distinct from their string labels.
+
+        A categorical series supplied on its own retains its native
+        levels. Other series become NumPy arrays, with durations
+        expressed as Python `timedelta` objects.
+    """
+    if isinstance(values, Categorical):
+        return values if train else np.asarray(values)
+    if frame.is_categorical(values):
+        return values
+
+    arr = frame.to_numpy(values)
+    if arr.dtype.kind == "m":
+        # mizani expects Python timedeltas, which have microsecond precision.
+        if arr.dtype == "m8[ns]":
+            arr = arr.astype("m8[us]")
+        arr = arr.astype(object)
+        # NumPy returns the raw tick count outside the Python duration range.
+        if any(isinstance(v, int) for v in arr):
+            raise OverflowError("Duration exceeds the Python timedelta range.")
+    return arr
 
 
 @dataclass(kw_only=True)
@@ -125,6 +168,9 @@ class scale(
     """
 
     _range: RangeT = field(init=False, repr=False)
+    _pending_limits: _lim | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     # Defined aesthetics for the scale
     _aesthetics: Sequence[ScaledAestheticsName] = field(init=False, repr=False)
@@ -167,7 +213,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def train(self, x: pd.Series | NDArray):
+    def train(self, x: Any) -> None:
         """
         Train scale
 
@@ -196,7 +242,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def transform_df(self, df: pd.DataFrame) -> pd.DataFrame:
+    def transform_df(self, df: DataFrame) -> DataFrame:
         """
         Transform dataframe
         """
@@ -208,7 +254,7 @@ class scale(
         """
         raise NotImplementedError
 
-    def inverse_df(self, df: pd.DataFrame) -> pd.DataFrame:
+    def inverse_df(self, df: DataFrame) -> DataFrame:
         """
         Inverse transform dataframe
         """
@@ -277,34 +323,47 @@ class scale(
     def final_limits(self) -> Any:
         raise NotImplementedError
 
-    def train_df(self, df: pd.DataFrame):
+    def train_df(self, df: DataFrame | EvaluatedData) -> None:
         """
-        Train scale from a dataframe
-        """
-        aesthetics = sorted(
-            ae
-            for ae in set(self.aesthetics) & set(df.columns)
-            if not is_asis(df[ae])
-        )
-        for ae in aesthetics:
-            self.train(df[ae])
+        Extend the scale's range with values from matching columns
 
-    def map_df(self, df: pd.DataFrame) -> pd.DataFrame:
+        Parameters
+        ----------
+        df :
+            Evaluated layer data or a standalone frame. Only columns
+            covered by this scale contribute. Literal aesthetics are
+            skipped and categorical inputs retain their declared levels.
         """
-        Map df
+        data = as_evaluated(df)
+        for ae in sorted(data.scale_columns(self.aesthetics)):
+            self.train(scale_values(data.column(ae), train=True))
+
+    def map_df(self, df: DataFrame | EvaluatedData) -> DataFrame:
         """
-        if len(df) == 0:
-            return df
+        Map the non-literal aesthetics covered by this scale
 
-        aesthetics = {
-            ae
-            for ae in set(self.aesthetics) & set(df.columns)
-            if not is_asis(df[ae])
-        }
-        for ae in aesthetics:
-            df[ae] = self.map(df[ae])
+        Parameters
+        ----------
+        df :
+            Evaluated layer data or a standalone frame. For evaluated
+            data, the scale replaces the mapped columns and consumes
+            their input categories.
 
-        return df
+        Returns
+        -------
+        :
+            The resulting frame in the original row order. Columns
+            outside this scale and literal values remain unchanged.
+        """
+        data = as_evaluated(df)
+        if len(data.frame):
+            data.set_mapped(
+                {
+                    ae: self.map(scale_values(data.column(ae)))
+                    for ae in sorted(data.scale_columns(self.aesthetics))
+                }
+            )
+        return data.frame
 
     def get_labels(self, breaks=None) -> Sequence[str]:
         """

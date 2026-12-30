@@ -1,6 +1,5 @@
 from io import BytesIO
 
-import pandas as pd
 import pytest
 from PIL import Image
 
@@ -19,6 +18,8 @@ from plotnine import (
 from plotnine._utils.yippie import geom as g
 from plotnine._utils.yippie import legend, plot, rotate, tag
 from plotnine.composition import plot_annotation, plot_layout, plot_spacer
+
+from .data import DataFrame
 
 
 def test_basic_horizontal_align_resize():
@@ -493,7 +494,7 @@ def test_save_honours_requested_dpi():
 def test_broadcast_unseeded_geom_sina():
     # Drawing a composition deep-copies each plot. An unseeded `geom_sina`
     # must defer access to NumPy's global random state.
-    data = pd.DataFrame({"cat": ["a", "b"] * 10, "value": range(20)})
+    data = DataFrame({"cat": ["a", "b"] * 10, "value": range(20)})
     cmp = (plot.red | plot.green) & geom_sina(aes("cat", "value"), data)
     cmp.save(BytesIO(), format="png")
 

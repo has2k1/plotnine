@@ -7,7 +7,8 @@ from plotnine import (
     ggplot,
     labeller,
 )
-from plotnine.data import mtcars
+
+from .data import mtcars
 
 
 def number_to_word(n):

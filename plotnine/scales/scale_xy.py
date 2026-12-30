@@ -5,8 +5,9 @@ from itertools import chain
 from typing import TYPE_CHECKING
 
 import numpy as np
-import pandas as pd
+from mizani.bounds import censor
 
+from .. import _frame as frame
 from .._utils import array_kind, match
 from .._utils.registry import alias
 from ..exceptions import PlotnineError
@@ -115,25 +116,14 @@ class scale_position_discrete(scale_position, scale_discrete[None]):
             self._range.train(x, drop=self.drop)
 
     def map(self, x, limits=None):
-        # Discrete values are converted into integers starting
-        # at 1
         if limits is None:
             limits = self.final_limits
         if array_kind.discrete(x):
-            # TODO: Rewrite without using numpy
-            seq = np.arange(1, len(limits) + 1)
-            idx = np.asarray(match(x, limits, nomatch=len(x)))
-            if not len(idx):
-                return []
-            try:
-                seq = seq[idx]
-            except IndexError:
-                # Deal with missing data
-                # - Insert NaN where there is no match
-                seq = np.hstack((seq.astype(float), np.nan))
-                idx = np.clip(idx, 0, len(seq) - 1)
-                seq = seq[idx]
-            return list(seq)
+            positions = match(x, limits, start=1)
+            unmatched = positions == -1
+            if unmatched.any():
+                return list(np.where(unmatched, np.nan, positions))
+            return list(positions)
         return list(x)
 
     @property
@@ -250,8 +240,14 @@ class scale_position_continuous(scale_position, scale_continuous[None]):
             return x
         if limits is None:
             limits = self.final_limits
-        scaled = self.oob(x, limits)  # type: ignore
-        scaled[pd.isna(scaled)] = self.na_value
+        values = frame.to_numpy(x)
+        if self.oob is censor and values.dtype.kind in "if":
+            dtype = np.promote_types(values.dtype, np.int64)
+            values = values.astype(dtype, copy=False)
+        scaled = self.oob(values, limits)
+        if (missing := frame.numpy_missing_mask(scaled)).any():
+            scaled = scaled.astype(float)
+            scaled[missing] = self.na_value
         return scaled
 
 
@@ -287,7 +283,7 @@ class scale_position_binned(scale_position, scale_binned):
 
         intervals = self._resolve_intervals(limits)
         values = np.asarray(x, dtype=float)
-        missing = pd.isna(values)
+        missing = frame.numpy_missing_mask(values)
 
         if not self._after_stat:
             values = np.asarray(
@@ -458,7 +454,7 @@ class scale_x_timedelta(scale_x_continuous):
     Continuous x position for timedelta data points
     """
 
-    trans: TransUser = "pd_timedelta"
+    trans: TransUser = "timedelta"
 
 
 @dataclass(kw_only=True)
@@ -467,7 +463,7 @@ class scale_y_timedelta(scale_y_continuous):
     Continuous y position for timedelta data points
     """
 
-    trans: TransUser = "pd_timedelta"
+    trans: TransUser = "timedelta"
 
 
 @dataclass(kw_only=True)

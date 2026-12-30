@@ -1,15 +1,16 @@
 import numpy as np
-import pandas as pd
 import pytest
 import scipy.stats as stats
 
 from plotnine import aes, geom_density, ggplot, lims, stat_function
 from plotnine.exceptions import PlotnineWarning
 
+from .data import DataFrame
+
 n = 6  # Some even number greater than 2
 
 # ladder: 0 1 times, 1 2 times, 2 3 times, ...
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.repeat(range(n + 1), range(n + 1)),
         "z": np.repeat(range(n // 2), range(3, n * 2, 4)),
@@ -22,6 +23,14 @@ p = ggplot(data, aes("x", fill="factor(z)"))
 def test_gaussian():
     p1 = p + geom_density(kernel="gaussian", alpha=0.3)
     assert p1 == "gaussian"
+
+
+def test_gridsize_does_not_affect_density() -> None:
+    base = ggplot(data, aes("x"))
+    expected = (base + geom_density(n=125)).layer_data()
+    actual = (base + geom_density(n=125, gridsize=32)).layer_data()
+    assert len(actual) == 125
+    assert actual.equals(expected)
 
 
 def test_gaussian_weighted():
@@ -42,7 +51,7 @@ def test_triangular():
 
 
 def test_few_datapoints():
-    data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3], "z": list("abbccc")})
+    data = DataFrame({"x": [1, 2, 2, 3, 3, 3], "z": list("abbccc")})
 
     # Bandwidth not set
     p = ggplot(data, aes("x", color="z")) + geom_density() + lims(x=(-3, 9))
@@ -63,7 +72,7 @@ def test_few_datapoints():
 
 def test_bounds():
     rs = np.random.RandomState(123)
-    data = pd.DataFrame({"x": rs.uniform(size=1000)})
+    data = DataFrame({"x": rs.uniform(size=1000)})
 
     p = (
         ggplot(data, aes("x"))

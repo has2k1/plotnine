@@ -2,7 +2,6 @@ import warnings
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -14,9 +13,10 @@ from plotnine import (
     ggsave,
     theme_xkcd,
 )
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.options import set_option
+
+from .data import DataFrame, mtcars
 
 p = ggplot(mtcars, aes(x="wt", y="mpg", label="name")) + geom_text()
 
@@ -92,7 +92,7 @@ class TestArguments:
         assert_exist_and_clean(fn2, "big height and width")
 
     def test_dpi_theme_xkcd(self):
-        data = pd.DataFrame({"x": range(4), "y": range(4), "b": list("aabb")})
+        data = DataFrame({"x": range(4), "y": range(4), "b": list("aabb")})
 
         p = (
             ggplot(data)

@@ -1,6 +1,5 @@
 import numpy as np
 import numpy.testing as npt
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -14,14 +13,15 @@ from plotnine import (
     scale_y_log10,
     sec_axis,
 )
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError
+
+from .data import DataFrame, mtcars
 
 p0 = ggplot(mtcars, aes("wt", "mpg")) + geom_point()
 
 
 def test_non_monotonic_transform():
-    df = pd.DataFrame({"x": [-5.0, 5.0], "y": [0.0, 1.0]})
+    df = DataFrame({"x": [-5.0, 5.0], "y": [0.0, 1.0]})
     p = (
         ggplot(df, aes("x", "y"))
         + geom_point()
@@ -63,8 +63,8 @@ def test_facet_grid_sec_axis_flags():
     layout = built.layout.layout
     is_top = layout["ROW"] == layout["ROW"].min()
     is_right = layout["COL"] == layout["COL"].max()
-    assert list(layout["AXIS_X_SEC"]) == is_top.tolist()
-    assert list(layout["AXIS_Y_SEC"]) == is_right.tolist()
+    assert list(layout["AXIS_X_SEC"]) == is_top.to_list()
+    assert list(layout["AXIS_Y_SEC"]) == is_right.to_list()
 
 
 def test_facet_null_sec_axis_flags():

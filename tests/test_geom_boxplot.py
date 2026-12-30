@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -9,9 +8,11 @@ from plotnine import (
     position_nudge,
 )
 
+from .data import DataFrame
+
 n = 4
 m = 10
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.repeat([chr(65 + i) for i in range(n)], m),
         "y": (
@@ -93,7 +94,7 @@ def test_weight():
     # The boxes of the two plots should differ slightly due to the
     # method used to calculate weighted percentiles. There is no
     # standard method for calculating weighted percentiles.
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": list("a" * 11 + "b" * 5),
             "y": np.hstack(
