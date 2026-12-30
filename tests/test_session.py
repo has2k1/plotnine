@@ -2,8 +2,9 @@ from tempfile import NamedTemporaryFile
 
 from plotnine import aes, geom_point, ggplot
 from plotnine.composition import Compose
-from plotnine.data import mtcars
 from plotnine.session import last_plot, reset_last_plot
+
+from .data import mtcars
 
 
 def test_last_plot_initially_none():

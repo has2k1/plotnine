@@ -5,27 +5,27 @@ from contextlib import suppress
 from typing import TYPE_CHECKING
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
 
-from .._utils import SIZE_FACTOR, make_line_segments, match, to_rgba
+from .. import _frame as frame
+from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .geom import geom
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
     from typing import Any, Literal
 
     import numpy.typing as npt
-    import pandas as pd
     from matplotlib.axes import Axes
     from matplotlib.offsetbox import DrawingArea
     from matplotlib.path import Path
 
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
-    from plotnine.typing import BoolArray
 
 
 @document
@@ -64,34 +64,24 @@ class geom_path(geom):
         "arrow": None,
     }
 
-    def handle_na(self, data: pd.DataFrame) -> pd.DataFrame:
-        def keep(x: Sequence[float]) -> BoolArray:
-            # first non-missing to last non-missing
-            first = match([False], x, nomatch=1, start=0)[0]
-            last = len(x) - match([False], x[::-1], nomatch=1, start=0)[0]
-            bool_idx = np.hstack(
-                [
-                    np.repeat(False, first),
-                    np.repeat(True, last - first),
-                    np.repeat(False, len(x) - last),
-                ]
-            )
-            return bool_idx
+    def handle_na(self, data: DataFrame) -> DataFrame:
+        if not len(data):
+            return data
 
-        # Get indices where any row for the select aesthetics has
-        # NaNs at the beginning or the end. Those we drop
-        columns = ["x", "y", "size", "color", "linetype"]
-        bool_idx = (
-            data[[c for c in columns if c in data]]
-            .isna()  # Missing
-            .apply(keep, axis=0)
-        )  # Beginning or the End
-        bool_idx = np.all(bool_idx, axis=1)  # Across the aesthetics
+        # Interior gaps break the line, so trim only the ends.
+        keep = np.ones(len(data), dtype=bool)
+        aesthetics = ("x", "y", "size", "color", "linetype")
+        columns = [c for c in aesthetics if c in data.columns]
+        for column in columns:
+            valid = np.flatnonzero(~frame.numpy_missing_mask(data[column]))
+            if not len(valid):
+                keep[:] = False
+                break
+            keep[: valid[0]] = False
+            keep[valid[-1] + 1 :] = False
 
-        # return data
         n1 = len(data)
-        data = data.loc[bool_idx]
-        data = data.reset_index(drop=True)
+        data = frame.filter_rows(data, keep)
         n2 = len(data)
 
         if n2 != n1 and not self.params["na_rm"]:
@@ -103,12 +93,13 @@ class geom_path(geom):
 
     def draw_panel(
         self,
-        data: pd.DataFrame,
+        data: DataFrame,
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
-        if not any(data["group"].duplicated()):
+    ) -> None:
+        group = frame.to_numpy(data["group"])
+        if len(np.unique(group)) == len(group):
             geom = self.__class__.__name__
             warn(
                 f"{geom}: Each group consist of only one "
@@ -118,24 +109,24 @@ class geom_path(geom):
             )
 
         # drop lines with less than two points
-        c = Counter(data["group"])
-        counts = np.array([c[v] for v in data["group"]])
-        data = data[counts >= 2]
+        c = Counter(group)
+        counts = np.array([c[v] for v in group])
+        data = frame.filter_rows(data, counts >= 2)
 
         if len(data) < 2:
             return
 
-        # dataframe mergesort is stable, we rely on that here
-        data = data.sort_values("group", kind="mergesort")
-        data = data.reset_index(drop=True)
+        # The sort is stable, we rely on that here
+        data = frame.sort(data, "group")
 
         # When the parameters of the path are not constant
         # with in the group, then the lines that make the paths
         # can be drawn as separate segments
         cols = {"color", "size", "linetype", "alpha", "group"}
-        cols = cols & set(data.columns)
-        num_unique_rows = len(data.drop_duplicates(cols))
-        ngroup = len(np.unique(data["group"].to_numpy()))
+        cols = sorted(cols & set(data.columns))
+        rows = zip(*(data[c].to_list() for c in cols))
+        num_unique_rows = len(set(rows))
+        ngroup = data["group"].n_unique()
 
         constant = num_unique_rows == ngroup
         self.params["constant"] = constant
@@ -143,19 +134,19 @@ class geom_path(geom):
         if not constant:
             self.draw_group(data, panel_params, coord, ax, self.params)
         else:
-            for _, gdata in data.groupby("group"):
-                gdata = gdata.reset_index(drop=True)
+            for _, gdata in frame.group_split(data, "group"):
                 self.draw_group(gdata, panel_params, coord, ax, self.params)
 
     @staticmethod
     def draw_group(
-        data: pd.DataFrame,
+        data: DataFrame,
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         data = coord.transform(data, panel_params, munch=True)
+        data = data.with_columns(linewidth=nw.col("size") * SIZE_FACTOR)
         constant = stroke_paths(data, ax, params, params.get("constant"))
 
         if "arrow" in params and params["arrow"]:
@@ -165,23 +156,24 @@ class geom_path(geom):
 
     @staticmethod
     def draw_legend(
-        data: pd.Series[Any], da: DrawingArea, lyr: layer
+        data: dict[str, Any], da: DrawingArea, lyr: layer
     ) -> DrawingArea:
         """
-        Draw a horizontal line in the box
+        Draw a horizontal line in the legend key
 
         Parameters
         ----------
-        data : Series
-            Data Row
-        da : DrawingArea
-            Canvas
-        lyr : layer
-            Layer
+        data :
+            Aesthetic values for the key.
+        da :
+            Canvas on which to draw the key.
+        lyr :
+            Layer represented by the key.
 
         Returns
         -------
-        out : DrawingArea
+        :
+            The canvas with the horizontal line added.
         """
         from matplotlib.lines import Line2D
 
@@ -204,7 +196,7 @@ class geom_path(geom):
 
     @staticmethod
     def legend_key_size(
-        data: pd.Series[Any], min_size: tuple[int, int], lyr: layer
+        data: dict[str, Any], min_size: tuple[int, int], lyr: layer
     ) -> tuple[int, int]:
         w, h = min_size
         pad_w, pad_h = w * 0.5, h * 0.5
@@ -250,13 +242,13 @@ class arrow:
 
     def draw(
         self,
-        data: pd.DataFrame,
+        data: DataFrame,
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
         constant: bool = True,
-    ):
+    ) -> None:
         """
         Draw arrows at the end(s) of the lines
 
@@ -290,70 +282,73 @@ class arrow:
         first = self.ends in ("first", "both")
         last = self.ends in ("last", "both")
 
-        data = data.sort_values("group", kind="mergesort")
-        data["color"] = to_rgba(data["color"], data["alpha"])  # pyright: ignore[reportCallIssue,reportArgumentType]
+        data = frame.sort(data, "group")
+        if "linewidth" not in data.columns:
+            data = data.with_columns(linewidth=nw.col("size") * SIZE_FACTOR)
 
-        if self.type == "open":
-            data["facecolor"] = "none"
-        else:
-            data["facecolor"] = data["color"]
+        color = to_rgba(data["color"], data["alpha"])
+        facecolor = ["none"] * len(data) if self.type == "open" else color
+
+        x = frame.to_numpy(data["x"])
+        y = frame.to_numpy(data["y"])
+        linewidth = frame.to_numpy(data["linewidth"])
+        linetype = data["linetype"].to_list()
 
         if not constant:
             from matplotlib.collections import PathCollection
 
-            groups = data.groupby("group")
+            group = frame.to_numpy(data["group"])
+            boundaries = np.flatnonzero(group[:-1] != group[1:]) + 1
+            starts = np.r_[0, boundaries]
+            stops = np.r_[boundaries, len(group)]
+            valid = stops - starts >= 2
 
-            def draw_end(*, at_start: bool):
-                if at_start:
-                    start, end = groups.nth(0), groups.nth(1)
-                else:
-                    start, end = groups.nth(-2), groups.nth(-1)
-
-                # Each segment takes its style from its starting point,
-                # even when the arrowhead is drawn at the other end.
-                d = {
-                    "zorder": params["zorder"],
-                    "rasterized": params["raster"],
-                    "edgecolor": start["color"],
-                    "facecolor": start["facecolor"],
-                    "linewidth": start["linewidth"],
-                    "linestyle": start["linetype"],
-                }
-                tip, tail = (start, end) if at_start else (end, start)
-                x1, y1 = tip[["x", "y"]].to_numpy().T
-                x2, y2 = tail[["x", "y"]].to_numpy().T
-                paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
-                ax.add_collection(PathCollection(paths, **d))
+            def draw_end(idx: np.ndarray, *, at_start: bool) -> None:
+                # The segment's first point determines its style at both ends.
+                tip, tail = (idx, idx + 1) if at_start else (idx + 1, idx)
+                paths = self.get_paths(
+                    x[tip], y[tip], x[tail], y[tail], panel_params, coord, ax
+                )
+                coll = PathCollection(
+                    paths,
+                    zorder=params["zorder"],
+                    rasterized=params["raster"],
+                    edgecolor=[color[i] for i in idx],
+                    facecolor=[facecolor[i] for i in idx],
+                    linewidth=linewidth[idx],
+                    linestyle=[linetype[i] for i in idx],
+                )
+                ax.add_collection(coll)
 
             if first:
-                draw_end(at_start=True)
+                draw_end(starts[valid], at_start=True)
             if last:
-                draw_end(at_start=False)
+                draw_end(stops[valid] - 2, at_start=False)
         else:
             from matplotlib.patches import PathPatch
 
             d = {
                 "zorder": params["zorder"],
                 "rasterized": params["raster"],
-                "edgecolor": data["color"].iloc[0],
-                "facecolor": data["facecolor"].iloc[0],
-                "linewidth": data["linewidth"].iloc[0],
-                "linestyle": data["linetype"].iloc[0],
+                "edgecolor": color[0],
+                "facecolor": facecolor[0],
+                "linewidth": linewidth[0],
+                "linestyle": linetype[0],
                 "joinstyle": "round",
                 "capstyle": "butt",
             }
 
             if first:
-                x1, x2 = data["x"].iloc[0:2]
-                y1, y2 = data["y"].iloc[0:2]
+                x1, x2 = x[0:2]
+                y1, y2 = y[0:2]
                 x1, y1, x2, y2 = (np.array([i]) for i in (x1, y1, x2, y2))
                 paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
                 patch = PathPatch(paths[0], **d)
                 ax.add_artist(patch)
 
             if last:
-                x1, x2 = data["x"].iloc[-2:]
-                y1, y2 = data["y"].iloc[-2:]
+                x1, x2 = x[-2:]
+                y1, y2 = y[-2:]
                 x1, y1, x2, y2 = x2, y2, x1, y1
                 x1, y1, x2, y2 = (np.array([i]) for i in (x1, y1, x2, y2))
                 paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
@@ -441,7 +436,7 @@ class arrow:
 
 
 def stroke_paths(
-    data: pd.DataFrame,
+    data: DataFrame,
     ax: Axes,
     params: dict[str, Any],
     constant: bool | None = None,
@@ -453,8 +448,6 @@ def stroke_paths(
     ----------
     data :
         Path data in panel coordinates. Must include a `size` column.
-        The function adds a `linewidth` column in place so subsequent
-        arrowheads use the same width.
     ax :
         Axes on which to draw the paths.
     params :
@@ -470,10 +463,11 @@ def stroke_paths(
         Whether the paths were drawn with constant aesthetics. Callers
         use this value to draw matching arrowheads.
     """
-    data["linewidth"] = data["size"] * SIZE_FACTOR
+    if "linewidth" not in data.columns:
+        data = data.with_columns(linewidth=nw.col("size") * SIZE_FACTOR)
 
     if constant is None:
-        constant = len(np.unique(data["group"].to_numpy())) == 1
+        constant = data["group"].n_unique() == 1
 
     if constant:
         _draw_lines(data, ax, params)
@@ -483,7 +477,7 @@ def stroke_paths(
     return constant
 
 
-def _draw_segments(data: pd.DataFrame, ax: Axes, params: dict[str, Any]):
+def _draw_segments(data: DataFrame, ax: Axes, params: dict[str, Any]) -> None:
     """
     Draw independent line segments between all the
     points
@@ -491,24 +485,20 @@ def _draw_segments(data: pd.DataFrame, ax: Axes, params: dict[str, Any]):
     from matplotlib.collections import LineCollection
 
     color = to_rgba(data["color"], data["alpha"])
-    # All we do is line-up all the points in a group
-    # into segments, all in a single list.
-    # Along the way the other parameters are put in
-    # sequences accordingly
-    indices: list[int] = []  # for attributes of starting point of each segment
-    _segments = []
-    for _, df in data.groupby("group"):
-        idx = df.index
-        indices.extend(idx[:-1].to_list())  # One line from two points
-        x = data["x"].iloc[idx]
-        y = data["y"].iloc[idx]
-        _segments.append(make_line_segments(x, y, ispath=True))
+    group = frame.to_numpy(data["group"])
+    x = frame.to_numpy(data["x"])
+    y = frame.to_numpy(data["y"])
+    linewidths = frame.to_numpy(data["linewidth"])
+    linetypes = data["linetype"].to_list()
 
-    segments = np.vstack(_segments).tolist()
+    # Each path is contiguous. Its last point starts no segment.
+    indices = np.flatnonzero(group[:-1] == group[1:])
+    points = np.column_stack((x, y))
+    segments = [points[i : i + 2] for i in indices]
 
     edgecolor = color if color is None else [color[i] for i in indices]
-    linewidth = data.loc[indices, "linewidth"]
-    linestyle = data.loc[indices, "linetype"]
+    linewidth = linewidths[indices]
+    linestyle = [linetypes[i] for i in indices]
 
     coll = LineCollection(
         segments,
@@ -522,21 +512,21 @@ def _draw_segments(data: pd.DataFrame, ax: Axes, params: dict[str, Any]):
     ax.add_collection(coll)
 
 
-def _draw_lines(data: pd.DataFrame, ax: Axes, params: dict[str, Any]):
+def _draw_lines(data: DataFrame, ax: Axes, params: dict[str, Any]) -> None:
     """
     Draw a path with the same characteristics from the
     first point to the last point
     """
     from matplotlib.lines import Line2D
 
-    color = to_rgba(data["color"].iloc[0], data["alpha"].iloc[0])
+    color = to_rgba(data["color"].item(0), data["alpha"].item(0))
     join_style = _get_joinstyle(data, params)
     lines = Line2D(
-        data["x"],
-        data["y"],
+        frame.to_numpy(data["x"]),
+        frame.to_numpy(data["y"]),
         color=color,
-        linewidth=data["linewidth"].iloc[0],
-        linestyle=data["linetype"].iloc[0],
+        linewidth=data["linewidth"].item(0),
+        linestyle=data["linetype"].item(0),
         zorder=params["zorder"],
         rasterized=params["raster"],
         **join_style,
@@ -544,9 +534,7 @@ def _draw_lines(data: pd.DataFrame, ax: Axes, params: dict[str, Any]):
     ax.add_artist(lines)
 
 
-def _get_joinstyle(
-    data: pd.DataFrame, params: dict[str, Any]
-) -> dict[str, Any]:
+def _get_joinstyle(data: DataFrame, params: dict[str, Any]) -> dict[str, Any]:
     with suppress(KeyError):
         if params["linejoin"] == "mitre":
             params["linejoin"] = "miter"
@@ -558,10 +546,11 @@ def _get_joinstyle(
     joinstyle = params.get("linejoin", "miter")
     capstyle = params.get("lineend", "butt")
     d = {}
-    if data["linetype"].iloc[0] == "solid":
+    linetype = data["linetype"].item(0)
+    if linetype == "solid":
         d["solid_joinstyle"] = joinstyle
         d["solid_capstyle"] = capstyle
-    elif data["linetype"].iloc[0] == "dashed":
+    elif linetype == "dashed":
         d["dash_joinstyle"] = joinstyle
         d["dash_capstyle"] = capstyle
     return d

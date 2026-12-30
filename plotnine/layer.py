@@ -2,44 +2,52 @@ from __future__ import annotations
 
 import decimal
 import typing
-from collections.abc import Iterable, Sequence
-from copy import copy, deepcopy
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import cast, overload
 
-import pandas as pd
+import narwhals as nw
+import numpy as np
 
+from . import _frame as frame
 from ._utils import array_kind, check_required_aesthetics, ninteraction
 from ._utils.registry import Registry
 from .exceptions import PlotnineError
-from .mapping._asis import asis_columns
+from .mapping._labels import make_labels
 from .mapping.aes import (
-    NO_GROUP,
     POSITION_AESTHETICS,
     X_AESTHETICS,
     Y_AESTHETICS,
     aes,
-    make_labels,
 )
-from .mapping.evaluation import evaluate, stage
+from .mapping.evaluation import EvaluatedData, stage
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
     from typing import Any, Literal, SupportsIndex
 
+    from narwhals import Implementation
+    from narwhals.typing import IntoDataFrame
+
     from plotnine import ggplot
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.geoms.geom import geom
     from plotnine.iapi import labels_view
     from plotnine.layer import layer
     from plotnine.mapping import Environment
+    from plotnine.mapping._eval_environment import Categories
     from plotnine.positions.position import position
     from plotnine.scales.scales import Scales
     from plotnine.stats.stat import stat
     from plotnine.typing import (
-        DataFrameConvertible,
         DataLike,
         LayerDataLike,
     )
+
+
+NO_GROUP = -1
 
 
 class layer:
@@ -84,8 +92,12 @@ class layer:
         *geom* is a class or string.
     """
 
-    # Data for this layer
-    data: pd.DataFrame
+    evaluated: EvaluatedData
+    """
+    The current frame and mapping metadata for this build
+
+    Each build creates a fresh instance during layer setup.
+    """
 
     def __init__(
         self,
@@ -192,83 +204,73 @@ class layer:
             raise PlotnineError(msg) from e
         return other
 
-    def __deepcopy__(self, memo: dict[Any, Any]) -> layer:
+    @property
+    def data(self) -> DataFrame:
         """
-        Deep copy without copying the self.data dataframe
+        Return the layer's current frame
+
+        This read-only property is available after layer setup.
+
+        Returns
+        -------
+        :
+            The eager Narwhals dataframe at the current build stage.
+            A later operation can replace the frame.
         """
-        cls = self.__class__
-        result = cls.__new__(cls)
-        memo[id(self)] = result
-        old = self.__dict__
-        new = result.__dict__
+        return self.evaluated.frame
 
-        for key, item in old.items():
-            if key == "data":
-                new[key] = item
-            else:
-                new[key] = deepcopy(item, memo)
-
-        return result
-
-    def setup(self, plot: ggplot):
+    def setup(self, plot: ggplot, backend: Implementation) -> None:
         """
-        Prepare layer for the plot building
+        Prepare the layer for this plot build
 
-        Give the layer access to the data, mapping and environment
+        Parameters
+        ----------
+        plot :
+            Plot that supplies the default data, mapping and environment.
+        backend :
+            Dataframe library to use when the plot has no data.
         """
-        self._make_layer_data(plot.data)
+        plot_data = plot.data
+        if plot_data is None:
+            plot_data = frame.new(backend=backend)
+
+        self._make_layer_data(plot_data)
         self._make_layer_mapping(plot.mapping)
         self._make_layer_environments(plot.environment)
         self._share_layer_params()
 
-    def _make_layer_data(self, plot_data: DataLike | None):
+    def _make_layer_data(self, plot_data: DataLike) -> None:
         """
-        Generate data to be used by this layer
+        Prepare the data for this layer
 
         Parameters
         ----------
         plot_data :
-            ggplot object data
+            Plot data or an empty dataframe if the plot has no data.
         """
-        if plot_data is None:
-            data = pd.DataFrame()
-        elif hasattr(plot_data, "to_pandas"):
-            data = cast("DataFrameConvertible", plot_data).to_pandas()
-        else:
-            data = cast("pd.DataFrame", plot_data)
-
-        # Each layer that does not have data gets a copy of
-        # of the ggplot.data. If it has data it is replaced
-        # by copy so that we do not alter the users data
         if self._data is None:
-            try:
-                self.data = copy(data)
-            except AttributeError as e:
-                _geom_name = self.geom.__class__.__name__
-                _data_name = data.__class__.__name__
-                msg = (
-                    f"{_geom_name} layer expects a dataframe, "
-                    f"but it got {_data_name} instead."
-                )
-                raise PlotnineError(msg) from e
+            data = plot_data
         elif callable(self._data):
-            self.data = self._data(data)
-            if not isinstance(self.data, pd.DataFrame):
+            data = self._data(frame.wrap(plot_data).to_native())
+            if not frame.is_frame(data):
                 raise PlotnineError(
-                    "Data function must return a Pandas dataframe"
+                    "Data function must return a dataframe, "
+                    f"but it returned a {type(data).__name__}."
                 )
+        elif frame.is_frame(self._data) or hasattr(self._data, "to_pandas"):
+            data = self._data
         else:
-            # Recognise polars dataframes
-            if hasattr(self._data, "to_pandas"):
-                self.data = cast(
-                    "DataFrameConvertible", self._data
-                ).to_pandas()
-            elif isinstance(self._data, pd.DataFrame):
-                self.data = self._data.copy()
-            else:
-                raise TypeError(f"Data has a bad type: {type(self.data)}")
+            _geom_name = self.geom.__class__.__name__
+            _data_name = self._data.__class__.__name__
+            msg = (
+                f"{_geom_name} layer expects a dataframe, "
+                f"but it got {_data_name} instead."
+            )
+            raise PlotnineError(msg)
 
-        self.data = _decimal_columns_to_float(self.data)
+        self.evaluated = EvaluatedData(
+            _decimal_columns_to_float(frame.normalise(data))
+        )
 
     def _make_layer_mapping(self, plot_mapping: aes):
         """
@@ -317,25 +319,37 @@ class layer:
         self.geom.params["raster"] = self.raster
         self.geom.params["inherit_aes"] = self.inherit_aes
 
-    def compute_aesthetics(self, plot: ggplot):
+    def compute_aesthetics(self, plot: ggplot) -> None:
         """
-        Return a dataframe where the columns match the aesthetic mappings
+        Evaluate the starting aesthetics and assign group identifiers
 
-        Transformations like 'factor(cyl)' and other
-        expression evaluation are  made in here
+        The statistic can inspect the original categories before position
+        scales map them to numbers. The resulting rows are in panel order.
+
+        Parameters
+        ----------
+        plot :
+            Plot that supplies the evaluation environment and receives
+            default scales for the non-literal aesthetics.
         """
-        evaled = evaluate(self.mapping._starting, self.data, plot.environment)
-        evaled_aes = aes(**{str(col): col for col in evaled})
-        plot.scales.add_defaults(evaled, evaled_aes)
+        data = self.data
+        evaluated = self.evaluated
+        evaluated.evaluate(
+            self.mapping._starting, plot.environment, self.geom.aes_params
+        )
+        if len(evaluated.frame):
+            self.stat._setup_aesthetics(evaluated.frame, evaluated.categories)
 
-        if len(self.data) == 0 and len(evaled) > 0:
-            # No data, and vectors suppled to aesthetics
-            evaled["PANEL"] = 1
-        else:
-            evaled["PANEL"] = self.data["PANEL"]
+        plot.scales.add_defaults(evaluated, evaluated.frame.columns)
 
-        data = add_group(evaled)
-        self.data = data.sort_values("PANEL", kind="mergesort")
+        # Vectors supplied without layer data belong to a single panel.
+        no_data = len(data) == 0 and len(evaluated.frame) > 0
+        panel = 1 if no_data else data["PANEL"]
+        grouped = add_group(
+            frame.assign(evaluated.frame, PANEL=panel), evaluated.categories
+        )
+        grouped = self.position._attach_row_params(grouped)
+        evaluated.set_frame(frame.sort(grouped, "PANEL"), replaced=["group"])
 
     def compute_statistic(self, layout: Layout):
         """
@@ -346,10 +360,11 @@ class layer:
             return
 
         self.stat.setup_params(data)
-        data = self.stat.use_defaults(data)
-        data = self.stat.setup_data(data)
-        data = self.stat.compute_layer(data, layout)
-        self.data = data
+        self.evaluated.set_frame(
+            self.stat.use_defaults(data), params=self.stat.aes_params
+        )
+        self.evaluated.set_frame(self.stat.setup_data(self.data))
+        self.evaluated.set_frame(self.stat.compute_layer(self.data, layout))
 
     def map_statistic(self, plot: ggplot):
         """
@@ -363,23 +378,12 @@ class layer:
         if not len(self.data) or not calculated:
             return
 
-        # The statistics are calculated in transformed space, but
-        # we evaluate the mapping to them in data space.
-        # NOTE: If the inverse-retransform turn out to be slow
-        # we can try applying them to only the required columns.
-        data = plot.scales.inverse_df(self.data)
-        stat_data = evaluate(calculated, data, plot.environment)
-
-        # If there are duplicate columns, we use the computed
-        # ones in stat_data
-        columns = data.columns.difference(stat_data.columns)
-        data = pd.concat([data[columns], stat_data], axis=1)
-
-        self.data = plot.scales.transform_df(data)
-
-        # Add any new scales, if needed
-        new = {ae: ae for ae in stat_data.columns}
-        plot.scales.add_defaults(self.data, new)
+        # Statistics use transformed values. Calculated mappings use
+        # the original data units.
+        self.evaluated.transform(plot.scales.inverse_df)
+        self.evaluated.replace(calculated, plot.environment)
+        self.evaluated.transform(plot.scales.transform_df)
+        plot.scales.add_defaults(self.evaluated, calculated.keys())
 
     def setup_data(self):
         """
@@ -400,7 +404,7 @@ class layer:
             self.geom.__class__.__name__,
         )
 
-        self.data = data
+        self.evaluated.set_frame(data)
 
     def compute_position(self, layout: Layout):
         """
@@ -409,13 +413,15 @@ class layer:
         This is in concert with the other objects in the panel depending
         on the position class of the geom
         """
-        if len(self.data) == 0:
+        data = self.data
+        if len(data) == 0:
             return
 
-        params = self.position.setup_params(self.data)
-        data = self.position.setup_data(self.data, params)
-        data = self.position.compute_layer(data, params, layout)
-        self.data = data
+        params = self.position.setup_params(data)
+        self.evaluated.set_frame(self.position.setup_data(data, params))
+        self.evaluated.set_frame(
+            self.position.compute_layer(self.data, params, layout)
+        )
 
     def resolve_asis_positions(self, layout: Layout, coord: coord):
         """
@@ -433,26 +439,30 @@ class layer:
         if not len(data):
             return
 
-        columns = asis_columns(data) & POSITION_AESTHETICS
+        columns = self.evaluated.asis & POSITION_AESTHETICS & set(data.columns)
         if not columns:
             return
-
-        # Convert integer fractions to float before replacing them with
-        # resolved coordinates; an integer column cannot hold those floats.
-        for col in columns:
-            data[col] = data[col].astype(float)
 
         by_dimension: tuple[tuple[set[str], Literal["x", "y"]], ...] = (
             (columns & X_AESTHETICS, "x"),
             (columns & Y_AESTHETICS, "y"),
         )
-        for pid, idx in data.groupby("PANEL", observed=True).groups.items():
-            panel_params = layout.panel_params[cast("int", pid) - 1]
+        panels = frame.to_numpy(data["PANEL"])
+        resolved = {}
+        for col in columns:
+            # Integer fractions become floats when they are resolved
+            resolved[col] = frame.to_numpy(data[col]).astype(float)
+
+        for pid in np.unique(panels):
+            idx = panels == pid
+            panel_params = layout.panel_params[int(pid) - 1]
             for cols, dimension in by_dimension:
                 for col in cols:
-                    data.loc[idx, col] = coord.panel_fraction_to_data(
-                        data.loc[idx, col], panel_params, dimension
+                    resolved[col][idx] = coord.panel_fraction_to_data(
+                        resolved[col][idx], panel_params, dimension
                     )
+
+        self.evaluated.set_frame(frame.assign(data, **resolved))
 
     def draw(self, layout: Layout, coord: coord):
         """
@@ -466,45 +476,35 @@ class layer:
         coord : coord
             Type of coordinate axes
         """
-        self.data = self.geom.handle_na(self.data)
-        # At this point each layer must have the data
-        # that is created by the plot build process
+        self.evaluated.set_frame(self.geom.handle_na(self.data))
         self.geom.draw_layer(self.data, layout, coord)
 
-    def use_defaults(
-        self,
-        data: pd.DataFrame,
-        aes_modifiers: dict[str, Any],
-        scales: Scales | None = None,
-    ) -> pd.DataFrame:
+    def use_defaults_after_scale(self, scales: Scales) -> None:
         """
-        Prepare/modify data for plotting
+        Apply geom defaults, `after_scale` mappings and aesthetic parameters
+
+        Existing columns have already passed through the scales. Only
+        newly added, non-literal columns need a transformation.
 
         Parameters
         ----------
-        data :
-            Data
-        aes_modifiers :
-            Expression to evaluate and replace aesthetics in
-            the data.
+        scales :
+            Plot scales that transform values supplied in data units.
         """
-        old_columns = data.columns
-        data = self.geom.use_defaults(data, aes_modifiers)
-        if scales is not None:
-            # The default aesthetics and the aesthetic parameters are
-            # specified in userspace. When we add them we have to
-            # transform them.
-            new_columns = data.columns.difference(old_columns)
-            _data = scales.transform_df(self.data[new_columns])
-            for col in new_columns:
-                data[col] = _data[col]
-        return data
+        old_columns = set(self.data.columns)
+        modifiers = self.mapping._scaled
+        data = self.geom.use_defaults(self.data, modifiers)
+        self.evaluated.set_frame(
+            data, replaced=modifiers, params=self.geom.aes_params
+        )
+        new_columns = [c for c in data.columns if c not in old_columns]
+        self.evaluated.transform(scales.transform_df, new_columns)
 
     def finish_statistics(self):
         """
         Prepare/modify data for plotting
         """
-        self.stat.finish_layer(self.data)
+        self.evaluated.set_frame(self.stat.finish_layer(self.data))
 
     def update_labels(self, labels: labels_view):
         """
@@ -527,6 +527,9 @@ class Layers(list[layer]):
     applied at all layers in the plot. This class makes those
     tasks easier.
     """
+
+    _frame_backend: Implementation
+    """Dataframe library for generated data and guide keys in this build"""
 
     @overload
     def __radd__(self, other: Iterable[layer]) -> Layers: ...
@@ -563,14 +566,15 @@ class Layers(list[layer]):
         return result
 
     @property
-    def data(self) -> list[pd.DataFrame]:
+    def data(self) -> list[DataFrame]:
         return [l.data for l in self]
 
-    def setup(self, plot: ggplot):
+    def setup(self, plot: ggplot) -> None:
+        self._frame_backend = plot._frame_backend
         # If zorder is 0, it is left to MPL
         for i, l in enumerate(self, start=1):
             l.zorder = i
-            l.setup(plot)
+            l.setup(plot, self._frame_backend)
 
     def setup_data(self):
         for l in self:
@@ -612,19 +616,45 @@ class Layers(list[layer]):
 
     def use_defaults_after_scale(self, scales: Scales):
         for l in self:
-            l.data = l.use_defaults(l.data, l.mapping._scaled, scales)
+            l.use_defaults_after_scale(scales)
 
-    def transform(self, scales: Scales):
-        for l in self:
-            l.data = scales.transform_df(l.data)
+    def transform(self, scales: Scales) -> None:
+        """
+        Transform each layer's non-literal aesthetics before computing stats
 
-    def train(self, scales: Scales):
+        Parameters
+        ----------
+        scales :
+            Plot scales that define the transformation for each aesthetic.
+        """
         for l in self:
-            scales.train_df(l.data)
+            l.evaluated.transform(scales.transform_df)
 
-    def map(self, scales: Scales):
+    def train(self, scales: Scales) -> None:
+        """
+        Train non-position scales across layers
+
+        Parameters
+        ----------
+        scales :
+            Scales whose ranges accumulate values from each layer's
+            non-literal aesthetics.
+        """
         for l in self:
-            l.data = scales.map_df(l.data)
+            scales.train_df(l.evaluated)
+
+    def map(self, scales: Scales) -> None:
+        """
+        Replace each layer's non-position aesthetics with scale outputs
+
+        Parameters
+        ----------
+        scales :
+            Scales trained across the layers. Each layer supplies its
+            own category keys and retains its literal values.
+        """
+        for l in self:
+            scales.map_df(l.evaluated)
 
     def finish_statistics(self):
         for l in self:
@@ -643,17 +673,41 @@ class Layers(list[layer]):
             l.update_labels(labels)
 
 
-def add_group(data: pd.DataFrame) -> pd.DataFrame:
-    """
-    Add group to the dataframe
+@dataclass
+class GeneratedData:
+    """Layer columns with their own row count and the plot's backend"""
 
-    The group depends on the interaction of the discrete
-    aesthetic columns in the dataframe.
+    columns: Mapping[str, Any]
+
+    # A layer calls its `data` function during setup. Making this object
+    # callable defers dataframe creation until the plot's backend is known.
+    def __call__(self, data: IntoDataFrame) -> IntoDataFrame:
+        return frame.new(
+            self.columns, backend=frame.wrap(data).implementation
+        ).to_native()
+
+
+def add_group(data: DataFrame, categories: dict[str, Categories]) -> DataFrame:
+    """
+    Assign group IDs in the order of the declared levels
+
+    Parameters
+    ----------
+    data :
+        Evaluated aesthetics and panel numbers.
+    categories :
+        Declared categories by aesthetic.
+
+    Returns
+    -------
+    :
+        Layer data with integer group IDs. An explicit group mapping
+        overrides grouping by the discrete aesthetics.
     """
     if len(data) == 0:
         return data
 
-    if "group" not in data:
+    if "group" not in data.columns:
         # Exclude some "special" aesthetics from contributing towards
         # the grouping.
         # label - geom_text, geom_label
@@ -662,20 +716,32 @@ def add_group(data: pd.DataFrame) -> pd.DataFrame:
         # A subgroup divides one polygon group into rings.
         # subgroup - geom_polygon
         ignore = ["PANEL", "label", "geometry", "where", "subgroup"]
-        disc = discrete_columns(data, ignore=ignore)
-        if disc:
-            data["group"] = ninteraction(data[disc], drop=True)
-        else:
-            data["group"] = NO_GROUP
+        columns = discrete_columns(data, ignore=ignore)
+        if not columns:
+            return frame.assign(data, group=NO_GROUP)
     else:
-        data["group"] = ninteraction(data[["group"]], drop=True)
+        columns = ["group"]
 
-    return data
+    group = ninteraction(
+        data.select(columns), drop=True, categories=categories
+    )
+    return frame.assign(data, group=group)
 
 
-def discrete_columns(
-    df: pd.DataFrame, ignore: Sequence[str] | pd.Index
-) -> Sequence[str]:
+def has_groups(data: DataFrame) -> bool:
+    """
+    Check whether the layer has explicit or inferred groups
+
+    Parameters
+    ----------
+    data :
+        Non-empty layer data with group IDs.
+    """
+    # An ungrouped layer has the same sentinel in every row.
+    return data["group"].item(0) != NO_GROUP
+
+
+def discrete_columns(df: DataFrame, ignore: Sequence[str]) -> Sequence[str]:
     """
     Return a list of the discrete columns in the dataframe
 
@@ -687,14 +753,15 @@ def discrete_columns(
         A list|set|tuple with the names of the columns to skip.
     """
     lst = []
-    for col in df:
+    for col in df.columns:
         if array_kind.discrete(df[col]) and (col not in ignore):
             # Some columns are represented as object dtype
             # but may have compound structures as values.
-            try:
-                hash(df[col].iloc[0])
-            except TypeError:
-                continue
+            if df.schema[col] == nw.Object:
+                try:
+                    hash(df[col].item(0))
+                except TypeError:
+                    continue
             lst.append(str(col))
     return lst
 
@@ -859,25 +926,33 @@ def _resolve_position(
     return klass()
 
 
-def _decimal_columns_to_float(data: pd.DataFrame) -> pd.DataFrame:
+def _decimal_columns_to_float(data: DataFrame) -> DataFrame:
     """
-    Cast columns of decimal.Decimal values to float
+    Cast columns of decimal values to float
 
-    polars' `to_pandas()` maps a Decimal column onto a pandas object column
-    holding `decimal.Decimal` values. plotnine treats object columns as
-    discrete, so such a column cannot be used with a continuous scale. Casting
+    A Decimal column or a pandas object column holding
+    `decimal.Decimal` values would be treated as discrete, and
+    such a column could not be used with a continuous scale. Casting
     it to float lets it behave like any other numeric column.
-
-    This runs for every dataframe, so we avoid the expense of `.dropna()`
-    (which builds a filtered copy) and use a mask to peek at the first
-    non-null value instead.
     """
-    for col in data.columns:
-        series = data[col]
-        if series.dtype == object:
-            mask = series.notna()
-            if mask.any() and isinstance(
-                series[cast("int", mask.idxmax())], decimal.Decimal
-            ):
-                data[col] = series.astype("float64")
-    return data
+    cols = []
+    for name, dtype in data.schema.items():
+        if dtype == nw.Decimal:
+            cols.append(name)
+        elif dtype == nw.Object:
+            values = data[name].drop_nulls()
+            if len(values) and isinstance(values.item(0), decimal.Decimal):
+                cols.append(name)
+
+    if not cols:
+        return data
+
+    return data.with_columns(
+        frame.series(
+            [None if v is None else float(v) for v in data[name].to_list()],
+            name,
+            backend=data.implementation,
+            dtype=nw.Float64,
+        )
+        for name in cols
+    )

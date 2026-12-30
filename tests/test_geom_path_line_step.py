@@ -1,6 +1,7 @@
+import narwhals as nw
 import numpy as np
-import pandas as pd
 import pytest
+from matplotlib.colors import to_rgba
 
 from plotnine import (
     aes,
@@ -12,12 +13,16 @@ from plotnine import (
     geom_point,
     geom_step,
     ggplot,
+    scale_color_identity,
     stat_ecdf,
+    ylim,
 )
 from plotnine.exceptions import PlotnineWarning
 
+from .data import DataFrame
+
 # steps with diagonals at the ends
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": [1, 2, 3, 3, 4, 4, 5, 5, 6, 7],
         "y": [1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
@@ -57,7 +62,7 @@ def test_arrow():
 
 
 def test_arrow_varying_color():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [1, 2, 3, 4, 5, 6],
             "y": [1, 3, 2, 4, 2, 1],
@@ -79,7 +84,7 @@ def test_arrow_varying_color():
 
 
 def test_arrow_facets():
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": [1, 3, 2, 4], "y": [10, 9, 10, 9], "z": ["a", "a", "b", "b"]}
     )
 
@@ -102,7 +107,7 @@ def test_step():
 
 
 def test_step_mid():
-    data = pd.DataFrame({"x": range(9), "y": range(9)})
+    data = DataFrame({"x": range(9), "y": range(9)})
     p = (
         ggplot(data, aes("x", "y"))
         + geom_point(size=4)
@@ -113,11 +118,9 @@ def test_step_mid():
 
 
 def test_line():
-    data2 = data.copy()
-
     # geom_path plots in given order. geom_line &
     # geom_step sort by x before plotting
-    data2["x"] = data["x"].to_numpy()[::-1]
+    data2 = DataFrame({"x": data["x"].to_numpy()[::-1], "y": data["y"]})
 
     p = (
         ggplot(data2, aes("x"))
@@ -129,11 +132,11 @@ def test_line():
     assert p == "path_line_step"
 
 
-data_missing = pd.DataFrame(
+data_missing = DataFrame(
     {
         "x": [1, 2, 3, 4, 5, 6, 7],
         "y1": [np.nan, 1, 2, 3, 4, np.nan, np.nan],
-        "y2": [1, 2, 3, np.nan, np.nan, 6, 7],
+        "y2": [1.0, 2, 3, np.nan, np.nan, 6, 7],
     }
 )
 
@@ -151,27 +154,44 @@ def test_no_missing_values():
     assert p == "no_missing_values"
 
 
-def test_groups_less_that_two_points():
-    data = pd.DataFrame(
+def test_path_segments_with_singleton_group() -> None:
+    data = DataFrame(
         {
             "A": [1, 2, 3, 4, 5],
-            "B": [0, 0, 1, 2, 2],
+            "B": [0, 2, 1, 0, 2],
             "C": [1, 2, 3, 4, 5],
-            "D": [1, 2, 3, 4, 5],
+            "D": ["red", "blue", "black", "green", "purple"],
         }
     )
 
-    p = ggplot(data) + geom_line(
-        aes(x="A", y="C", group="B", color="D"), size=2
+    p = (
+        ggplot(data, aes(x="A", y="C", group="B", color="D"))
+        + geom_line(size=2)
+        + scale_color_identity()
     )
-    p.draw_test()
+    lines = p.draw().axes[0].collections[0]
+    np.testing.assert_array_equal(
+        lines.get_segments(), [[[1, 1], [4, 4]], [[2, 2], [5, 5]]]
+    )
+    np.testing.assert_allclose(
+        lines.get_colors(), [to_rgba("red"), to_rgba("blue")]
+    )
 
 
 def test_empty_layer_data():
     # Stats that get no rows do not create their computed columns,
     # e.g. the y of stat_ecdf. The path should draw nothing.
-    data = pd.DataFrame({"x": pd.Series([], dtype=float)})
+    data = DataFrame({"x": np.array([], dtype=float)})
     p = ggplot(data, aes("x")) + stat_ecdf() + geom_freqpoly(bins=5)
     # Missing values are handled when the layers are drawn
     for lyr in p.build().layers:
-        assert lyr.geom.handle_na(lyr.data).empty
+        assert len(lyr.geom.handle_na(nw.from_native(lyr.data))) == 0
+
+
+@pytest.mark.parametrize("n", [1, 5])
+def test_fully_censored_path(n: int) -> None:
+    data = DataFrame({"x": range(n), "y": 5})
+    p = ggplot(data, aes("x", "y")) + geom_path() + ylim(0, 1)
+
+    with pytest.warns(PlotnineWarning, match=f"Removed {n} rows"):
+        p.draw_test()

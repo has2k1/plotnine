@@ -3,8 +3,8 @@ from __future__ import annotations
 import typing
 
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from .._utils import copy_missing_columns
 from ..doctools import document
 from ..exceptions import PlotnineError
@@ -16,6 +16,7 @@ if typing.TYPE_CHECKING:
 
     from matplotlib.axes import Axes
 
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
 
@@ -46,17 +47,17 @@ class geom_step(geom_path):
 
     @staticmethod
     def draw_group(
-        data: pd.DataFrame,
+        data: DataFrame,
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
         params: dict[str, Any],
-    ):
+    ) -> None:
         direction = params["direction"]
         n = len(data)
-        data = data.sort_values("x", kind="mergesort")
-        x = data["x"].to_numpy()
-        y = data["y"].to_numpy()
+        data = frame.sort(data, "x")
+        x = frame.to_numpy(data["x"])
+        y = frame.to_numpy(data["y"])
 
         if direction == "vh":
             # create stepped path -- interleave x with
@@ -78,6 +79,8 @@ class geom_step(geom_path):
         else:
             raise PlotnineError(f"Invalid direction `{direction}`")
 
-        path_data = pd.DataFrame({"x": new_x, "y": new_y})
-        copy_missing_columns(path_data, data)
+        path_data = frame.new(
+            {"x": new_x, "y": new_y}, backend=data.implementation
+        )
+        path_data = copy_missing_columns(path_data, data)
         geom_path.draw_group(path_data, panel_params, coord, ax, params)

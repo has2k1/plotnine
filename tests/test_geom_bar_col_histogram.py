@@ -1,5 +1,6 @@
+import narwhals as nw
 import numpy as np
-import pandas as pd
+import pytest
 
 from plotnine import (
     aes,
@@ -11,12 +12,15 @@ from plotnine import (
     ggplot,
     scale_x_sqrt,
 )
+from plotnine.exceptions import PlotnineError
 from plotnine.stats.binning import freedman_diaconis_bins
+
+from .data import DataFrame
 
 n = 10  # Some even number greater than 2
 
 # ladder: 0 1 times, 1 2 times, 2 3 times, ...
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.repeat(range(n + 1), range(n + 1)),
         "z": np.repeat(range(n // 2), range(3, n * 2, 4)),
@@ -39,7 +43,7 @@ def test_col():
 
 
 def test_col_just():
-    data = pd.DataFrame({"x": range(1, 4), "y": range(1, 4)})
+    data = DataFrame({"x": range(1, 4), "y": range(1, 4)})
     p = (
         ggplot(data, aes("x", "y"))
         + geom_col(just=0, fill="red", width=1 / 3)  # left
@@ -56,16 +60,16 @@ def test_histogram_count():
 
 
 def test_scale_transformed_breaks():
-    data = pd.DataFrame({"x": np.repeat(range(1, 5), range(1, 5))})
+    data = DataFrame({"x": np.repeat(range(1, 5), range(1, 5))})
     p = ggplot(data, aes("x")) + geom_histogram(breaks=[1, 2.5, 4])
-    out1 = p.layer_data()
-    out2 = (p + scale_x_sqrt()).layer_data()
-    np.testing.assert_allclose(out1.xmin, [1, 2.5])
-    np.testing.assert_allclose(out2.xmin, np.sqrt([1, 2.5]))
+    out1 = nw.from_native(p.layer_data())
+    out2 = nw.from_native((p + scale_x_sqrt()).layer_data())
+    np.testing.assert_allclose(out1["xmin"], [1, 2.5])
+    np.testing.assert_allclose(out2["xmin"], np.sqrt([1, 2.5]))
 
 
 def test_stat_count_int():
-    data = pd.DataFrame({"x": ["a", "b"], "weight": [1, 2]})
+    data = DataFrame({"x": ["a", "b"], "weight": [1, 2]})
 
     p = (
         ggplot(data)
@@ -78,7 +82,7 @@ def test_stat_count_int():
 
 
 def test_stat_count_float():
-    data = pd.DataFrame({"x": ["a", "b"], "weight": [1.5, 2.5]})
+    data = DataFrame({"x": ["a", "b"], "weight": [1.5, 2.5]})
 
     p = (
         ggplot(data)
@@ -100,7 +104,7 @@ def test_freedman_diaconis_bins():
 
 
 def test_histogram_weights():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": list(range(1, 6)),
             "w": list(range(1, 6)),
@@ -109,3 +113,10 @@ def test_histogram_weights():
 
     p = ggplot(data, aes("x", weight="w")) + geom_histogram(bins=5)
     assert p == "histogram_weights"
+
+
+@pytest.mark.parametrize("breaks", [[0, 2, 1, 3], [0, 1, 1, 2]])
+def test_invalid_histogram_breaks(breaks: list[int]) -> None:
+    p = ggplot(data, aes("x")) + geom_histogram(breaks=breaks)
+    with pytest.raises(PlotnineError, match="strictly increasing"):
+        p.build()

@@ -3,10 +3,10 @@ from __future__ import annotations
 import typing
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 
-from .._utils import groupby_apply
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.evaluation import after_stat
@@ -19,7 +19,10 @@ from .binning import (
 from .stat import stat
 
 if typing.TYPE_CHECKING:
-    from plotnine.typing import FloatArrayLike
+    from narwhals import Implementation
+
+    from plotnine._frame import DataFrame, Series
+    from plotnine.typing import CoordRange, FloatArrayLike
 
 
 @document
@@ -105,13 +108,24 @@ class stat_bindot(stat):
 
     def setup_params(self, data):
         params = self.params
+        binaxis = params["binaxis"]
+        if binaxis not in ("x", "y"):
+            raise ValueError(f"Unknown value {binaxis=}")
+
+        if binaxis == "y":
+            self.REQUIRED_AES = {"x", "y"}
+            self.DEFAULT_AES.pop("y", None)
 
         if (
             params["breaks"] is None
             and params["binwidth"] is None
             and params["bins"] is None
         ):
-            bins = freedman_diaconis_bins(data["x"])
+            values = data[binaxis]
+            values = values.filter(frame.is_finite(values))
+            if not len(values):
+                return
+            bins = freedman_diaconis_bins(values)
             params["bins"] = bins
             warn(
                 f"'stat_bindot' is using '{bins=}'. "
@@ -126,62 +140,46 @@ class stat_bindot(stat):
             and params["binpositions"] == "all"
         ):
             binaxis = params["binaxis"]
-            weight = data.get("weight")
-            if binaxis == "x":
-                newdata = densitybin(
-                    x=data["x"],
-                    weight=weight,
-                    binwidth=params["binwidth"],
-                    bins=params["bins"],
-                )
-                data = data.sort_values("x")
-                data = data.reset_index(drop=True)
-                newdata = newdata.sort_values("x")
-                newdata = newdata.reset_index(drop=True)
-            elif binaxis == "y":
-                newdata = densitybin(
-                    x=data["y"],
-                    weight=weight,
-                    binwidth=params["binwidth"],
-                    bins=params["bins"],
-                )
-                data = data.sort_values("y")
-                data = data.reset_index(drop=True)
-                newdata = newdata.sort_values("x")
-                newdata = newdata.reset_index(drop=True)
-            else:
-                raise ValueError(f"Unknown value {binaxis=}")
-
-            data["bin"] = newdata["bin"]
-            data["binwidth"] = newdata["binwidth"]
-            data["weight"] = newdata["weight"]
-            data["bincenter"] = newdata["bincenter"]
-        return super().compute_panel(data, scales)
+            newdata = densitybin(
+                x=data[binaxis],
+                weight=data["weight"] if "weight" in data.columns else None,
+                binwidth=params["binwidth"],
+                bins=params["bins"],
+            )
+            data = frame.sort(data, binaxis)
+            data = data.with_columns(
+                newdata[col]
+                for col in ("bin", "binwidth", "weight", "bincenter")
+            )
+        return self._compute_groups(data, scales)
 
     def compute_group(self, data, scales):
         params = self.params
-        # Check that weights are whole numbers
-        # (for dots, weights must be whole)
-        weight = data.get("weight")
-        if weight is not None:
-            int_status = [(w * 1.0).is_integer() for w in weight]
-            if not all(int_status):
-                raise PlotnineError(
-                    "Weights for stat_bindot must be nonnegative integers."
-                )
+        backend = data.implementation
+        weight = data["weight"] if "weight" in data.columns else None
+        if weight is not None and not all(
+            w >= 0 and float(w).is_integer() for w in frame.to_numpy(weight)
+        ):
+            raise PlotnineError(
+                "Weights for stat_bindot must be nonnegative integers."
+            )
 
         if params["binaxis"] == "x":
-            rangee = scales.x.dimension((0, 0))
-            values = data["x"].to_numpy()
+            scale = scales.x
+            values = frame.to_numpy(data["x"])
             midline = 0  # Make pyright happy
         else:
-            rangee = scales.y.dimension((0, 0))
-            values = data["y"].to_numpy()
+            scale = scales.y
+            values = frame.to_numpy(data["y"])
             # The middle of each group, on the stack axis
-            midline = np.mean([data["x"].min(), data["x"].max()])
+            x = frame.to_numpy(data["x"])
+            midline = np.mean([x.min(), x.max()])
 
+        rangee = scale.dimension((0, 0))
         if params["method"] == "histodot":
-            if params["binwidth"] is not None:
+            if params["breaks"] is not None:
+                breaks = scale.transform(np.asarray(params["breaks"]))
+            elif params["binwidth"] is not None:
                 breaks = breaks_from_binwidth(
                     rangee, params["binwidth"], boundary=params["origin"]
                 )
@@ -192,10 +190,17 @@ class stat_bindot(stat):
 
             closed = "right" if params["right"] else "left"
             data = assign_bins(
-                values, breaks, weight, pad=False, closed=closed
+                values,
+                breaks,
+                weight,
+                pad=False,
+                closed=closed,
+                backend=backend,
             )
-            # for consistency
-            data = data.rename(columns={"width": "binwidth", "x": "bincenter"})
+            names = {"width": "binwidth", "x": "bincenter"}
+            if params["binaxis"] == "y":
+                names.update(xmin="ymin", xmax="ymax")
+            data = data.rename(names)
         elif params["method"] == "dotdensity":
             # If bin centers are found by group instead of by all,
             # find the bin centers (If binpositions=="all", then
@@ -207,75 +212,95 @@ class stat_bindot(stat):
                     binwidth=params["binwidth"],
                     bins=params["bins"],
                     rangee=rangee,
+                    backend=backend,
                 )
 
             # Collapse each bin and get a count
             def func(df):
-                return pd.DataFrame(
+                return frame.new(
                     {
-                        "binwidth": [df["binwidth"].iloc[0]],
-                        "bincenter": [df["bincenter"].iloc[0]],
+                        "binwidth": [df["binwidth"].item(0)],
+                        "bincenter": [df["bincenter"].item(0)],
                         "count": [int(df["weight"].sum())],
-                    }
+                    },
+                    backend=df.implementation,
                 )
 
             # plyr::ddply + plyr::summarize
-            data = groupby_apply(data, "bincenter", func)
+            data = frame.group_apply(data, "bincenter", func)
 
-            if data["count"].sum() != 0:
-                data.loc[np.isnan(data["count"]), "count"] = 0
-                data["ncount"] = data["count"] / data["count"].abs().max()
-                if params["drop"]:
-                    data = data[data["count"] > 0]
-                    data = data.reset_index(drop=True)
+            total = data["count"].sum() or 1
+            # Dot bins have equal widths, so counts and densities
+            # have the same values after scaling to a maximum of one.
+            ncount = nw.col("count") / (data["count"].max() or 1)
+            data = data.with_columns(
+                ncount=ncount,
+                density=nw.col("count") / total / nw.col("binwidth"),
+                ndensity=ncount,
+            )
+
+        if params["drop"]:
+            data = data.filter(nw.col("count") > 0)
 
         if params["binaxis"] == "x":
-            data["x"] = data.pop("bincenter")
             # For x binning, the width of the geoms
             # is same as the width of the bin
-            data["width"] = data["binwidth"]
+            data = data.with_columns(x=nw.col("bincenter")).drop("bincenter")
+            data = data.with_columns(width=nw.col("binwidth"))
         else:
-            data["y"] = data.pop("bincenter")
             # For y binning, set the x midline.
             # This is needed for continuous x axis
-            data["x"] = midline
+            data = data.with_columns(y=nw.col("bincenter")).drop("bincenter")
+            data = frame.assign(data, x=midline)
 
         return data
 
 
 def densitybin(
-    x,
-    weight: FloatArrayLike | None,
+    x: FloatArrayLike | Series,
+    weight: FloatArrayLike | Series | None,
     binwidth: float | None,
     bins: int = 30,
-    rangee: tuple[float, float] | None = None,
-):
+    rangee: CoordRange | tuple[np.floating, np.floating] | None = None,
+    *,
+    backend: Implementation | None = None,
+) -> DataFrame:
     """
-    Do density binning
-
-    It does not collapse each bin with a count.
+    Assign each observation to a density bin
 
     Parameters
     ----------
-    x : array_like
-        Numbers to bin
-    weight : array_like
-        Weights
-    binwidth : numeric
-        Size of the bins
-    bins : int
-        Number of bins
-    rangee : tuple
-        Range of x
+    x :
+        Values to bin.
+    weight :
+        Weight of each observation. If `None`, each weight is 1.
+    binwidth :
+        Width of each bin. If `None`, divide the span of `rangee` by `bins`.
+    bins :
+        Number of bins used to determine the width.
+    rangee :
+        Range used to calculate the width. Defaults to the range of `x`.
+    backend :
+        Library for the result. If `None`, use the library of `x` if it
+        is a series, otherwise use the default library.
 
     Returns
     -------
-    data : DataFrame
+    :
+        Observations sorted by `x`, with their weights, bin numbers,
+        bin widths and bin centres.
     """
-    if all(pd.isna(x)):
-        return pd.DataFrame()
+    if backend is None:
+        backend = frame.backend_of(x)
 
-    weight = np.ones(len(x)) if weight is None else np.array(list(weight))
+    x = frame.to_numpy(x)
+    if all(frame.numpy_missing_mask(x)):
+        return frame.new(backend=backend)
+
+    if weight is None:
+        weight = np.ones(len(x))
+    else:
+        weight = np.array(frame.to_numpy(weight), dtype=float)
     weight[np.isnan(weight)] = 0
 
     if rangee is None:
@@ -283,10 +308,11 @@ def densitybin(
     if bins is None:
         bins = 30
     if binwidth is None:
-        binwidth = np.ptp(rangee) / bins
+        binwidth = np.ptp(rangee) / bins or 1
 
     # Sort weight and x, by x
-    order = np.argsort(x)
+    # Match the stable row order used when binning across groups.
+    order = np.argsort(x, kind="stable")
     weight = weight[order]
     x = x[order]
 
@@ -303,17 +329,17 @@ def densitybin(
             cbin = cbin + 1
         bin_ids.append(cbin)
 
-    def func(series):
-        return (series.min() + series.max()) / 2
-
-    results = pd.DataFrame(
+    results = frame.new(
         {
             "x": x,
             "bin": bin_ids,
             "binwidth": binwidth,
             "weight": weight,
-        }
+        },
+        backend=backend,
     )
     # This is a plyr::ddply
-    results["bincenter"] = results.groupby("bin")["x"].transform(func)
-    return results
+    _x = nw.col("x")
+    return results.with_columns(
+        bincenter=(_x.min().over("bin") + _x.max().over("bin")) / 2
+    )

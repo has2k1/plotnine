@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from typing import Any, cast
 
+import narwhals as nw
 import numpy as np
 import numpy.testing as npt
 import pandas as pd
@@ -35,6 +36,8 @@ from plotnine.scales.scale_size import (
     scale_size_binned_area,
 )
 from plotnine.scales.scale_xy import scale_x_binned, scale_y_binned
+
+from .data import DataFrame
 
 
 @pytest.mark.parametrize(
@@ -261,14 +264,14 @@ def test_disabled_breaks_disable_a_non_position_guide(breaks):
 
 
 def test_binned_position_restores_bar_coordinates_after_statistics():
-    data = pd.DataFrame({"x": [1, 2, 8, 9]})
+    data = DataFrame({"x": [1, 2, 8, 9]})
     p = (
         ggplot(data, aes("x"))
         + geom_bar()
         + scale_x_binned(breaks=[5], limits=(0, 10))
     )
 
-    layer = p.layer_data().sort_values("x")
+    layer = nw.from_native(p.layer_data()).sort("x")
 
     npt.assert_allclose(layer["x"], [2.5, 7.5])
     npt.assert_allclose(layer["count"], [2, 2])
@@ -277,7 +280,7 @@ def test_binned_position_restores_bar_coordinates_after_statistics():
 
 
 def test_scale_x_binned_geom_bar():
-    data = pd.DataFrame({"x": [1, 2, 7, 8, 9]})
+    data = DataFrame({"x": [1, 2, 7, 8, 9]})
     p = ggplot(data, aes("x")) + geom_bar() + scale_x_binned(breaks=[5])
 
     assert p == "scale_x_binned_geom_bar"

@@ -1,5 +1,6 @@
 from plotnine import aes, geom_blank, ggplot
-from plotnine.data import mtcars
+
+from .data import mtcars
 
 
 def test_blank():

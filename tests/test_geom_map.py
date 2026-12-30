@@ -9,7 +9,15 @@ from shapely.geometry import (
     Polygon,
 )
 
-from plotnine import aes, facet_wrap, geom_map, ggplot, labs, theme
+from plotnine import (
+    aes,
+    facet_wrap,
+    geom_map,
+    ggplot,
+    labs,
+    scale_fill_identity,
+    theme,
+)
 
 
 def test_geometries():
@@ -124,3 +132,26 @@ def test_facet_wrap():
         + labs(fill="miny")
     )
     assert p == "facet_wrap"
+
+
+def test_multipoint_xyz() -> None:
+    from matplotlib.colors import to_rgba
+
+    data = GeoDataFrame(
+        {
+            "geometry": [
+                MultiPoint([(0, 1, 100), (1, 2, 100)]),
+                MultiPoint([(2, 3, 100), (3, 4, 100), (4, 5, 100)]),
+            ],
+            "colour": ["red", "blue"],
+        }
+    )
+    p = ggplot(data, aes(fill="colour")) + geom_map() + scale_fill_identity()
+    (points,) = p.draw().axes[0].collections
+
+    np.testing.assert_array_equal(
+        points.get_offsets(), [(i, i + 1) for i in range(5)]
+    )
+    np.testing.assert_allclose(
+        points.get_facecolors(), [to_rgba("red")] * 2 + [to_rgba("blue")] * 3
+    )

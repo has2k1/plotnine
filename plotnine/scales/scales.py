@@ -2,23 +2,28 @@ from __future__ import annotations
 
 import itertools
 import typing
+from collections.abc import Mapping
 from contextlib import suppress
 from typing import cast
 from warnings import warn
 
 import numpy as np
-import pandas.api.types as pdtypes
 
+from .. import _frame as frame
 from .._utils import array_kind
 from .._utils.registry import Registry
 from ..exceptions import PlotnineError, PlotnineWarning
-from ..mapping._asis import is_asis
+from ..mapping._eval_environment import Categorical
 from ..mapping.aes import aes_to_scale
-from .scale import scale
+from ..mapping.evaluation import as_evaluated
+from .scale import scale, scale_values
 
 if typing.TYPE_CHECKING:
-    import pandas as pd
+    from collections.abc import Iterable, Sequence
+    from typing import Any
 
+    from plotnine._frame import DataFrame
+    from plotnine.mapping.evaluation import EvaluatedData
     from plotnine.scales.scale_xy import ScaleX, ScaleY
     from plotnine.typing import ScaledAestheticsName
 
@@ -129,75 +134,82 @@ class Scales(list[scale]):
         l = [s for s in self if ("x" in s.aesthetics) or ("y" in s.aesthetics)]
         return Scales(l)
 
-    def train(self, data, vars, idx):
+    def train(
+        self,
+        data: DataFrame | EvaluatedData,
+        vars: Sequence[str],
+        idx: Any,
+    ) -> None:
         """
-        Train the scales on the data.
+        Train each scale on the rows assigned to it
 
-        The scales should be for the same aesthetic
-        e.g. x scales, y scales, color scales, ...
+        Each subset retains the column's declared levels and ordering.
+        Literal aesthetics do not contribute to the trained ranges.
 
         Parameters
         ----------
-        data : dataframe
-            data to use for training
-        vars : list | tuple
-            columns in data to use for training.
-            These should be all the aesthetics of
-            a scale type that are present in the
-            data. e.g x, xmin, xmax
-        idx : array_like
-            indices that map the data points to the
-            scales. These start at 1, so subtract 1 to
-            get the true index into the scales array
+        data :
+            Evaluated layer data or a standalone frame.
+        vars :
+            Aesthetics that share a scale, such as `x`, `xmin` and `xmax`.
+        idx :
+            Scale number for each row, starting at 1.
         """
+        evaluated = as_evaluated(data)
         idx = np.asarray(idx)
-        for col in vars:
+        for col in evaluated.scale_columns(vars):
             for i, sc in enumerate(self, start=1):
-                bool_idx = i == idx
-                sc.train(data.loc[bool_idx, col])
+                subset = evaluated.column(col, i == idx)
+                sc.train(scale_values(subset, train=True))
 
-    def map(self, data, vars, idx):
+    def map(
+        self,
+        data: DataFrame | EvaluatedData,
+        vars: Sequence[str],
+        idx: Any,
+    ) -> DataFrame:
         """
-        Map the data onto the scales
+        Map each row using its assigned scale
 
-        The scales should be for the same aesthetic
-        e.g. x scales, y scales, color scales, ...
+        All scales must apply to the same aesthetic. Each scale maps
+        its own rows using the original category keys.
 
         Parameters
         ----------
-        data : dataframe
-            data with columns to map
-            This is modified inplace
-        vars : list | tuple
-            columns to map
-        idx : array_like
-            indices that link the data points to the
-            scales. These start at 1, so subtract 1 to
-            get the true index into the scales array
-        """
-        idx = np.asarray(idx)
-        # discrete scales change the dtype
-        # from category to int. Use a new dataframe
-        # to collect these results.
-        # Using `type` preserves the subclass of pd.DataFrame
-        discrete_data = type(data)(index=data.index)
+        data :
+            Evaluated layer data or a standalone frame. For evaluated
+            data, the mapped columns replace their inputs and lose
+            their input categories.
+        vars :
+            Names of the columns to map. Missing and literal columns
+            are skipped.
+        idx :
+            Scale number for each row, starting at 1.
 
-        # Loop through each variable, mapping across each scale,
-        # then joining back into the copy of the data
-        for col in vars:
-            use_df = array_kind.discrete(data[col]) or any(
-                getattr(sc, "_map_changes_dtype", False) for sc in self
-            )
+        Returns
+        -------
+        :
+            The frame with mapped values in the original row order.
+        """
+        evaluated = as_evaluated(data)
+        idx = np.asarray(idx)
+        mapped = {}
+        for col in evaluated.scale_columns(vars):
+            parts = []
             for i, sc in enumerate(self, start=1):
                 bool_idx = i == idx
-                results = sc.map(data.loc[bool_idx, col])
-                if use_df:
-                    discrete_data.loc[bool_idx, col] = results
-                else:
-                    data.loc[bool_idx, col] = results
+                if bool_idx.all():
+                    mapped[col] = sc.map(scale_values(evaluated.column(col)))
+                    break
+                if bool_idx.any():
+                    values = scale_values(evaluated.column(col, bool_idx))
+                    parts.append((bool_idx, sc.map(values)))
 
-        for col in discrete_data:
-            data[col] = discrete_data[col]
+            if parts:
+                mapped[col] = _combine(parts, len(evaluated.frame))
+
+        evaluated.set_mapped(mapped)
+        return evaluated.frame
 
     def reset(self):
         """
@@ -206,32 +218,50 @@ class Scales(list[scale]):
         for sc in self:
             sc.reset()
 
-    def train_df(self, data: pd.DataFrame, drop: bool = False):
+    def train_df(
+        self, data: DataFrame | EvaluatedData, drop: bool = False
+    ) -> None:
         """
-        Train scales from a dataframe
+        Train all scales on the layer's non-literal aesthetics
+
+        Parameters
+        ----------
+        data :
+            Evaluated layer data or a standalone frame. Each scale
+            trains on all rows of the columns it covers.
+        drop :
+            Ignored. Each scale determines how to treat unused levels.
         """
-        if (len(data) == 0) or (len(self) == 0):
+        evaluated = as_evaluated(data)
+        if not len(evaluated.frame):
             return
 
-        # Each scale trains the columns it understands
         for sc in self:
-            sc.train_df(data)
+            sc.train_df(evaluated)
 
-    def map_df(self, data: pd.DataFrame) -> pd.DataFrame:
+    def map_df(self, data: DataFrame | EvaluatedData) -> DataFrame:
         """
-        Map values from a dataframe.
+        Apply each scale to all rows of its non-literal aesthetics
 
-        Returns dataframe
+        Parameters
+        ----------
+        data :
+            Evaluated layer data or a standalone frame. For evaluated
+            data, each scale updates the frame and discards the input
+            categories of the columns it maps.
+
+        Returns
+        -------
+        :
+            The frame after all scales have been applied, with literal
+            and unscaled columns unchanged.
         """
-        if (len(data) == 0) or (len(self) == 0):
-            return data
-
-        # Each scale maps the columns it understands
+        evaluated = as_evaluated(data)
         for sc in self:
-            data = sc.map_df(data)
-        return data
+            sc.map_df(evaluated)
+        return evaluated.frame
 
-    def transform_df(self, data: pd.DataFrame) -> pd.DataFrame:
+    def transform_df(self, data: DataFrame) -> DataFrame:
         """
         Transform values in a dataframe.
 
@@ -245,7 +275,7 @@ class Scales(list[scale]):
             data = sc.transform_df(data)
         return data
 
-    def inverse_df(self, data: pd.DataFrame) -> pd.DataFrame:
+    def inverse_df(self, data: DataFrame) -> DataFrame:
         """
         Inveres transform values in a dataframe.
         Returns dataframe
@@ -258,47 +288,43 @@ class Scales(list[scale]):
             data = sc.inverse_df(data)
         return data
 
-    def add_defaults(self, data, aesthetics):
+    def add_defaults(
+        self, data: DataFrame | EvaluatedData, aesthetics: Iterable[str]
+    ) -> None:
         """
-        Add default scales for the aesthetics if there is none
+        Add missing scales in mapping order, skipping literal aesthetics
 
-        Scales are added only if the aesthetic is mapped to
-        a column in the dataframe. This function may have to be
-        called separately after evaluating the aesthetics.
+        Declared categories determine whether a discrete scale is
+        nominal or ordinal, even when the keys are numbers. Existing
+        scales take precedence over defaults.
+
+        Parameters
+        ----------
+        data :
+            Evaluated layer data or a standalone frame containing the
+            columns used to choose scales.
+        aesthetics :
+            Aesthetic names or a mapping from aesthetics to column
+            names. If a mapped column is absent, use the column named
+            after the aesthetic when available.
         """
-        if not aesthetics:
-            return
-
-        # aesthetics with scales
-        aws = set()
-        if self:
-            for s in (set(sc.aesthetics) for sc in self):
-                aws.update(s)
-
-        # aesthetics that do not have scales present
-        # We preserve the order of the aesthetics
-        new_aesthetics = [x for x in aesthetics if x not in aws]
-        if not new_aesthetics:
-            return
-
-        # If a new aesthetic corresponds to a column in the data
-        # frame, find a default scale for the type of data in that
-        # column
-        seen = set()
-        for ae in new_aesthetics:
-            col = aesthetics[ae]
-            if col not in data:
+        evaluated = as_evaluated(data)
+        columns = set(evaluated.frame.columns)
+        for ae in aesthetics:
+            if ae in evaluated.asis or self.get_scales(ae):
+                continue
+            col = aesthetics[ae] if isinstance(aesthetics, Mapping) else ae
+            if col not in columns:
                 col = ae
-            if col in data and is_asis(data[col]):
+            if col not in columns:
                 continue
             scale_var = aes_to_scale(ae)
 
             if self.get_scales(scale_var):
                 continue
 
-            seen.add(scale_var)
             try:
-                sc = make_scale(scale_var, data[col])
+                sc = make_scale(scale_var, evaluated.column(col))
             except PlotnineError:
                 # Skip aesthetics with no scales (e.g. group, order, etc)
                 continue
@@ -322,10 +348,12 @@ class Scales(list[scale]):
             self.append(scale_f())
 
 
-def scale_type(series):
+def scale_type(series: Any) -> str:
     """
     Get a suitable scale for the series
     """
+    if isinstance(series, Categorical):
+        return "ordinal" if series.categories.ordered else "discrete"
     if array_kind.continuous(series):
         stype = "continuous"
     elif array_kind.ordinal(series):
@@ -353,8 +381,10 @@ def make_scale(ae, series, *args, **kwargs):
     The scale is for the aesthetic ae, and args & kwargs
     are passed on to the scale creating class
     """
-    if pdtypes.is_float_dtype(series) and np.isinf(series).all():
-        raise PlotnineError("Cannot create scale for infinite data")
+    if frame.dtype_kind(series) == "f":
+        values = frame.to_numpy(series)
+        if len(values) and np.isinf(values).all():
+            raise PlotnineError("Cannot create scale for infinite data")
 
     stype = scale_type(series)
 
@@ -366,3 +396,26 @@ def make_scale(ae, series, *args, **kwargs):
     scale_name = f"scale_{ae}_{stype}"
     scale_klass = Registry[scale_name]
     return scale_klass(*args, **kwargs)
+
+
+def _combine(parts: list[tuple[np.ndarray, Any]], n: int) -> np.ndarray:
+    """
+    Combine values that belong to different rows into an array
+    """
+    arrays = [(idx, np.asarray(values)) for idx, values in parts]
+    if all(arr.ndim == 1 and arr.dtype.kind in "biuf" for _, arr in arrays):
+        dtype = np.result_type(*[arr.dtype for _, arr in arrays])
+        if sum(len(arr) for _, arr in arrays) == n:
+            out = np.empty(n, dtype=dtype)
+        else:
+            out = np.full(n, np.nan, dtype=np.result_type(dtype, float))
+        for idx, arr in arrays:
+            out[idx] = arr
+    else:
+        # e.g. strings or tuples
+        out = np.full(n, None, dtype=object)
+        for idx, values in parts:
+            _values = np.empty(len(values), dtype=object)
+            _values[:] = list(values)
+            out[idx] = _values
+    return out

@@ -1,10 +1,11 @@
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_abline, geom_point, ggplot
 from plotnine.exceptions import PlotnineWarning
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {
         "slope": [1, 1],
         "intercept": [1, -1],

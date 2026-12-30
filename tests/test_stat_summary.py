@@ -1,15 +1,16 @@
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_point, ggplot, stat_summary
 
+from .data import DataFrame
+
 random_state = np.random.RandomState(1234567890)
 
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": list("aaaaabbbbcccccc"),
-        "y": [1, 2, 3, 4, 5, 1.5, 1.5, 6, 6, 5, 5, 5, 5, 5, 5],
+        "y": [1.0, 2, 3, 4, 5, 1.5, 1.5, 6, 6, 5, 5, 5, 5, 5, 5],
     }
 )
 
