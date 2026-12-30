@@ -1,6 +1,7 @@
 from io import StringIO
 from xml.etree import ElementTree
 
+import matplotlib as mpl
 import narwhals as nw
 import numpy as np
 import pytest
@@ -16,7 +17,9 @@ from plotnine import (
     geom_histogram,
     geom_text,
     ggplot,
+    scale_color_manual,
     scale_hatch_identity,
+    scale_hatch_manual,
     scale_x_sqrt,
     theme_void,
 )
@@ -85,26 +88,37 @@ def test_col_hatch_overlap() -> None:
 
 @pytest.mark.parametrize("polar", [False, True])
 def test_col_hatch_strokes(polar: bool) -> None:
-    df = DataFrame({"x": [1], "y": [2], "g": ["a"]})
-    p = ggplot(df, aes("x", "y", hatch="g")) + theme_void()
+    df = DataFrame({"x": [1, 2], "y": [2, 3], "g": ["a", "b"]})
+    p = (
+        ggplot(df, aes("x", "y", hatch="g"))
+        + scale_hatch_manual(values=["//", "//"])
+        + theme_void()
+    )
     if polar:
         p += coord_polar()
 
-    for color in ("none", "red"):
-        fig = (p + geom_col(color=color, alpha=0.2)).draw()
+    visible = (
+        p
+        + geom_col(aes(color="g"), fill="white", alpha=0.2)
+        + scale_color_manual(values=["red", "blue"])
+    )
+    hidden = p + geom_col(color="none")
+
+    def strokes(plot: ggplot) -> list[str]:
         svg = StringIO()
-        fig.savefig(svg, format="svg")
+        with mpl.rc_context({"hatch.color": "lime"}):
+            plot.draw().savefig(svg, format="svg")
         paths = ElementTree.fromstring(svg.getvalue()).findall(
             ".//{*}pattern/{*}path"
         )
-        if color == "none":
-            assert not paths
-        else:
-            # The small key has denser strokes than the panel.
-            assert len(paths) == 2
-            for path in paths:
-                assert "stroke: #ff0000" in path.attrib["style"]
-                assert "stroke-opacity: 0.2" in path.attrib["style"]
+        return [path.attrib["style"] for path in paths]
+
+    assert not strokes(hidden)
+    styles = strokes(visible)
+    # Each colour appears in the panel and in its denser legend key.
+    for colour in ("#ff0000", "#0000ff"):
+        assert sum(f"stroke: {colour}" in style for style in styles) == 2
+    assert all("stroke-opacity: 0.2" in style for style in styles)
 
 
 def test_col_hatch_continuous_raises() -> None:
