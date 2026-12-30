@@ -9,7 +9,9 @@ from plotnine import (
     I,
     aes,
     after_scale,
+    expand_limits,
     geom_bar,
+    geom_blank,
     geom_line,
     geom_point,
     ggplot,
@@ -54,6 +56,18 @@ def test_hatch_guide() -> None:
 
     custom = (p + guides(hatch=guide_legend(title="Texture"))).draw()
     assert "Texture" in {text.get_text() for text in custom.findobj(Text)}
+
+
+def test_expand_hatch_limits() -> None:
+    df = DataFrame({"x": [1, 2], "pattern": ["a", "b"]})
+    p = (
+        ggplot(df, aes("x", hatch="pattern"))
+        + geom_bar()
+        + geom_blank(data=DataFrame({"x": [3]}))
+        + expand_limits(hatch=["extra"])
+    )
+    fig = p.draw()
+    assert "extra" in {text.get_text() for text in fig.findobj(Text)}
 
 
 def test_guide_legend_after_scale():

@@ -287,7 +287,15 @@ class layer:
         # Several geoms share polygon drawing, but only those that
         # declare hatch can show the corresponding legend keys.
         if "hatch" in self.mapping and "hatch" not in self.geom.aesthetics():
-            del self.mapping["hatch"]
+            from .geoms.geom_blank import geom_blank
+
+            # Blank layers train scales with explicit mappings, as in
+            # expand_limits, even though they draw no legend keys.
+            if (
+                not isinstance(self.geom, geom_blank)
+                or "hatch" not in self.geom.mapping
+            ):
+                del self.mapping["hatch"]
 
         # aesthetics set as parameters override the same
         # aesthetics set as mappings, so we can ignore
