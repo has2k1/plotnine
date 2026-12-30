@@ -88,6 +88,7 @@ class scale_hatch_identity(MapTrainMixin, scale_discrete[OptionalLegend]):
     """
 
     _aesthetics = ["hatch"]
+    _: KW_ONLY
     guide: OptionalLegend = "legend"
 
 
