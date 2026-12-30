@@ -2,7 +2,6 @@ import warnings
 from math import pi
 
 import numpy as np
-import pandas as pd
 import pytest
 from numpy.testing import assert_allclose
 
@@ -23,11 +22,12 @@ from plotnine import (
     theme,
 )
 from plotnine.coords.coord_radial import polar_bbox
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.iapi import labels_view
 from plotnine.scales import dup_axis, scale_x_continuous, sec_axis
 from plotnine.themes.elements import margin
+
+from .data import DataFrame, mtcars
 
 p_point = ggplot(mtcars, aes("wt", "mpg")) + geom_point()
 p_col = (
@@ -35,9 +35,9 @@ p_col = (
 )
 
 # Points spread evenly around theta, so a chord and an arc differ visibly
-path_data = pd.DataFrame({"x": range(6), "y": [3, 8, 5, 9, 4, 7]})
+path_data = DataFrame({"x": range(6), "y": [3, 8, 5, 9, 4, 7]})
 
-pie_data = pd.DataFrame(
+pie_data = DataFrame(
     {"one": ["a"] * 4, "value": [3, 5, 2, 6], "slice": list("wxyz")}
 )
 

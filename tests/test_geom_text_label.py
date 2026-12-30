@@ -1,7 +1,6 @@
 import os
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -13,8 +12,9 @@ from plotnine import (
     scale_size_continuous,
     scale_y_continuous,
 )
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineWarning
+
+from .data import DataFrame, backend, mtcars
 
 is_CI = os.environ.get("CI") is not None
 
@@ -28,7 +28,7 @@ labels = [
     "scales",
     "coordinates",
 ]
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": [1] * n,
         "y": range(n),
@@ -121,13 +121,19 @@ def test_adjust_text_default_color():
     assert p == "adjust_text_default_color"
 
 
-def test_format_missing_values():
-    data = pd.DataFrame(
+def test_format_missing_values() -> None:
+    labels = ["1.1", "2.2", None, (4, 0)]
+    if backend == "polars":
+        import polars as pl
+
+        labels = pl.Series(labels, dtype=pl.Object)
+
+    data = DataFrame(
         {
             "x": [1, 2, 3, 4],
             "y": [1, 2, 3, 4],
             "c1": [1.1, 2.2, None, 4],
-            "c2": ["1.1", "2.2", None, (4, 0)],
+            "c2": labels,
         }
     )
     p = (

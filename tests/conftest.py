@@ -1,5 +1,6 @@
 import inspect
 import locale
+import os
 import shutil
 import types
 import warnings
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
+import pytest
 from matplotlib.testing.compare import compare_images
 
 from plotnine import ggplot, theme
@@ -37,6 +39,67 @@ set_option("figure_size", (640 / DPI, 480 / DPI))
 
 # Give compositions and standalone insets more room than a single plot.
 default_composition_theme = theme(figure_size=(8, 6), dpi=DPI)
+
+KNOWN_FAILURES_FILE = Path(__file__).parent / "known_failures_polars.txt"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--backend",
+        default=os.environ.get("PLOTNINE_TEST_BACKEND", "pandas"),
+        choices=("pandas", "polars"),
+        help="Dataframe library to test the plots with.",
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    # Test modules construct dataframes during collection in each worker.
+    os.environ["PLOTNINE_TEST_BACKEND"] = config.getoption("--backend")
+    config.addinivalue_line(
+        "markers",
+        "pandas_only: the test uses features that only pandas has, "
+        "e.g. the index",
+    )
+
+
+def pytest_report_header(config: pytest.Config) -> str:
+    return f"plotnine dataframe backend: {config.getoption('--backend')}"
+
+
+def _read_known_failures() -> set[str]:
+    if not KNOWN_FAILURES_FILE.exists():
+        return set()
+    lines = KNOWN_FAILURES_FILE.read_text().splitlines()
+    return {
+        line.split("#")[0].strip()
+        for line in lines
+        if line.split("#")[0].strip()
+    }
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """
+    Mark the tests that are known to fail with polars
+
+    They are marked as strict xfails, so that the list has to be
+    updated when a test starts passing. The tests that use features
+    that only pandas has are skipped.
+    """
+    if config.getoption("--backend") != "polars":
+        return
+
+    known = _read_known_failures()
+    skip = pytest.mark.skip(reason="The test uses features only pandas has")
+    for item in items:
+        if item.get_closest_marker("pandas_only"):
+            item.add_marker(skip)
+        elif item.nodeid in known:
+            item.add_marker(
+                pytest.mark.xfail(reason="Known polars failure", strict=True)
+            )
+
 
 tests_dir = Path(__file__).parent
 baseline_images_dir = tests_dir / "baseline_images"

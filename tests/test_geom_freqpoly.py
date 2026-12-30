@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -9,10 +8,12 @@ from plotnine import (
     ggplot,
 )
 
+from .data import DataFrame
+
 n = 10  # Some even number greater than 2
 
 # ladder: 0 1 times, 1 2 times, 2 3 times, ...
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.repeat(range(n + 1), range(n + 1)),
         "z": np.repeat(range(n // 2), range(3, n * 2, 4)),

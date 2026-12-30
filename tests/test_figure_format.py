@@ -22,7 +22,8 @@ from plotnine import (
     theme,
 )
 from plotnine.composition import inset_element, plot_annotation, plot_layout
-from plotnine.data import mtcars
+
+from .data import mtcars
 
 if TYPE_CHECKING:
     from pathlib import Path

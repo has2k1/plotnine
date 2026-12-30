@@ -8,11 +8,11 @@ from typing import TYPE_CHECKING, cast
 from warnings import warn
 
 import numpy as np
-import pandas as pd
 from mizani.bounds import rescale
 
 from plotnine.iapi import guide_text
 
+from .. import _frame as frame
 from .._utils import OPPOSITE_SIDE
 from ..exceptions import PlotnineError, PlotnineWarning
 from ..mapping.aes import rename_aesthetics
@@ -97,8 +97,6 @@ class guide_colorbar(guide):
         return resolved
 
     def train(self, scale: scale, aesthetic=None):
-        self.title = cast("str", self.title)
-
         if not isinstance(scale, scale_continuous):
             warn("colorbar guide needs continuous scales", PlotnineWarning)
             return None
@@ -119,23 +117,27 @@ class guide_colorbar(guide):
         if not len(breaks):
             return None
 
-        self.key = pd.DataFrame(
+        backend = self._backend
+        self.key = frame.new(
             {
                 aesthetic: scale.map(breaks),
                 "label": scale.get_labels(breaks),
                 "value": breaks,
-            }
+            },
+            backend=backend,
         )
 
         bar = np.linspace(limits[0], limits[1], self.nbin)
-        self.bar = pd.DataFrame({"color": scale.map(bar), "value": bar})
+        self.bar = frame.new(
+            {"color": scale.map(bar), "value": bar}, backend=backend
+        )
 
         labels = " ".join(str(x) for x in self.key["label"])
         info = "\n".join(
             [
-                self.title,
+                self.title or "",
                 labels,
-                " ".join(self.bar["color"].tolist()),
+                " ".join(self.bar["color"].to_list()),
                 self.__class__.__name__,
             ]
         )
@@ -174,7 +176,9 @@ class guide_colorbar(guide):
         # between the interpolation points on gradient bars.
         _from = self.bar["value"].min(), self.bar["value"].max()
         locations = (
-            rescale(self.key["value"], (0.5, nbars - 0.5), _from)
+            rescale(
+                frame.to_numpy(self.key["value"]), (0.5, nbars - 0.5), _from
+            )
             * elements.key_height
             / nbars
         )
@@ -234,8 +238,8 @@ class guide_colorbar(guide):
         raster = display == "raster"
         alpha = self.alpha
 
-        colors = self.bar["color"].tolist()
-        labels = self.key["label"].tolist()
+        colors = self.bar["color"].to_list()
+        labels = self.key["label"].to_list()
         targets = self.theme.targets
 
         tick_locations = self._tick_locations(elements)
@@ -246,12 +250,6 @@ class guide_colorbar(guide):
             tick_locations = elements.key_height - tick_locations[::-1]
 
         auxbox = DPICorAuxTransformBox(IdentityTransform())
-
-        # title
-        title = cast("str", self.title)
-        props = {"ha": elements.title.ha, "va": elements.title.va}
-        title_box = TextArea(title, textprops=props)
-        targets.legend_title = title_box._text  # type: ignore
 
         # labels
         if not self.elements.text.is_blank:
@@ -284,9 +282,12 @@ class guide_colorbar(guide):
         }
         packer, slc = lookup[elements.title_position]
 
-        if elements.title.is_blank:
+        if self.title is None or elements.title.is_blank:
             children: list[Artist] = [auxbox]
         else:
+            props = {"ha": elements.title.ha, "va": elements.title.va}
+            title_box = TextArea(self.title, textprops=props)
+            targets.legend_title = title_box._text  # type: ignore
             children = [title_box, auxbox][slc]
 
         box = packer(

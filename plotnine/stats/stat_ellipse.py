@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .stat import stat
@@ -65,9 +66,19 @@ class stat_ellipse(stat):
 
         if dfd < 3:
             warn("Too few points to calculate an ellipse", PlotnineWarning)
-            return pd.DataFrame({"x": [], "y": []})
+            return frame.new(
+                {
+                    "x": frame.series(
+                        [], backend=data.implementation, dtype=nw.Float64
+                    ),
+                    "y": frame.series(
+                        [], backend=data.implementation, dtype=nw.Float64
+                    ),
+                },
+                backend=data.implementation,
+            )
 
-        m: FloatArray = np.asarray(data[["x", "y"]])
+        m: FloatArray = data.select("x", "y").to_numpy().astype(float)
 
         # The stats used to create the ellipse
         if type_ == "t":
@@ -100,7 +111,9 @@ class stat_ellipse(stat):
         unit_circle = np.column_stack([np.cos(space), np.sin(space)])
         res = center + radius * np.dot(unit_circle, chol_decomp)
 
-        return pd.DataFrame({"x": res[:, 0], "y": res[:, 1]})
+        return frame.new(
+            {"x": res[:, 0], "y": res[:, 1]}, backend=data.implementation
+        )
 
 
 def cov_trob(
@@ -174,7 +187,7 @@ def cov_trob(
     from scipy import linalg
 
     def test_values(x):
-        if pd.isna(x).any() or np.isinf(x).any():
+        if np.isnan(x).any() or np.isinf(x).any():
             raise ValueError("Missing or infinite values in 'x'")
 
     def scale_simp(x: FloatArray, center: FloatArray, n: int, p: int):
@@ -185,33 +198,33 @@ def cov_trob(
     test_values(x)
     ans: dict[str, Any] = {}
 
-    # wt
     if wt is None:
-        wt = np.ones(n)
+        weights = np.ones(n)
     else:
-        wt = np.asarray(wt)
-        ans["wt0"] = wt
+        weights = np.asarray(wt)
+        ans["wt0"] = weights
 
-        if len(wt) != n:
+        if len(weights) != n:
             raise ValueError(
                 "length of 'wt' must equal number of observations."
             )
-        if any(wt < 0):
+        if any(weights < 0):
             raise ValueError("Negative weights not allowed.")
-        if not np.sum(wt):
+        if not np.sum(weights):
             raise ValueError("No positive weights.")
 
-        x = x[wt > 0, :]
-        wt = wt[wt > 0]
+        positive = weights > 0
+        x = x[positive, :]
+        weights = weights[positive]
         n, _ = x.shape
 
-    wt = wt[:, np.newaxis]
+    weights = weights[:, np.newaxis]
 
     # loc
     use_loc = False
     if isinstance(center, bool):
         if center:
-            loc = np.sum(wt * x, axis=0) / wt.sum()
+            loc = np.sum(weights * x, axis=0) / weights.sum()
             use_loc = True
         else:
             loc = np.zeros(p)
@@ -224,26 +237,26 @@ def cov_trob(
     iteration = 0
     X = np.array([], ndmin=x.ndim)
 
-    w = wt * (1 + p / nu)
+    w = weights * (1 + p / nu)
     for iteration in range(maxit):
         w0 = w
         X = scale_simp(x, loc, n, p)
         _, s, v = linalg.svd(np.sqrt(w / np.sum(w)) * X)
         wX = X @ v.T @ np.diag(np.full(p, 1 / s))
         Q = np.squeeze((wX**2) @ np.ones(p))
-        w = (wt * (nu + p)) / (nu + Q)[:, np.newaxis]
+        w = (weights * (nu + p)) / (nu + Q)[:, np.newaxis]
         if use_loc:
             loc = np.sum(w * x, axis=0) / w.sum()
         if all(np.abs(w - w0) < tol):
             break
     else:  # nobreak
-        _c1 = np.mean(w) - np.mean(wt) > tol
+        _c1 = np.mean(w) - np.mean(weights) > tol
         _c2 = np.abs(np.mean(w * Q) / p - 1) > tol  # pyright: ignore
         if _c1 and _c2:
             warn("Convergence probably failed.", PlotnineWarning)
 
     _a = np.sqrt(w) * X
-    cov = (_a.T @ _a) / np.sum(wt)
+    cov = (_a.T @ _a) / np.sum(weights)
 
     if cor:
         sd = np.sqrt(np.diag(cov))

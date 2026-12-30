@@ -1,8 +1,8 @@
 import string
 
 import numpy as np
-import pandas as pd
 
+from plotnine import _frame as frame
 from plotnine import (
     aes,
     coord_equal,
@@ -11,12 +11,15 @@ from plotnine import (
     guides,
     lims,
     scale_color_identity,
+    scale_shape_identity,
     scale_shape_manual,
 )
 
+from .data import DataFrame
+
 
 def test_aesthetics():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "a": range(5),
             "b": 2,
@@ -56,7 +59,7 @@ def test_aesthetics():
 
 
 def test_no_fill():
-    data = pd.DataFrame({"x": range(5), "y": range(5)})
+    data = DataFrame({"x": range(5), "y": range(5)})
 
     p = (
         ggplot(data, aes("x", "y"))
@@ -76,7 +79,7 @@ def test_no_fill():
 def test_legend_transparency():
     n = 5
 
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": list(range(n)) * 3,
             "y": [1] * n + [2] * n + [3] * n,
@@ -94,7 +97,7 @@ def test_legend_transparency():
 
 
 class TestColorFillonUnfilledShape:
-    data = pd.DataFrame({"x": range(6), "y": range(6), "z": list("aabbcc")})
+    data = DataFrame({"x": range(6), "y": range(6), "z": list("aabbcc")})
     p = (
         ggplot(data, aes("x", "y"))
         + geom_point(shape="3", size=10, stroke=3)
@@ -125,12 +128,29 @@ class TestColorFillonUnfilledShape:
         assert p == "color_only_mapping"
 
 
+def test_mixed_marker_tuples():
+    # https://github.com/has2k1/plotnine/issues/950
+    pentagon = (5, 0, 60)
+    house = ((-2, -3), (-2, -1), (0, 0), (2, -1), (2, -3), (-2, -3))
+    data = frame.new(
+        {"x": [0, 1, 2], "y": 0, "shape": [pentagon, house, pentagon]},
+        backend=frame.backend_of(DataFrame()),
+    )
+    p = (
+        ggplot(data.to_native(), aes("x", "y", shape="shape"))
+        + geom_point()
+        + scale_shape_identity(guide=None)
+    )
+    points = p.draw().axes[0].collections
+    assert [c.get_offsets()[:, 0].tolist() for c in points] == [[0, 2], [1]]
+
+
 def test_custom_shapes():
     n = 26
     shapes = [rf"$\mathrm{{{x}}}$" for x in string.ascii_uppercase]
     theta = np.linspace(0, 2 * np.pi * (1 - 1 / n), n)
 
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": np.sin(theta),
             "y": np.cos(theta),

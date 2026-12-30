@@ -1,23 +1,18 @@
 from __future__ import annotations
 
-import re
-from collections.abc import Iterable, Sequence
-from contextlib import suppress
+from collections.abc import Sequence
 from copy import deepcopy
-from dataclasses import fields
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-import pandas as pd
-from mizani._colors.utils import is_color_tuple
-
-from ..iapi import labels_view
-from ._asis import is_asis, is_literal_expression
-from .evaluation import after_stat, stage
+from ._deprecated import convert_deprecated_aes
+from ._labels import make_labels
+from .evaluation import stage
 
 if TYPE_CHECKING:
     from typing import Protocol, TypeVar
+
+    from plotnine.iapi import labels_view
 
     class ColorOrColour(Protocol):
         color: Any
@@ -81,32 +76,26 @@ SCALED_AESTHETICS = {
     "stroke",
 }
 
-NO_GROUP = -1
-
-# Aesthetics modifying searchers, DEPRECATED
-STAT_RE = re.compile(r"\bstat\(")
-DOTS_RE = re.compile(r"\.\.([a-zA-Z0-9_]+)\.\.")
-
 
 class aes(dict[str, Any]):
     """
-    Create aesthetic mappings
+    Mappings from data to plot aesthetics
 
     Parameters
     ----------
-    x : str | array_like | scalar
-        x aesthetic mapping
-    y : str | array_like | scalar
-        y aesthetic mapping
-    **kwargs : Any
-        Other aesthetic mappings
+    x :
+        Mapping for the horizontal position.
+    y :
+        Mapping for the vertical position.
+    **kwargs :
+        Other aesthetic mappings.
 
     Notes
     -----
     Only the **x** and **y** aesthetic mappings can be specified as
     positional arguments. All the rest must be keyword arguments.
 
-    The value of each mapping must be one of:
+    Each mapping accepts the following values.
 
     - **str**
 
@@ -135,6 +124,16 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=[4, 5, 6]))
       ```
 
+      When you pass a pandas `Series` directly to `aes()`, plotnine
+      matches its values to rows by position. To match by index label,
+      align the Series with the dataframe first.
+
+      ```python
+      series = pd.Series([5, 6, 7], index=[1, 2, 0])
+      ggplot(df, aes(x="alpha", y=series))                    # 5, 6, 7
+      ggplot(df, aes(x="alpha", y=series.reindex(df.index)))  # 7, 5, 6
+      ```
+
     - **scalar**
 
       ```python
@@ -145,11 +144,25 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=[4, 4, 4]))
       ```
 
+    - **Narwhals expression**
+
+      ```python
+      import narwhals as nw
+
+      ggplot(df, aes(x="alpha", y=nw.col("beta") * 2))
+      ggplot(df, aes(x="alpha", y=nw.col("beta").cum_sum()))
+      ```
+
+      A [Narwhals expression](https://narwhals-dev.github.io/narwhals/api-reference/expr/)
+      works with any dataframe library that Narwhals supports,
+      including pandas and Polars.
+
     - **String expression**
 
       ```python
       ggplot(df, aes(x="alpha", y="2*beta"))
       ggplot(df, aes(x="alpha", y="np.sin(beta)"))
+      # Only for pandas dataframes, which have an index
       ggplot(df, aes(x="df.index", y="beta"))
 
       # If `count` is an aesthetic calculated by a stat
@@ -157,28 +170,33 @@ class aes(dict[str, Any]):
       ggplot(df, aes(x="alpha", y=after_stat("count/np.max(count)")))
       ```
 
-      The strings in the expression can refer to;
+      Expressions can refer to dataframe columns, variables in the
+      namespace and aesthetics calculated by the stat. Column names
+      take precedence over variables. Within a Python expression,
+      column names must be valid Python identifiers.
 
-        1. columns in the dataframe
-        2. variables in the namespace
-        3. aesthetic values (columns) calculated by the `stat`
+      In `aes(y="f(x + 1)")`, plotnine adds one to each value of
+      `x` and calls `f` once each time it evaluates the mapping.
+      With pandas or Polars data, `f` receives a `Series` from that
+      library. With a PyArrow table, it receives a `ChunkedArray`.
+      If `f` raises an exception, plotnine passes it on without
+      retrying the call.
 
-      with the column names having precedence over the variables.
-      For expressions, columns in the dataframe that are mapped to
-      must have names that would be valid python variable names.
+      Use `aes(y="f(np.asarray(x))")` if `f` needs a NumPy array.
+      You can also use native column methods, such as
+      `aes(label="name.str.upper()")` with pandas.
 
-      This is okay:
+      You can map a column with spaces in its name directly.
 
       ```python
       # "gam ma" is a column in the dataframe
       ggplot(df, aes(x="df.index", y="gam ma"))
       ```
 
-      While this is not:
+      Using that name inside a Python expression raises an error.
 
       ```python
-      # "gam ma" is a column in the dataframe, but not
-      # valid python variable name
+      # "gam ma" is not a valid Python identifier
       ggplot(df, aes(x="df.index", y="np.sin(gam ma)"))
       ```
 
@@ -207,10 +225,10 @@ class aes(dict[str, Any]):
         aesthetics at more than one stage of the plot building pipeline.
     """
 
-    def __init__(self, x=None, y=None, **kwargs):
+    def __init__(self, x: Any = None, y: Any = None, **kwargs: Any) -> None:
         xy_kwargs = {k: v for k, v in [("x", x), ("y", y)] if v is not None}
         kwargs = {**xy_kwargs, **rename_aesthetics(kwargs)}
-        kwargs = self._convert_deprecated_expr(kwargs)
+        convert_deprecated_aes(kwargs)
         self.update(kwargs)
 
     def __repr__(self):
@@ -219,20 +237,6 @@ class aes(dict[str, Any]):
 
     def __iter__(self):
         return iter(self.keys())
-
-    def _convert_deprecated_expr(self, kwargs):
-        """
-        Handle old-style calculated aesthetic expression mappings
-
-        Just converts them to use `stage` e.g.
-        "stat(count)" to after_stat(count)
-        "..count.." to after_stat(count)
-        """
-        for name, value in kwargs.items():
-            if not isinstance(value, stage) and is_calculated_aes(value):
-                _after_stat = strip_calculated_markers(value)
-                kwargs[name] = after_stat(_after_stat)
-        return kwargs
 
     @cached_property
     def _starting(self) -> dict[str, Any]:
@@ -362,319 +366,35 @@ def rename_aesthetics(obj: THasAesNames) -> THasAesNames:
     return obj
 
 
-def is_calculated_aes(ae: Any) -> bool:
+def aes_to_scale(var: str) -> str:
     """
-    Return True if Aesthetic expression maps to calculated statistic
-
-    This function is now only used to identify the deprecated versions
-    e.g. "..var.." or "stat(var)".
+    Return the scale name for an aesthetic
 
     Parameters
     ----------
-    ae : object
-        Single aesthetic mapping
-
-    >>> is_calculated_aes("density")
-    False
-
-    >>> is_calculated_aes(4)
-    False
-
-    >>> is_calculated_aes("..density..")
-    True
-
-    >>> is_calculated_aes("stat(density)")
-    True
-
-    >>> is_calculated_aes("stat(100*density)")
-    True
-
-    >>> is_calculated_aes("100*stat(density)")
-    True
-    """
-    if not isinstance(ae, str):
-        return False
-    return any(pattern.search(ae) for pattern in (STAT_RE, DOTS_RE))
-
-
-def strip_stat(value):
-    """
-    Remove stat function that mark calculated aesthetics
-
-    Parameters
-    ----------
-    value : object
-        Aesthetic value. In most cases this will be a string
-        but other types will pass through unmodified.
-
-    Return
-    ------
-    out : object
-        Aesthetic value with the dots removed.
-
-    >>> strip_stat("stat(density + stat(count))")
-    density + count
-
-    >>> strip_stat("stat(density) + 5")
-    density + 5
-
-    >>> strip_stat("5 + stat(func(density))")
-    5 + func(density)
-
-    >>> strip_stat("stat(func(density) + var1)")
-    func(density) + var1
-
-    >>> strip_stat("stat + var1")
-    stat + var1
-
-    >>> strip_stat(4)
-    4
-    """
-
-    def strip_hanging_closing_parens(s):
-        """
-        Remove leftover  parens
-        """
-        # Use and integer stack to track parens
-        # and ignore leftover closing parens
-        stack = 0
-        idx = []
-        for i, c in enumerate(s):
-            if c == "(":
-                stack += 1
-            elif c == ")":
-                stack -= 1
-                if stack < 0:
-                    idx.append(i)
-                    stack = 0
-                    continue
-            yield c
-
-    with suppress(TypeError):
-        if STAT_RE.search(value):
-            value = re.sub(r"\bstat\(", "", value)
-            value = "".join(strip_hanging_closing_parens(value))
-
-    return value
-
-
-def strip_dots(value):
-    """
-    Remove dots(if any) that mark calculated aesthetics
-
-    Parameters
-    ----------
-    value : object
-        Aesthetic value. In most cases this will be a string
-        but other types will pass through unmodified.
-
-    Return
-    ------
-    out : object
-        Aesthetic value with the dots removed.
-    """
-    with suppress(TypeError):
-        value = DOTS_RE.sub(r"\1", value)
-    return value
-
-
-def strip_calculated_markers(value):
-    """
-    Remove markers for calculated aesthetics
-
-    Parameters
-    ----------
-    value : object
-        Aesthetic value. In most cases this will be a string
-        but other types will pass through unmodified.
-
-    Return
-    ------
-    out : object
-        Aesthetic value with the dots removed.
-    """
-    return strip_stat(strip_dots(value))
-
-
-def aes_to_scale(var: str):
-    """
-    Look up the scale that should be used for a given aesthetic
-    """
-    if var in {"x", "xmin", "xmax", "xend", "xintercept"}:
-        var = "x"
-    elif var in {"y", "ymin", "ymax", "yend", "yintercept"}:
-        var = "y"
-    return var
-
-
-def is_position_aes(vars_: Sequence[str]):
-    """
-    Figure out if an aesthetic is a position aesthetic or not
-    """
-    return all(aes_to_scale(v) in {"x", "y"} for v in vars_)
-
-
-def make_labels(mapping: dict[str, Any] | aes) -> labels_view:
-    """
-    Convert aesthetic mapping into text labels
-    """
-
-    def _nice_label(value: Any) -> str | None:
-        if is_asis(value) or is_literal_expression(value):
-            return None
-        elif isinstance(value, str):
-            return value
-        elif isinstance(value, pd.Series):
-            return value.name  # pyright: ignore
-        elif not isinstance(value, Iterable):
-            return str(value)
-        elif isinstance(value, Sequence) and len(value) == 1:
-            return str(value[0])
-        else:
-            return None
-
-    def _make_label(ae: str, value: Any) -> str | None:
-        if not isinstance(value, stage):
-            return _nice_label(value)
-        elif value.start is None:
-            if value.after_stat is not None:
-                return value.after_stat
-            elif value.after_scale is not None:
-                return value.after_scale
-            else:
-                raise ValueError("Unknown mapping")
-        else:
-            if value.after_stat is not None:
-                return value.after_stat
-            else:
-                return _nice_label(value)
-
-    valid_names = {f.name for f in fields(labels_view)}
-    return labels_view(
-        **{
-            str(ae): _make_label(ae, label)
-            for ae, label in mapping.items()
-            if ae in valid_names
-        }
-    )
-
-
-class RepeatAesthetic:
-    """
-    Repeat an Aeshetic a given number of times
-
-    The methods in this class know how to create sequences of aesthetics
-    whose values may not be scalar.
-
-    Some aesthetics may have valid values that are not scalar. e.g.
-    sequences. Inserting one of such a value in a dataframe as a column
-    would either lead to the wrong input or fail. The s
-    """
-
-    @staticmethod
-    def linetype(value: Any, n: int) -> Sequence[Any]:
-        """
-        Repeat linetypes
-        """
-        named = {
-            "solid",
-            "dashed",
-            "dashdot",
-            "dotted",
-            "_",
-            "--",
-            "-.",
-            ":",
-            "none",
-            " ",
-            "",
-        }
-        if value in named:
-            return [value] * n
-
-        # tuple of the form (offset, (on, off, on, off, ...))
-        # e.g (0, (1, 2))
-        if (
-            isinstance(value, tuple)
-            and isinstance(value[0], int)
-            and isinstance(value[1], tuple)
-            and len(value[1]) % 2 == 0
-            and all(isinstance(x, int) for x in value[1])
-        ):
-            return [value] * n
-
-        raise ValueError(f"{value} is not a known linetype.")
-
-    @staticmethod
-    def color(value: Any, n: int) -> Sequence[Any]:
-        """
-        Repeat colors
-        """
-        if isinstance(value, str):
-            return [value] * n
-        if is_color_tuple(value):
-            return [tuple(value)] * n
-
-        raise ValueError(f"{value} is not a known color.")
-
-    fill = color
-
-    @staticmethod
-    def shape(value: Any, n: int) -> Any:
-        """
-        Repeat shapes
-        """
-        if isinstance(value, str):
-            return [value] * n
-        # tuple of the form (numsides, style, angle)
-        # where style is in the range [0, 3]
-        # e.g (4, 1, 45)
-        if (
-            isinstance(value, tuple)
-            and all(isinstance(x, int) for x in value)
-            and 0 <= value[1] < 3
-        ):
-            return [value] * n
-
-        if is_shape_points(value):
-            return [tuple(value)] * n
-
-        raise ValueError(f"{value} is not a know shape.")
-
-
-def is_shape_points(obj: Any) -> bool:
-    """
-    Return True if obj is like Sequence[tuple[float, float]]
-    """
-
-    def is_numeric(obj) -> bool:
-        """
-        Return True if obj is a python or numpy float or integer
-        """
-        return isinstance(obj, (float, int, np.floating, np.integer))
-
-    if not iter(obj):
-        return False
-    try:
-        return all(is_numeric(a) and is_numeric(b) for a, b in obj)
-    except TypeError:
-        return False
-
-
-def has_groups(data: pd.DataFrame) -> bool:
-    """
-    Check if data is grouped
-
-    Parameters
-    ----------
-    data :
-        Data
+    var :
+        Aesthetic name.
 
     Returns
     -------
-    out : bool
-        If True, the data has groups.
+    :
+        Position aesthetics share the `x` or `y` scale. Other scales
+        take the name of the aesthetic.
     """
-    # If any row in the group column is equal to NO_GROUP, then
-    # the data all of them are and the data has no groups
-    return data["group"].iloc[0] != NO_GROUP
+    if var in X_AESTHETICS:
+        return "x"
+    if var in Y_AESTHETICS:
+        return "y"
+    return var
+
+
+def is_position_aes(vars_: Sequence[str]) -> bool:
+    """
+    Check whether all aesthetics describe positions
+
+    Parameters
+    ----------
+    vars_ :
+        Aesthetic names associated with a scale.
+    """
+    return all(v in POSITION_AESTHETICS for v in vars_)

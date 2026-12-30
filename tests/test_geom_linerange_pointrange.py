@@ -1,10 +1,11 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import aes, geom_linerange, geom_pointrange, ggplot
 
+from .data import DataFrame
+
 n = 4
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": range(n),
         "y": np.arange(n) + 0.5,

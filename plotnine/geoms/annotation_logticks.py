@@ -4,8 +4,8 @@ import typing
 import warnings
 
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from .._utils import log
 from ..coords import coord_flip
 from ..exceptions import PlotnineWarning
@@ -16,14 +16,15 @@ from .geom_rug import geom_rug, stroke_rugs
 
 if typing.TYPE_CHECKING:
     from collections.abc import Sequence
-    from typing import Any, Literal
+    from typing import Literal
 
     from matplotlib.axes import Axes
 
+    from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.facets.layout import Layout
     from plotnine.iapi import panel_view
-    from plotnine.typing import AnyArray
+    from plotnine.typing import AnyArray, FloatArray
 
 
 class _geom_logticks(geom_rug):
@@ -43,7 +44,9 @@ class _geom_logticks(geom_rug):
     }
     draw_legend = staticmethod(geom_path.draw_legend)
 
-    def draw_layer(self, data: pd.DataFrame, layout: Layout, coord: coord):
+    def draw_layer(
+        self, data: DataFrame, layout: Layout, coord: coord
+    ) -> None:
         """
         Draw ticks on every panel
         """
@@ -135,7 +138,7 @@ class _geom_logticks(geom_rug):
             (major, middle, minor) tick locations
         """
 
-        def _minor(x: Sequence[Any], mid_idx: int) -> AnyArray:
+        def _minor(x: FloatArray, mid_idx: int) -> FloatArray:
             return np.hstack([x[1:mid_idx], x[mid_idx + 1 : -1]])
 
         # * Calculate the low and high powers,
@@ -166,11 +169,11 @@ class _geom_logticks(geom_rug):
 
     def draw_panel(
         self,
-        data: pd.DataFrame,
+        data: DataFrame,
         panel_params: panel_view,
         coord: coord,
         ax: Axes,
-    ):
+    ) -> None:
         params = self.params
         # Any passed data is ignored, the relevant data is created
         sides = params["sides"]
@@ -192,8 +195,11 @@ class _geom_logticks(geom_rug):
             tick_positions: tuple[AnyArray, AnyArray, AnyArray],
         ):
             for position, length in zip(tick_positions, lengths):
-                data = pd.DataFrame({axis: position, **_aesthetics})
-                stroke_rugs(data, panel_params, ax, params, sides, length)
+                ticks = frame.new(
+                    {axis: position, **_aesthetics},
+                    backend=data.implementation,
+                )
+                stroke_rugs(ticks, panel_params, ax, params, sides, length)
 
         base_x, base_y = self._check_log_scale(
             params["base"], sides, panel_params

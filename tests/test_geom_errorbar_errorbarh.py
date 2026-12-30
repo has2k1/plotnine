@@ -1,9 +1,9 @@
-import pandas as pd
-
 from plotnine import aes, geom_errorbar, geom_errorbarh, ggplot
 
+from .data import DataFrame
+
 n = 4
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": [1] * n,
         "ymin": range(1, 2 * n + 1, 2),
