@@ -55,6 +55,10 @@ class scale_hatch_ordinal(scale_hatch):
         )
 
 
+class _ContinuousHatchError(PlotnineError):
+    pass
+
+
 class scale_hatch_continuous(scale_continuous):
     """
     Hatch scale
@@ -66,7 +70,9 @@ class scale_hatch_continuous(scale_continuous):
     """
 
     def __init__(self) -> None:
-        raise PlotnineError("A continuous variable cannot be mapped to hatch")
+        raise _ContinuousHatchError(
+            "A continuous variable cannot be mapped to hatch"
+        )
 
 
 @alias

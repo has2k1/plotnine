@@ -197,10 +197,12 @@ def test_col_hatch_pdf_opacity() -> None:
     assert b"/CA 1 /ca 0.2" in content
 
 
-def test_col_hatch_continuous_raises() -> None:
-    df = DataFrame({"x": [1, 2], "y": [1, 2], "g": [0.1, 0.2]})
-    p = ggplot(df, aes("x", "y")) + geom_col(aes(hatch="g"))
-    with pytest.raises(PlotnineError, match="Cannot interpret hatch"):
+def test_bar_hatch_continuous_raises() -> None:
+    df = DataFrame({"x": [1, 1], "g": [1, 2]})
+    p = ggplot(df) + geom_bar(aes(x="x", hatch="g"))
+    with pytest.raises(
+        PlotnineError, match="continuous variable cannot be mapped to hatch"
+    ):
         p.draw()
 
 

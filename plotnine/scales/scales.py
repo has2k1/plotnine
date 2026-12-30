@@ -17,6 +17,7 @@ from ..mapping._eval_environment import Categorical
 from ..mapping.aes import aes_to_scale
 from ..mapping.evaluation import as_evaluated
 from .scale import scale, scale_values
+from .scale_hatch import _ContinuousHatchError
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -325,6 +326,9 @@ class Scales(list[scale]):
 
             try:
                 sc = make_scale(scale_var, evaluated.column(col))
+            except _ContinuousHatchError:
+                # A stat can drop a varying hatch before the geom sees it.
+                raise
             except PlotnineError:
                 # Skip aesthetics with no scales (e.g. group, order, etc)
                 continue
