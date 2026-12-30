@@ -1178,13 +1178,21 @@ def va_as_float(va: VerticalJustification | float) -> float:
 
 def has_alpha_channel(c: str | tuple) -> bool:
     """
-    Return True if c a color with an alpha value
+    Check whether a colour specifies its own opacity
 
-    Either a 9 character hex string e.g. #AABBCC88 or
-    an RGBA tuple e.g. (.6, .7, .8, .5)
+    Parameters
+    ----------
+    c :
+        Colour to check.
+
+    Returns
+    -------
+    :
+        `True` for an RGBA tuple or a hex colour with an alpha channel,
+        such as `#ABC8` or `#AABBCC88`.
     """
     if isinstance(c, str):
-        return c.startswith("#") and len(c) == 9
+        return c.startswith("#") and len(c) in (5, 9)
     else:
         return color_utils.is_color_tuple(c) and len(c) == 4
 

@@ -86,6 +86,51 @@ def test_col_hatch_overlap() -> None:
     assert np.any(pixels[y3:y4, x1:x2] < 128)
 
 
+@pytest.mark.parametrize(
+    ("outline", "default", "opacity"),
+    [
+        ("#abc", "black", 0.2),
+        ("#abc6", "black", 0.4),
+        ("#abcf", "black", 1),
+        ("#abc0", "black", 0),
+        ("#aabbcc00", "black", 0),
+        (None, "0.5", 0.2),
+        (None, "C0", 0.2),
+    ],
+)
+def test_col_hatch_colour(
+    outline: str | None, default: str, opacity: float
+) -> None:
+    from matplotlib.collections import PolyCollection
+    from matplotlib.colors import to_rgba
+    from matplotlib.patches import Rectangle
+
+    from plotnine._mpl import MPL_LT_311
+
+    df = DataFrame({"x": [1], "y": [1], "g": ["a"]})
+    p = ggplot(df, aes("x", "y", hatch="g")) + geom_col(
+        color=outline, alpha=0.2
+    )
+    with mpl.rc_context({"patch.edgecolor": default}):
+        fig = p.draw()
+    patterns = [
+        a
+        for a in fig.findobj()
+        if isinstance(a, (Rectangle, PolyCollection)) and a.get_hatch()
+    ]
+    if not opacity:
+        assert not patterns
+        return
+
+    expected = to_rgba(outline or default, opacity)
+    assert len(patterns) == 2
+    for artist in patterns:
+        colour = (
+            artist.get_edgecolor() if MPL_LT_311 else artist.get_hatchcolor()
+        )
+        np.testing.assert_allclose(np.ravel(colour), expected)
+
+
 @pytest.mark.parametrize("polar", [False, True])
 def test_col_hatch_strokes(polar: bool) -> None:
     df = DataFrame({"x": [1, 2], "y": [2, 3], "g": ["a", "b"]})

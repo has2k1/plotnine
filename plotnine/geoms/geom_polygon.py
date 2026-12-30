@@ -7,7 +7,7 @@ import numpy as np
 
 from .. import _frame as frame
 from .._mpl.hatch import set_hatch_colour
-from .._utils import SIZE_FACTOR, to_rgba
+from .._utils import SIZE_FACTOR, has_alpha_channel, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .geom import geom
@@ -261,7 +261,14 @@ def _hatch_colour(color: Any, alpha: float) -> _RGBA | None:
 
     if frame.is_missing_scalar(color):
         color = rcParams["patch.edgecolor"]
-    rgba = mcolors.to_rgba(to_rgba(color, alpha))
+    try:
+        rgba = mcolors.to_rgba(color)
+    except ValueError:
+        # Plotnine also accepts names outside Matplotlib's colour set.
+        rgba = mcolors.to_rgba(to_rgba(color, alpha))
+    else:
+        if rgba[3] == 1 and not has_alpha_channel(color):
+            rgba = (*rgba[:3], alpha)
     return rgba if rgba[3] else None
 
 
