@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import typing
+from itertools import repeat
 
 import narwhals as nw
 import numpy as np
@@ -9,7 +10,7 @@ from .. import _frame as frame
 from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from .geom import geom
-from .geom_polygon import _draw_polygons, geom_polygon
+from .geom_polygon import _draw_polygons, _has_hatch, geom_polygon
 
 if typing.TYPE_CHECKING:
     from typing import Any
@@ -129,22 +130,27 @@ def fill_rects(
         frame.to_numpy(data["ymax"]),
     )
     verts = [[(l, b), (l, t), (r, t), (r, b)] for (l, r, b, t) in limits]
-    color = (
-        None
-        if frame.numpy_missing_mask(data["color"]).all()
-        else data["color"].to_list()
-    )
+    alpha = data["alpha"].to_list()
+    missing = frame.numpy_missing_mask(data["color"])
+    color = None if missing.all() else data["color"].to_list()
+    edgecolor = color
+    if color is not None and missing.any():
+        edgecolor = ["none" if na else c for c, na in zip(color, missing)]
+
+    hatches = ()
+    if _has_hatch(data):
+        hatches = zip(data["hatch"], color or repeat(None), alpha)
+
     _draw_polygons(
         ax,
         verts,
         params,
         PolyCollection,
-        facecolor=to_rgba(data["fill"], data["alpha"]),
-        color=color,
+        facecolor=to_rgba(data["fill"], alpha),
+        edgecolor=edgecolor,
         linestyle=data["linetype"].to_list(),
         linewidth=linewidth,
-        hatch=data["hatch"].to_list() if "hatch" in data.columns else [],
-        alpha=data["alpha"].to_list(),
+        hatches=hatches,
     )
 
 

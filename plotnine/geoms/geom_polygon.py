@@ -14,7 +14,7 @@ from .geom import geom
 from .geom_path import geom_path
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
     from typing import Any
 
     import numpy.typing as npt
@@ -121,14 +121,16 @@ class geom_polygon(geom):
         edgecolor = []
         linestyle = []
         linewidth = []
-        hatch = []
-        alpha = []
+        has_hatch = _has_hatch(data)
+        hatches = []
 
         # Some stats may order the data in ways that prevent
         # objects from occluding other objects. We do not want
         # to undo that order.
         for _, df in frame.group_split(data, "group", sort=False):
-            fill = to_rgba(df["fill"].item(0), df["alpha"].item(0))
+            alpha = df["alpha"].item(0)
+            color = df["color"].item(0)
+            fill = to_rgba(df["fill"].item(0), alpha)
             if has_subgroups:
                 rings = frame.group_split(
                     df, "subgroup", drop_missing=False, sort=False
@@ -145,13 +147,13 @@ class geom_polygon(geom):
                     )
                 )
             facecolor.append("none" if fill is None else fill)
-            edgecolor.append(df["color"].item(0))
+            edgecolor.append(
+                "none" if frame.is_missing_scalar(color) else color
+            )
             linestyle.append(df["linetype"].item(0))
             linewidth.append(df["linewidth"].item(0))
-            hatch.append(
-                df["hatch"].item(0) if "hatch" in df.columns else None
-            )
-            alpha.append(df["alpha"].item(0))
+            if has_hatch:
+                hatches.append((df["hatch"].item(0), color, alpha))
 
         _draw_polygons(
             ax,
@@ -159,11 +161,10 @@ class geom_polygon(geom):
             params,
             PathCollection if has_subgroups else PolyCollection,
             facecolor=facecolor,
-            color=edgecolor,
+            edgecolor=edgecolor,
             linestyle=linestyle,
             linewidth=linewidth,
-            hatch=hatch,
-            alpha=alpha,
+            hatches=hatches,
         )
 
     @staticmethod
@@ -236,6 +237,20 @@ class geom_polygon(geom):
         return da
 
 
+def _has_hatch(data: DataFrame) -> bool:
+    """
+    Check for hatch values that need drawing or validation
+    """
+    if "hatch" not in data.columns:
+        return False
+    patterns = data["hatch"]
+    if patterns.null_count() == len(patterns):
+        return False
+    if patterns.dtype == nw.String or frame.is_categorical(patterns):
+        return bool((patterns.drop_nulls() != "").any())
+    return not frame.is_missing(patterns).all()
+
+
 def _hatch_colour(
     color: Any, alpha: float
 ) -> tuple[float, float, float, float] | None:
@@ -271,20 +286,14 @@ def _draw_polygons(
     cls: type[PathCollection | PolyCollection],
     *,
     facecolor: Sequence[Any],
-    color: Sequence[Any] | None,
+    edgecolor: Sequence[Any] | None,
     linestyle: Sequence[Any],
     linewidth: Sequence[float] | npt.NDArray[Any],
-    hatch: Sequence[Any],
-    alpha: Sequence[float],
+    hatches: Iterable[tuple[Any, Any, float]],
 ) -> None:
     """
     Draw polygons in data order so later fills cover earlier hatches
     """
-    edgecolor = (
-        ["none" if frame.is_missing_scalar(c) else c for c in color]
-        if color is not None
-        else None
-    )
 
     def draw_fills(start: int, stop: int) -> None:
         ax.add_collection(
@@ -302,7 +311,7 @@ def _draw_polygons(
         )
 
     start = 0
-    for i, pattern in enumerate(hatch):
+    for i, (pattern, color, alpha) in enumerate(hatches):
         if frame.is_missing_scalar(pattern):
             continue
         if not isinstance(pattern, str):
@@ -321,9 +330,7 @@ def _draw_polygons(
                 r"Valid characters are '-+|/\xXoO.*'."
             )
 
-        stroke = _hatch_colour(
-            color[i] if color is not None else None, alpha[i]
-        )
+        stroke = _hatch_colour(color, alpha)
         if stroke is None:
             continue
 
