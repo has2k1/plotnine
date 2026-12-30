@@ -42,12 +42,13 @@ class _VectorHatch(Stroke):
             renderer.draw_path(gc, tpath, affine, rgbFace)
 
 
-def set_hatch_colour(
+def set_hatch_style(
     overlay: Patch | PathCollection | PolyCollection,
     colour: tuple[float, float, float, float],
+    linewidth: float | None,
 ) -> None:
     """
-    Set the colour and opacity of a hatch independently of its outline
+    Set the hatch colour and stroke width independently of the outline
 
     Parameters
     ----------
@@ -55,7 +56,12 @@ def set_hatch_colour(
         Artist that draws the pattern over the polygon or legend key.
     colour :
         Resolved RGBA colour of the hatch.
+    linewidth :
+        Stroke width in points. Use `None` to keep the artist's default.
     """
+    if linewidth is not None:
+        overlay.set_hatch_linewidth(linewidth)
+
     if MPL_LT_311:
         overlay.set_edgecolor(colour)
     else:

@@ -61,6 +61,7 @@ class geom_rect(geom):
         "alpha": 1,
     }
     REQUIRED_AES = {"xmax", "xmin", "ymax", "ymin"}
+    DEFAULT_PARAMS = {"hatch_linewidth": None}
 
     draw_legend = staticmethod(geom_polygon.draw_legend)
 

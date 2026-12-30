@@ -6,7 +6,7 @@ import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
-from .._mpl.hatch import set_hatch_colour
+from .._mpl.hatch import set_hatch_style
 from .._utils import SIZE_FACTOR, has_alpha_channel, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineError
@@ -57,6 +57,12 @@ class geom_polygon(geom):
 
     **Aesthetics Descriptions**
 
+    `hatch`
+
+    :   Set a pattern such as `hatch="//"` or map a discrete variable
+        to `hatch`. Strokes use `color` and `alpha`. Leave `color` unset
+        for black strokes without an outline.
+
     `subgroup`
 
     :   Identify the rings within one `group`. The first ring forms the
@@ -68,10 +74,12 @@ class geom_polygon(geom):
         "alpha": 1,
         "color": None,
         "fill": "#333333",
+        "hatch": None,
         "linetype": "solid",
         "size": 0.5,
     }
     REQUIRED_AES = {"x", "y"}
+    DEFAULT_PARAMS = {"hatch_linewidth": None}
 
     legend_key_size = staticmethod(geom_path.legend_key_size)
 
@@ -237,7 +245,8 @@ class geom_polygon(geom):
             linewidth=0,
             hatch="".join(c * reps for c in hatch),
         )
-        set_hatch_colour(overlay, stroke)
+        hatch_linewidth = lyr.geom.params.get("hatch_linewidth")
+        set_hatch_style(overlay, stroke, hatch_linewidth)
         da.add_artist(overlay)
         return da
 
@@ -345,7 +354,7 @@ def _draw_polygons(
             zorder=params["zorder"],
             rasterized=params["raster"],
         )
-        set_hatch_colour(overlay, stroke)
+        set_hatch_style(overlay, stroke, params.get("hatch_linewidth"))
         ax.add_collection(overlay)
 
     # Matplotlib allows only one hatch pattern per collection.

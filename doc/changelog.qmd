@@ -73,12 +73,13 @@ title: Changelog
   followed by the filename extension. For a composition, set the preference
   with `plot_annotation(theme=theme(figure_format="svg"))`.
 
-- [](:class:`~plotnine.geom_bar`) and [](:class:`~plotnine.geom_col`) gained a
-  `hatch` aesthetic. Bars can now be hatched either literally (e.g.
-  `geom_col(hatch="//")`) or as a discrete mapping
-  (e.g. `aes(hatch="grp")`). Hatch strokes use the `color` aesthetic and
-  default to black when the outline colour is unset. A family of new
-  scales is available: [](:class:`~plotnine.scale_hatch`),
+- [](:class:`~plotnine.geom_rect`), [](:class:`~plotnine.geom_polygon`) and
+  their subclasses now support the `hatch` aesthetic. Set a pattern directly
+  with `geom_col(hatch="//")` or map a discrete variable with `aes(hatch="grp")`.
+  Hatch strokes use the `color` aesthetic and default to black when the
+  outline colour is unset. Use `hatch_linewidth` to set the stroke width
+  in points independently of the outline. The new scales include
+  [](:class:`~plotnine.scale_hatch`),
   [](:class:`~plotnine.scale_hatch_discrete`),
   [](:class:`~plotnine.scale_hatch_identity`), and
   [](:class:`~plotnine.scale_hatch_manual`) for custom per-level patterns.

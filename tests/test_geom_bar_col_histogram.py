@@ -146,7 +146,9 @@ def test_col_hatch_strokes(polar: bool) -> None:
 
     visible = (
         p
-        + geom_col(aes(color="g"), fill="white", alpha=0.2)
+        + geom_col(
+            aes(color="g"), fill="white", alpha=0.2, hatch_linewidth=1.5
+        )
         + scale_color_manual(values=["red", "blue"])
     )
     hidden = p + geom_col(color="none")
@@ -165,6 +167,7 @@ def test_col_hatch_strokes(polar: bool) -> None:
     # Each colour appears in the panel and in its denser legend key.
     for colour in ("#ff0000", "#0000ff"):
         assert sum(f"stroke: {colour}" in style for style in patterns) == 2
+    assert all("stroke-width: 1.5" in style.split("; ") for style in patterns)
 
     # Apply opacity once to the entire pattern, including star interiors.
     assert all("opacity" not in style for style in patterns)
