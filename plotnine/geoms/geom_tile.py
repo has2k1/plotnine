@@ -28,10 +28,8 @@ class geom_tile(geom_rect):
     """
 
     DEFAULT_AES = {
-        "alpha": 1,
-        "color": None,
+        **geom_rect.DEFAULT_AES,
         "fill": "#333333",
-        "linetype": "solid",
         "size": 0.1,
         "width": None,
         "height": None,
