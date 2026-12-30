@@ -1,6 +1,7 @@
+import matplotlib as mpl
 import numpy as np
 
-from plotnine import aes, coord_radial, geom_polygon, ggplot
+from plotnine import aes, coord_radial, geom_col, geom_polygon, ggplot
 
 from .data import DataFrame
 
@@ -44,7 +45,18 @@ def test_no_fill():
     assert p == "no_fill"
 
 
-def holed_and_solid(solid_subgroup=0):
+def test_empty_outline_colour() -> None:
+    df = DataFrame({"x": [1, 2, 3], "y": [1, 2, 1], "g": ["a"] * 3})
+    p = ggplot(df, aes("x", "y", fill="g"))
+    polygon = p + geom_polygon(color="")
+    bars = p + geom_col(color="") + coord_radial()
+    for plot in (polygon, bars):
+        for collection in plot.draw().axes[0].collections:
+            edges = np.asarray(collection.get_edgecolor())
+            assert not edges[:, 3].any()
+
+
+def holed_and_solid(solid_subgroup: float = 0) -> DataFrame:
     """
     Create a holed square beside a solid square
 
@@ -86,3 +98,27 @@ def test_numbered_subgroups_preserve_polar_polygon_holes():
     )
     assert numbered == "holes_polar"
     assert missing == "holes_polar"
+
+
+def test_polygon_literal_hatch() -> None:
+    p = ggplot(
+        holed_and_solid(), aes("x", "y", group="g", subgroup="sub")
+    ) + geom_polygon(hatch="//")
+    with mpl.rc_context({"hatch.linewidth": 0.75}):
+        fig = p.draw()
+    hatches = [c for c in fig.axes[0].collections if c.get_hatch()]
+    assert [c.get_hatch() for c in hatches] == ["//", "//"]
+    assert all(c.get_hatch_linewidth() == 0.75 for c in hatches)
+
+
+def test_polygon_hatch_linewidth() -> None:
+    from matplotlib.patches import Rectangle
+
+    p = ggplot(data, aes("x", "y", hatch="factor(z)")) + geom_polygon(
+        hatch_linewidth=2.5
+    )
+    fig = p.draw()
+    polygons = [c for c in fig.axes[0].collections if c.get_hatch()]
+    keys = [r for r in fig.findobj(Rectangle) if r.get_hatch()]
+    assert len(polygons) == len(keys) == 3
+    assert all(a.get_hatch_linewidth() == 2.5 for a in [*polygons, *keys])

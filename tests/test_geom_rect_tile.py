@@ -1,4 +1,6 @@
 import numpy as np
+from matplotlib.offsetbox import AnchoredOffsetbox
+from matplotlib.patches import Rectangle
 
 from plotnine import (
     aes,
@@ -91,6 +93,21 @@ def test_tile_aesthetics():
     )
 
     assert p == "tile-aesthetics"
+
+
+def test_tile_hatch() -> None:
+    df = DataFrame({"x": [1, 2], "y": [1, 1], "g": ["a", "b"]})
+    p = (
+        ggplot(df, aes("x", "y"))
+        + geom_tile(hatch="//")
+        + geom_tile(aes(y="y+1", hatch="g"))
+    )
+    fig = p.draw()
+
+    assert "//" in {c.get_hatch() for c in fig.axes[0].collections}
+    (guide,) = fig.findobj(AnchoredOffsetbox)
+    patterns = {r.get_hatch() for r in guide.findobj(Rectangle)}
+    assert len(patterns - {None, ""}) == 2
 
 
 def test_infinite_rects():

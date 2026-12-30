@@ -3,15 +3,20 @@ from importlib import import_module
 
 import pandas as pd
 import pytest
+from matplotlib.text import Text
 
 from plotnine import (
     I,
     aes,
     after_scale,
+    expand_limits,
     geom_bar,
+    geom_blank,
     geom_line,
     geom_point,
     ggplot,
+    guide_legend,
+    guides,
     stage,
 )
 
@@ -38,6 +43,31 @@ def test_after_scale_positional_aesthetic_with_legend():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         p.draw_test()  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def test_hatch_guide() -> None:
+    df = DataFrame({"x": [1, 2], "group": ["a", "b"], "pattern": ["u", "v"]})
+    p = ggplot(df, aes("x", fill="group", hatch="pattern")) + geom_bar()
+
+    hidden = (p + guides(hatch=False)).draw()
+    labels = {text.get_text() for text in hidden.findobj(Text)}
+    assert "group" in labels
+    assert "pattern" not in labels
+
+    custom = (p + guides(hatch=guide_legend(title="Texture"))).draw()
+    assert "Texture" in {text.get_text() for text in custom.findobj(Text)}
+
+
+def test_expand_hatch_limits() -> None:
+    df = DataFrame({"x": [1, 2], "pattern": ["a", "b"]})
+    p = (
+        ggplot(df, aes("x", hatch="pattern"))
+        + geom_bar()
+        + geom_blank(data=DataFrame({"x": [3]}))
+        + expand_limits(hatch=["extra"])
+    )
+    fig = p.draw()
+    assert "extra" in {text.get_text() for text in fig.findobj(Text)}
 
 
 def test_guide_legend_after_scale():

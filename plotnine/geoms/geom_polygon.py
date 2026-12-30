@@ -6,16 +6,20 @@ import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
-from .._utils import SIZE_FACTOR, to_rgba
+from .._mpl.hatch import set_hatch_style
+from .._utils import SIZE_FACTOR, has_alpha_channel, to_rgba
 from ..doctools import document
+from ..exceptions import PlotnineError
 from .geom import geom
 from .geom_path import geom_path
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator, Sequence
     from typing import Any
 
     import numpy.typing as npt
     from matplotlib.axes import Axes
+    from matplotlib.collections import PathCollection, PolyCollection
     from matplotlib.offsetbox import DrawingArea
     from matplotlib.path import Path
 
@@ -23,6 +27,13 @@ if typing.TYPE_CHECKING:
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
+
+    _RGBA = tuple[float, float, float, float]
+
+
+# key side (pt) at which a one-character pattern reads as a pattern on its own
+HATCH_KEY_SIZE = 32
+_VALID_HATCH = set(r"-+|/\xXoO.*")
 
 
 @document
@@ -46,6 +57,12 @@ class geom_polygon(geom):
 
     **Aesthetics Descriptions**
 
+    `hatch`
+
+    :   Set a pattern such as `hatch="//"` or map a discrete variable
+        to `hatch`. Strokes use `color` and `alpha`. Leave `color` unset
+        for black strokes without an outline.
+
     `subgroup`
 
     :   Identify the rings within one `group`. The first ring forms the
@@ -57,10 +74,12 @@ class geom_polygon(geom):
         "alpha": 1,
         "color": None,
         "fill": "#333333",
+        "hatch": None,
         "linetype": "solid",
         "size": 0.5,
     }
     REQUIRED_AES = {"x", "y"}
+    DEFAULT_PARAMS = {"hatch_linewidth": None}
 
     legend_key_size = staticmethod(geom_path.legend_key_size)
 
@@ -111,12 +130,16 @@ class geom_polygon(geom):
         edgecolor = []
         linestyle = []
         linewidth = []
+        has_hatch = _has_hatch(data)
+        hatches = []
 
         # Some stats may order the data in ways that prevent
         # objects from occluding other objects. We do not want
         # to undo that order.
         for _, df in frame.group_split(data, "group", sort=False):
-            fill = to_rgba(df["fill"].item(0), df["alpha"].item(0))
+            alpha = df["alpha"].item(0)
+            color = df["color"].item(0)
+            fill = to_rgba(df["fill"].item(0), alpha)
             if has_subgroups:
                 rings = frame.group_split(
                     df, "subgroup", drop_missing=False, sort=False
@@ -133,22 +156,27 @@ class geom_polygon(geom):
                     )
                 )
             facecolor.append("none" if fill is None else fill)
-            edgecolor.append(df["color"].item(0) or "none")
+            edgecolor.append(
+                "none"
+                if frame.is_missing_scalar(color) or color == ""
+                else color
+            )
             linestyle.append(df["linetype"].item(0))
             linewidth.append(df["linewidth"].item(0))
+            if has_hatch:
+                hatches.append((df["hatch"].item(0), color, alpha))
 
-        cls = PathCollection if has_subgroups else PolyCollection
-        col = cls(
+        _draw_polygons(
+            ax,
             polygons,
-            facecolors=facecolor,
-            edgecolors=edgecolor,
-            linestyles=linestyle,
-            linewidths=linewidth,
-            zorder=params["zorder"],
-            rasterized=params["raster"],
+            params,
+            PathCollection if has_subgroups else PolyCollection,
+            facecolor=facecolor,
+            edgecolor=edgecolor,
+            linestyle=linestyle,
+            linewidth=linewidth,
+            hatches=hatches,
         )
-
-        ax.add_collection(col)
 
     @staticmethod
     def draw_legend(
@@ -177,7 +205,9 @@ class geom_polygon(geom):
         linewidth = data["size"] * SIZE_FACTOR
         linewidth = np.min([linewidth, da.width / 4, da.height / 4])
 
-        if data["color"] is None:
+        edgecolor = data["color"]
+        if frame.is_missing_scalar(edgecolor) or edgecolor == "":
+            edgecolor = "none"
             linewidth = 0
 
         facecolor = to_rgba(data["fill"], data["alpha"])
@@ -185,17 +215,157 @@ class geom_polygon(geom):
             facecolor = "none"
 
         rect = Rectangle(
-            (0 + linewidth / 2, 0 + linewidth / 2),
+            (linewidth / 2, linewidth / 2),
             width=da.width - linewidth,
             height=da.height - linewidth,
             linewidth=linewidth,
             linestyle=data["linetype"],
             facecolor=facecolor,
-            edgecolor=data["color"],
+            edgecolor=edgecolor,
             capstyle="projecting",
         )
         da.add_artist(rect)
+
+        hatch = data.get("hatch")
+        if not isinstance(hatch, str) or not hatch:
+            return da
+        stroke = _hatch_colour(data["color"], data["alpha"])
+        if stroke is None:
+            return da
+
+        # Repeat the pattern so it remains visible in small keys.
+        size = max(min(da.width, da.height), 1)
+        reps = max(1, round(HATCH_KEY_SIZE / size))
+        # Keep the outline opaque when the hatch is translucent.
+        overlay = Rectangle(
+            rect.get_xy(),
+            rect.get_width(),
+            rect.get_height(),
+            facecolor="none",
+            linewidth=0,
+            hatch="".join(c * reps for c in hatch),
+        )
+        hatch_linewidth = lyr.geom.params.get("hatch_linewidth")
+        set_hatch_style(overlay, stroke, hatch_linewidth)
+        da.add_artist(overlay)
         return da
+
+
+def _has_hatch(data: DataFrame) -> bool:
+    """
+    Check for hatch values that need drawing or validation
+    """
+    if "hatch" not in data.columns:
+        return False
+    patterns = data["hatch"]
+    if patterns.null_count() == len(patterns):
+        return False
+    if patterns.dtype == nw.String or frame.is_categorical(patterns):
+        return bool((patterns.drop_nulls() != "").any())
+    return not frame.is_missing(patterns).all()
+
+
+def _hatch_colour(color: Any, alpha: float) -> _RGBA | None:
+    """
+    Resolve the stroke colour, omitting fully transparent hatches
+    """
+    import matplotlib.colors as mcolors
+
+    if frame.is_missing_scalar(color):
+        color = "black"
+    try:
+        rgba = mcolors.to_rgba(color)
+    except ValueError:
+        # Plotnine also accepts names outside Matplotlib's colour set.
+        rgba = mcolors.to_rgba(to_rgba(color, alpha))
+    else:
+        if rgba[3] == 1 and not has_alpha_channel(color):
+            rgba = (*rgba[:3], alpha)
+    return rgba if rgba[3] else None
+
+
+def _visible_hatches(
+    hatches: Iterable[tuple[Any, Any, float]],
+) -> Iterator[tuple[int, str, _RGBA]]:
+    """
+    Yield each visible hatch with its original polygon index and stroke colour
+    """
+    for i, (pattern, color, alpha) in enumerate(hatches):
+        if frame.is_missing_scalar(pattern):
+            continue
+        if not isinstance(pattern, str):
+            raise PlotnineError(
+                f"Cannot interpret hatch pattern {pattern!r}. Hatch must be "
+                "a string (e.g. '/', '//', 'xx', '.o'). If you mapped a "
+                "variable to hatch, ensure it is a string column."
+            )
+        if not pattern:
+            continue
+        invalid = set(pattern) - _VALID_HATCH
+        if invalid:
+            raise PlotnineError(
+                f"Cannot interpret hatch pattern {pattern!r}: "
+                f"{''.join(sorted(invalid))!r} is not a hatch character. "
+                r"Valid characters are '-+|/\xXoO.*'."
+            )
+
+        stroke = _hatch_colour(color, alpha)
+        if stroke is not None:
+            yield i, pattern, stroke
+
+
+def _draw_polygons(
+    ax: Axes,
+    polygons: Sequence[Any],
+    params: dict[str, Any],
+    cls: type[PathCollection | PolyCollection],
+    *,
+    facecolor: Sequence[Any],
+    edgecolor: Sequence[Any] | None,
+    linestyle: Sequence[Any],
+    linewidth: Sequence[float] | npt.NDArray[Any],
+    hatches: Iterable[tuple[Any, Any, float]],
+) -> None:
+    """
+    Draw polygons in data order so later fills cover earlier hatches
+    """
+
+    def draw_faces_and_edges(rows: slice) -> None:
+        ax.add_collection(
+            cls(
+                polygons[rows],
+                facecolors=facecolor[rows],
+                edgecolors=edgecolor[rows]
+                if edgecolor is not None
+                else "none",
+                linestyles=linestyle[rows],
+                linewidths=linewidth[rows],
+                zorder=params["zorder"],
+                rasterized=params["raster"],
+            )
+        )
+
+    def draw_hatch(i: int, pattern: str, stroke: _RGBA) -> None:
+        overlay = cls(
+            [polygons[i]],
+            facecolors="none",
+            linewidths=0,
+            hatch=pattern,
+            zorder=params["zorder"],
+            rasterized=params["raster"],
+        )
+        set_hatch_style(overlay, stroke, params.get("hatch_linewidth"))
+        ax.add_collection(overlay)
+
+    # Matplotlib allows only one hatch pattern per collection.
+    first_undrawn = 0
+    for i, pattern, stroke in _visible_hatches(hatches):
+        draw_faces_and_edges(slice(first_undrawn, i + 1))
+        draw_hatch(i, pattern, stroke)
+        first_undrawn = i + 1
+
+    if first_undrawn < len(polygons):
+        draw_faces_and_edges(slice(first_undrawn, None))
 
 
 def compound_path(rings: list[npt.NDArray[Any]]) -> Path:

@@ -9,7 +9,7 @@ from .. import _frame as frame
 from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from .geom import geom
-from .geom_polygon import geom_polygon
+from .geom_polygon import _draw_polygons, _has_hatch, geom_polygon
 
 if typing.TYPE_CHECKING:
     from typing import Any
@@ -33,14 +33,35 @@ class geom_rect(geom):
     {common_parameters}
     """
 
+    _aesthetics_doc = r"""
+    {aesthetics_table}
+
+    **Aesthetics Descriptions**
+
+    `hatch`
+
+    :   A pattern of strokes drawn over the fill, built from the characters
+        `-`, `+`, `|`, `/`, `\`, `x`, `X`, `o`, `O`, `.` and `*`. Repeating
+        a character makes that pattern denser, and characters can be
+        combined, e.g. `'//'`, `'xx'`, `'.o'`. The strokes use the `color`
+        and `alpha` aesthetics. Leave `color` unset for black strokes
+        without an outline. Set `color="none"` to hide the strokes.
+
+        A legend key is much smaller than the shapes it stands for, so the
+        pattern is repeated in the key until it reads at that size. Expect a
+        key to look denser than the shapes when the key is small.
+    """
+
     DEFAULT_AES = {
         "color": None,
         "fill": "#595959",
+        "hatch": None,
         "linetype": "solid",
         "size": 0.5,
         "alpha": 1,
     }
     REQUIRED_AES = {"xmax", "xmin", "ymax", "ymin"}
+    DEFAULT_PARAMS = {"hatch_linewidth": None}
 
     draw_legend = staticmethod(geom_polygon.draw_legend)
 
@@ -109,23 +130,31 @@ def fill_rects(
         frame.to_numpy(data["ymax"]),
     )
     verts = [[(l, b), (l, t), (r, t), (r, b)] for (l, r, b, t) in limits]
-    fill = to_rgba(data["fill"], data["alpha"])
-    color = data["color"].to_list()
+    alpha = data["alpha"].to_list()
+    colour = data["color"]
+    missing = frame.numpy_missing_mask(colour)
+    if missing.all():
+        edgecolor = None
+    elif missing.any():
+        edgecolor = ["none" if na else c for c, na in zip(colour, missing)]
+    else:
+        edgecolor = colour.to_list()
 
-    # prevent unnecessary borders
-    if frame.numpy_missing_mask(data["color"]).all():
-        color = "none"
+    hatches = ()
+    if _has_hatch(data):
+        hatches = zip(data["hatch"], colour, alpha)
 
-    col = PolyCollection(
+    _draw_polygons(
+        ax,
         verts,
-        facecolors=fill,
-        edgecolors=color,
-        linestyles=data["linetype"].to_list(),
-        linewidths=linewidth,
-        zorder=params["zorder"],
-        rasterized=params["raster"],
+        params,
+        PolyCollection,
+        facecolor=to_rgba(data["fill"], alpha),
+        edgecolor=edgecolor,
+        linestyle=data["linetype"].to_list(),
+        linewidth=linewidth,
+        hatches=hatches,
     )
-    ax.add_collection(col)
 
 
 def _rectangles_to_polygons(df: DataFrame) -> DataFrame:

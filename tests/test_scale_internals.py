@@ -389,6 +389,17 @@ def test_setting_limits():
     assert s.final_limits == tuple("abcdefg")
 
 
+@pytest.mark.parametrize(
+    ("mapping", "levels"),
+    [("g", ["b", "a"]), ("g", ["b"]), ("factor(x)", [2, 1])],
+)
+def test_hatch_limits(mapping: str, levels: list[str] | list[int]) -> None:
+    data = DataFrame({"x": [1, 2, 3], "g": ["a", "b", "c"]})
+    p = ggplot(data, aes("x", y=1, hatch=mapping)) + lims(hatch=levels)
+    scale = (p + geom_col()).build().scales.get_scales("hatch")
+    assert scale is not None and scale.get_breaks() == levels
+
+
 def test_discrete_xy_scale_limits():
     lst = list("abcd")
     x = pd.Series(pd.Categorical(lst, ordered=True))
