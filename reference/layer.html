@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.8">
+<meta name="generator" content="quarto-1.12.4">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -61,7 +61,27 @@ div.sourceCode
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-</style>
+@media print {
+  html {
+    color-scheme: light only;
+  }
+  html, body, pre, code {
+    background-color: transparent;
+  }
+  body, a, a:visited, blockquote {
+    color: black;
+  }
+  pre, code {
+    padding: 0;
+  }
+  p, h2, h3 {
+    orphans: 3;
+    widows: 3;
+  }
+  h2, h3, h4 {
+    page-break-after: avoid;
+  }
+}</style>
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
@@ -79,10 +99,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-807926c817c2aca72cfd9516f237a278.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-837c7d2894064223c5fe8cd064444c41.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-0439f771f67497b413e65bd00ff60224.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4d11eaf20fb70e1cb00daf1b3a1cec79.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -122,7 +142,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">plotnine 999.post1+g2431ef4d4</span>
+    <span class="navbar-title">plotnine 999.post1+g341208129</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -158,8 +178,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#plotnine.layer.layer" id="toc-plotnine.layer.layer" class="nav-link active" data-scroll-target="#plotnine.layer.layer"><code class="doc-symbol doc-symbol-class"></code> <span class="doc-object-name doc-class-name">plotnine.layer.layer</span></a></li>
+  <li><a href="#plotnine.layer.layer" id="toc-plotnine.layer.layer" class="nav-link active" aria-current="location" data-scroll-target="#plotnine.layer.layer"><code class="doc-symbol doc-symbol-class"></code> <span class="doc-object-name doc-class-name">plotnine.layer.layer</span></a></li>
   <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
+  <li><a href="#attributes" id="toc-attributes" class="nav-link" data-scroll-target="#attributes">Attributes</a>
+  <ul class="collapse">
+  <li><a href="#plotnine.layer.layer.data" id="toc-plotnine.layer.layer.data" class="nav-link" data-scroll-target="#plotnine.layer.layer.data"><code class="doc-symbol doc-symbol-attribute"></code> <span class="doc-object-name doc-attribute-name">data</span> <span class="doc-labels"><code class="doc-label doc-label-property"></code></span></a></li>
+  <li><a href="#plotnine.layer.layer.evaluated" id="toc-plotnine.layer.layer.evaluated" class="nav-link" data-scroll-target="#plotnine.layer.layer.evaluated"><code class="doc-symbol doc-symbol-attribute"></code> <span class="doc-object-name doc-attribute-name">evaluated</span></a></li>
+  </ul></li>
   <li><a href="#methods" id="toc-methods" class="nav-link" data-scroll-target="#methods">Methods</a>
   <ul class="collapse">
   <li><a href="#plotnine.layer.layer.compute_aesthetics" id="toc-plotnine.layer.layer.compute_aesthetics" class="nav-link" data-scroll-target="#plotnine.layer.layer.compute_aesthetics"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">compute_aesthetics</span></a></li>
@@ -172,7 +197,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#plotnine.layer.layer.setup" id="toc-plotnine.layer.layer.setup" class="nav-link" data-scroll-target="#plotnine.layer.layer.setup"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">setup</span></a></li>
   <li><a href="#plotnine.layer.layer.setup_data" id="toc-plotnine.layer.layer.setup_data" class="nav-link" data-scroll-target="#plotnine.layer.layer.setup_data"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">setup_data</span></a></li>
   <li><a href="#plotnine.layer.layer.update_labels" id="toc-plotnine.layer.layer.update_labels" class="nav-link" data-scroll-target="#plotnine.layer.layer.update_labels"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">update_labels</span></a></li>
-  <li><a href="#plotnine.layer.layer.use_defaults" id="toc-plotnine.layer.layer.use_defaults" class="nav-link" data-scroll-target="#plotnine.layer.layer.use_defaults"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">use_defaults</span></a></li>
+  <li><a href="#plotnine.layer.layer.use_defaults_after_scale" id="toc-plotnine.layer.layer.use_defaults_after_scale" class="nav-link" data-scroll-target="#plotnine.layer.layer.use_defaults_after_scale"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">use_defaults_after_scale</span></a></li>
   </ul></li>
   </ul>
 </nav>
@@ -210,35 +235,35 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">geom</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">geom | <a href="https://docs.python.org/3/builtins/functions.html#type">type</a>[geom] | <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | None</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">geom</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">geom | <a href="https://docs.python.org/3/builtins/functions.html#type">type</a>[geom] | <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | None</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Geom used to draw this layer. Accepts an instance, a class, or a string name (e.g.&nbsp;<code>"point"</code>).</p>
 </dd>
-<dt><code><span class="doc-parameter-name">stat</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">stat | <a href="https://docs.python.org/3/builtins/functions.html#type">type</a>[stat] | <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | None</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">stat</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">stat | <a href="https://docs.python.org/3/builtins/functions.html#type">type</a>[stat] | <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | None</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Stat used for the statistical transformation of data in this layer. Accepts an instance, a class, or a string name. If <code>None</code>, the geom’s default stat is used.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">mapping</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/aes.html#plotnine.aes">aes</a> | None</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">mapping</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/aes.html#plotnine.aes">aes</a> | None</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Aesthetic mappings.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">data</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/typing.html#plotnine.typing.LayerDataLike">LayerDataLike</a> | None</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">data</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/typing.html#plotnine.typing.LayerDataLike">LayerDataLike</a> | None</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Data plotted in this layer. If <code>None</code>, the data from the <a href="../reference/ggplot.html#plotnine.ggplot"><code>ggplot</code></a> object will be used.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">position</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">position | <a href="https://docs.python.org/3/builtins/functions.html#type">type</a>[position] | <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | None</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">position</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">position | <a href="https://docs.python.org/3/builtins/functions.html#type">type</a>[position] | <a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | None</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Position adjustment for geometries in this layer. Accepts an instance, a class, or a string name. If <code>None</code>, the geom’s default position is used.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">inherit_aes</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">True</span></code></dt>
+<dt><code><span class="doc-parameter-name">inherit_aes</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">True</span></code></dt>
 <dd>
 <p>If <code>True</code> inherit from the aesthetic mappings of the <a href="../reference/ggplot.html#plotnine.ggplot"><code>ggplot</code></a> object.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">show_legend</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a> | <a href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a>[<a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>, <a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a>] | None</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">show_legend</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a> | <a href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a>[<a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>, <a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a>] | None</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Whether to make up and show a legend for the mappings of this layer. If <code>None</code> then an automatic/good choice is made.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">raster</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">False</span></code></dt>
+<dt><code><span class="doc-parameter-name">raster</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">False</span></code></dt>
 <dd>
 <p>If <code>True</code>, draw onto this layer a raster (bitmap) object even if the final image format is vector.</p>
 </dd>
@@ -248,6 +273,58 @@ Keyword arguments passed to the geom constructor when <em>geom</em> is a class o
 </dd>
 </dl>
 </div>
+</section>
+<section id="attributes" class="level2 doc-attributes">
+<h2 class="doc-attributes anchored" data-anchor-id="attributes">Attributes</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="#plotnine.layer.layer.data">data</a></td>
+<td>Return the layer’s current frame</td>
+</tr>
+<tr class="even">
+<td><a href="#plotnine.layer.layer.evaluated">evaluated</a></td>
+<td>The current frame and mapping metadata for this build</td>
+</tr>
+</tbody>
+</table>
+<section id="plotnine.layer.layer.data" class="level3 title doc-object doc-attribute">
+<h3 class="title doc-object doc-attribute anchored" data-anchor-id="plotnine.layer.layer.data"><code class="doc-symbol doc-symbol-attribute"></code> <span class="doc-object-name doc-attribute-name">data</span> <span class="doc-labels"><code class="doc-label doc-label-property"></code></span></h3>
+<div class="doc-signature doc-attribute">
+<p><code><span class="doc-parameter-name">data</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">DataFrame</span></code></p>
+</div>
+<div class="doc-text">
+<p>Return the layer’s current frame</p>
+<p>This read-only property is available after layer setup.</p>
+</div>
+<section id="returns" class="level4 doc-returns">
+<h4 class="doc-returns anchored" data-anchor-id="returns">Returns</h4>
+<div class="doc-definition-items">
+<dl>
+<dt><code><span class="doc-parameter-annotation">DataFrame</span></code></dt>
+<dd>
+The eager Narwhals dataframe at the current build stage. A later operation can replace the frame.
+</dd>
+</dl>
+</div>
+</section>
+</section>
+<section id="plotnine.layer.layer.evaluated" class="level3 title doc-object doc-attribute">
+<h3 class="title doc-object doc-attribute anchored" data-anchor-id="plotnine.layer.layer.evaluated"><code class="doc-symbol doc-symbol-attribute"></code> <span class="doc-object-name doc-attribute-name">evaluated</span></h3>
+<div class="doc-signature doc-attribute">
+<p><code><span class="doc-parameter-name">evaluated</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">EvaluatedData</span></code></p>
+</div>
+<div class="doc-text">
+<p>The current frame and mapping metadata for this build</p>
+<p>Each build creates a fresh instance during layer setup.</p>
+</div>
+</section>
 </section>
 <section id="methods" class="level2 doc-methods">
 <h2 class="doc-methods anchored" data-anchor-id="methods">Methods</h2>
@@ -261,7 +338,7 @@ Keyword arguments passed to the geom constructor when <em>geom</em> is a class o
 <tbody>
 <tr class="odd">
 <td><a href="#plotnine.layer.layer.compute_aesthetics">compute_aesthetics</a></td>
-<td>Return a dataframe where the columns match the aesthetic mappings</td>
+<td>Evaluate the starting aesthetics and assign group identifiers</td>
 </tr>
 <tr class="even">
 <td><a href="#plotnine.layer.layer.compute_position">compute_position</a></td>
@@ -289,7 +366,7 @@ Keyword arguments passed to the geom constructor when <em>geom</em> is a class o
 </tr>
 <tr class="even">
 <td><a href="#plotnine.layer.layer.setup">setup</a></td>
-<td>Prepare layer for the plot building</td>
+<td>Prepare the layer for this plot build</td>
 </tr>
 <tr class="odd">
 <td><a href="#plotnine.layer.layer.setup_data">setup_data</a></td>
@@ -300,8 +377,8 @@ Keyword arguments passed to the geom constructor when <em>geom</em> is a class o
 <td>Fill unset labels from this layer’s mapping and statistic</td>
 </tr>
 <tr class="odd">
-<td><a href="#plotnine.layer.layer.use_defaults">use_defaults</a></td>
-<td>Prepare/modify data for plotting</td>
+<td><a href="#plotnine.layer.layer.use_defaults_after_scale">use_defaults_after_scale</a></td>
+<td>Apply geom defaults, <code>after_scale</code> mappings and aesthetic parameters</td>
 </tr>
 </tbody>
 </table>
@@ -311,9 +388,20 @@ Keyword arguments passed to the geom constructor when <em>geom</em> is a class o
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>compute_aesthetics(plot)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="doc-text">
-<p>Return a dataframe where the columns match the aesthetic mappings</p>
-<p>Transformations like ‘factor(cyl)’ and other expression evaluation are made in here</p>
+<p>Evaluate the starting aesthetics and assign group identifiers</p>
+<p>The statistic can inspect the original categories before position scales map them to numbers. The resulting rows are in panel order.</p>
 </div>
+<section id="parameters-1" class="level4 doc-parameters">
+<h4 class="doc-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
+<div class="doc-definition-items">
+<dl>
+<dt><code><span class="doc-parameter-name">plot</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/ggplot.html#plotnine.ggplot">ggplot</a></span></code></dt>
+<dd>
+Plot that supplies the evaluation environment and receives default scales for the non-literal aesthetics.
+</dd>
+</dl>
+</div>
+</section>
 </section>
 <section id="plotnine.layer.layer.compute_position" class="level3 title doc-object doc-method">
 <h3 class="title doc-object doc-method anchored" data-anchor-id="plotnine.layer.layer.compute_position"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">compute_position</span></h3>
@@ -342,8 +430,8 @@ Keyword arguments passed to the geom constructor when <em>geom</em> is a class o
 <div class="doc-text">
 <p>Draw geom</p>
 </div>
-<section id="parameters-1" class="level4 doc-parameters">
-<h4 class="doc-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
+<section id="parameters-2" class="level4 doc-parameters">
+<h4 class="doc-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <div class="doc-definition-items">
 <dl>
 <dt><code><span class="doc-parameter-name">layout</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Layout</span></code></dt>
@@ -384,8 +472,8 @@ Type of coordinate axes
 <div class="doc-text">
 <p>Convert panel fractions in position aesthetics to data coordinates</p>
 </div>
-<section id="parameters-2" class="level4 doc-parameters">
-<h4 class="doc-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
+<section id="parameters-3" class="level4 doc-parameters">
+<h4 class="doc-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <div class="doc-definition-items">
 <dl>
 <dt><code><span class="doc-parameter-name">layout</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Layout</span></code></dt>
@@ -403,12 +491,26 @@ Coordinate system that converts panel ranges to the unflipped, untransformed dat
 <section id="plotnine.layer.layer.setup" class="level3 title doc-object doc-method">
 <h3 class="title doc-object doc-method anchored" data-anchor-id="plotnine.layer.layer.setup"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">setup</span></h3>
 <div class="doc-signature doc-method">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>setup(plot)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>setup(plot, backend)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="doc-text">
-<p>Prepare layer for the plot building</p>
-<p>Give the layer access to the data, mapping and environment</p>
+<p>Prepare the layer for this plot build</p>
 </div>
+<section id="parameters-4" class="level4 doc-parameters">
+<h4 class="doc-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
+<div class="doc-definition-items">
+<dl>
+<dt><code><span class="doc-parameter-name">plot</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/ggplot.html#plotnine.ggplot">ggplot</a></span></code></dt>
+<dd>
+<p>Plot that supplies the default data, mapping and environment.</p>
+</dd>
+<dt><code><span class="doc-parameter-name">backend</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Implementation</span></code></dt>
+<dd>
+Dataframe library to use when the plot has no data.
+</dd>
+</dl>
+</div>
+</section>
 </section>
 <section id="plotnine.layer.layer.setup_data" class="level3 title doc-object doc-method">
 <h3 class="title doc-object doc-method anchored" data-anchor-id="plotnine.layer.layer.setup_data"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">setup_data</span></h3>
@@ -427,8 +529,8 @@ Coordinate system that converts panel ranges to the unflipped, untransformed dat
 <div class="doc-text">
 <p>Fill unset labels from this layer’s mapping and statistic</p>
 </div>
-<section id="parameters-3" class="level4 doc-parameters">
-<h4 class="doc-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
+<section id="parameters-5" class="level4 doc-parameters">
+<h4 class="doc-parameters anchored" data-anchor-id="parameters-5">Parameters</h4>
 <div class="doc-definition-items">
 <dl>
 <dt><code><span class="doc-parameter-name">labels</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">labels_view</span></code></dt>
@@ -439,25 +541,22 @@ Labels to update.
 </div>
 </section>
 </section>
-<section id="plotnine.layer.layer.use_defaults" class="level3 title doc-object doc-method">
-<h3 class="title doc-object doc-method anchored" data-anchor-id="plotnine.layer.layer.use_defaults"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">use_defaults</span></h3>
+<section id="plotnine.layer.layer.use_defaults_after_scale" class="level3 title doc-object doc-method">
+<h3 class="title doc-object doc-method anchored" data-anchor-id="plotnine.layer.layer.use_defaults_after_scale"><code class="doc-symbol doc-symbol-method"></code> <span class="doc-object-name doc-method-name">use_defaults_after_scale</span></h3>
 <div class="doc-signature doc-method">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>use_defaults(data, aes_modifiers, scales<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>use_defaults_after_scale(scales)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="doc-text">
-<p>Prepare/modify data for plotting</p>
+<p>Apply geom defaults, <code>after_scale</code> mappings and aesthetic parameters</p>
+<p>Existing columns have already passed through the scales. Only newly added, non-literal columns need a transformation.</p>
 </div>
-<section id="parameters-4" class="level4 doc-parameters">
-<h4 class="doc-parameters anchored" data-anchor-id="parameters-4">Parameters</h4>
+<section id="parameters-6" class="level4 doc-parameters">
+<h4 class="doc-parameters anchored" data-anchor-id="parameters-6">Parameters</h4>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">data</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://pandas.pydata.org/pandas-docs/stable/index.html#module-pandas">pd</a>.<a href="https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html#pandas.DataFrame">DataFrame</a></span></code></dt>
+<dt><code><span class="doc-parameter-name">scales</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">Scales</span></code></dt>
 <dd>
-<p>Data</p>
-</dd>
-<dt><code><span class="doc-parameter-name">aes_modifiers</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a>[<a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>, <a href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a>]</span></code></dt>
-<dd>
-Expression to evaluate and replace aesthetics in the data.
+Plot scales that transform values supplied in data units.
 </dd>
 </dl>
 </div>
@@ -542,6 +641,28 @@ Expression to evaluate and replace aesthetics in the data.
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var opensNewContext = (link) => {
+        var target = (link.getAttribute("target") || "").toLowerCase();
+        return target !== "" && !["_self", "_parent", "_top"].includes(target);
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -558,6 +679,15 @@ Expression to evaluate and replace aesthetics in the data.
           }
           if (!link.classList.contains('no-external-icon')) {
           }
+        }
+      }
+      // Describe every link that opens a new tab, including the navigation
+      // links the selector above leaves without an external icon. Dropdown
+      // toggles open their menu instead of following the link.
+      var allLinks = (root || window.document).querySelectorAll('a[href]:not([data-bs-toggle="dropdown"])');
+      for (var j = 0; j < allLinks.length; j++) {
+        if (opensNewContext(allLinks[j])) {
+          describeNewWindow(allLinks[j]);
         }
       }
       };

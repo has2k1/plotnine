@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.8">
+<meta name="generator" content="quarto-1.12.4">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
@@ -61,7 +61,27 @@ div.sourceCode
 @media screen {
 pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
 }
-</style>
+@media print {
+  html {
+    color-scheme: light only;
+  }
+  html, body, pre, code {
+    background-color: transparent;
+  }
+  body, a, a:visited, blockquote {
+    color: black;
+  }
+  pre, code {
+    padding: 0;
+  }
+  p, h2, h3 {
+    orphans: 3;
+    widows: 3;
+  }
+  h2, h3, h4 {
+    page-break-after: avoid;
+  }
+}</style>
 
 
 <script src="../site_libs/quarto-nav/quarto-nav.js"></script>
@@ -79,10 +99,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-807926c817c2aca72cfd9516f237a278.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-837c7d2894064223c5fe8cd064444c41.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-0439f771f67497b413e65bd00ff60224.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-4d11eaf20fb70e1cb00daf1b3a1cec79.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -122,7 +142,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">plotnine 999.post1+g2431ef4d4</span>
+    <span class="navbar-title">plotnine 999.post1+g341208129</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -158,7 +178,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#plotnine.stat_smooth" id="toc-plotnine.stat_smooth" class="nav-link active" data-scroll-target="#plotnine.stat_smooth"><code class="doc-symbol doc-symbol-class"></code> <span class="doc-object-name doc-class-name">plotnine.stat_smooth</span></a></li>
+  <li><a href="#plotnine.stat_smooth" id="toc-plotnine.stat_smooth" class="nav-link active" aria-current="location" data-scroll-target="#plotnine.stat_smooth"><code class="doc-symbol doc-symbol-class"></code> <span class="doc-object-name doc-class-name">plotnine.stat_smooth</span></a></li>
   <li><a href="#parameters" id="toc-parameters" class="nav-link" data-scroll-target="#parameters">Parameters</a></li>
   <li><a href="#see-also" id="toc-see-also" class="nav-link" data-scroll-target="#see-also">See Also</a></li>
   <li><a href="#notes" id="toc-notes" class="nav-link" data-scroll-target="#notes">Notes</a></li>
@@ -177,7 +197,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 </header>
 <div class="doc-text">
-<p>Calculate a smoothed conditional mean</p>
+<p>A smoothed conditional mean</p>
 <div class="doc-signature doc-class doc-usage">
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>stat_smooth(</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    mapping<span class="op">=</span><span class="va">None</span>,</span>
@@ -202,7 +222,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 class="doc-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <div class="doc-definition-items">
 <dl>
-<dt><code><span class="doc-parameter-name">mapping</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/aes.html#plotnine.aes">aes</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">mapping</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="../reference/aes.html#plotnine.aes">aes</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>Aesthetic mappings created with <a href="../reference/aes.html#plotnine.aes">aes</a>. If specified and <code class="sourceCode python py">inherit_aes<span class="op">=</span><span class="va">True</span></code>, it is combined with the default mapping for the plot. You must supply mapping if there is no plot mapping.</p>
 <table class="caption-top table">
@@ -234,26 +254,26 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">"ymax"</span>  <span class="co"># Upper confidence limit</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Calculated aesthetics are accessed using the <code>after_stat</code> function. e.g.&nbsp;<code class="sourceCode python py">after_stat(<span class="st">'se'</span>)</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">data</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html#pandas.DataFrame">DataFrame</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">data</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">DataFrame</span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">None</span></code></dt>
 <dd>
 <p>The data to be displayed in this layer. If <code class="sourceCode python py"><span class="va">None</span></code>, the data from from the <code class="sourceCode python py">ggplot()</code> call is used. If specified, it overrides the data from the <code class="sourceCode python py">ggplot()</code> call.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">geom</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | <a href="../reference/geom.html#plotnine.geoms.geom.geom">geom</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default"><span class="st">"smooth"</span></span></code></dt>
+<dt><code><span class="doc-parameter-name">geom</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | <a href="../reference/geom.html#plotnine.geoms.geom.geom">geom</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default"><span class="st">"smooth"</span></span></code></dt>
 <dd>
 <p>The statistical transformation to use on the data for this layer. If it is a string, it must be the registered and known to Plotnine.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">position</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | <a href="../reference/position.html#plotnine.positions.position.position">position</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default"><span class="st">"identity"</span></span></code></dt>
+<dt><code><span class="doc-parameter-name">position</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | <a href="../reference/position.html#plotnine.positions.position.position">position</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default"><span class="st">"identity"</span></span></code></dt>
 <dd>
 <p>Position adjustment. If it is a string, it must be registered and known to Plotnine.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">na_rm</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">False</span></code></dt>
+<dt><code><span class="doc-parameter-name">na_rm</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep"> = </span> <span class="doc-parameter-default">False</span></code></dt>
 <dd>
 <p>If <code class="sourceCode python py"><span class="va">False</span></code>, removes missing values with a warning. If <code class="sourceCode python py"><span class="va">True</span></code> silently removes missing values.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">method</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a> | <a href="https://docs.python.org/3/builtins/functions.html#callable">callable</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default"><span class="st">"auto"</span></span></code></dt>
+<dt><code><span class="doc-parameter-name">method</span></code></dt>
 <dd>
-<p>The available methods are:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">"auto"</span>       <span class="co"># Use loess if (n&lt;1000), glm otherwise</span></span>
+<p>Choose a smoothing method or supply a function. The default is <code>"auto"</code>.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">"auto"</span>       <span class="co"># Choose one method for the whole layer</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">"lm"</span>, <span class="st">"ols"</span>  <span class="co"># Linear Model</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co">"wls"</span>        <span class="co"># Weighted Linear Model</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co">"rlm"</span>        <span class="co"># Robust Linear Model</span></span>
@@ -263,76 +283,54 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co">"loess"</span>      <span class="co"># Locally Weighted Regression</span></span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">"mavg"</span>       <span class="co"># Moving Average</span></span>
 <span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="co">"gpr"</span>        <span class="co"># Gaussian Process Regressor</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>If a <code>callable</code> is passed, it must have the signature:</p>
+<p>With <code>method="auto"</code>, plotnine uses a Gaussian GLM if the largest group in any panel has at least 2,000 finite pairs of <code>x</code> and <code>y</code> values. For smaller groups it uses LOESS if scikit-misc is installed, then LOWESS if statsmodels and pandas are installed. If neither smoother is available, it uses a Gaussian GLM. LOWESS does not provide a confidence band. Changing <code>se</code> does not change the method.</p>
+<p>A custom smoother receives the plot data in its native dataframe library, the values of <code>x</code> at which to predict and the stat parameters. Return a new dataframe with <code>x</code> and the predicted <code>y</code>. To draw a confidence band, include <code>ymin</code> and <code>ymax</code>. This example uses pandas data and statsmodels.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> my_smoother(data, xseq, params):</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># * data - has the x and y values for the model</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># * xseq - x values to be predicted</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="co"># * params - stat parameters</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">#</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># It must return a new dataframe. Below is the</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># template used internally by Plotnine</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Input data into the model</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    x, y <span class="op">=</span> data[<span class="st">"x"</span>], data[<span class="st">"y"</span>]</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Create and fit a model</span></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> Model(x, y)</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    results <span class="op">=</span> Model.fit()</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Create output data by getting predictions on</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the xseq values</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> pd.DataFrame({</span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>        <span class="st">"x"</span>: xseq,</span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>        <span class="st">"y"</span>: results.predict(xseq)})</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Compute confidence intervals, this depends on</span></span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the model. However, given standard errors and the</span></span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    <span class="co"># degrees of freedom we can compute the confidence</span></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="co"># intervals using the t-distribution.</span></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    <span class="co">#</span></span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>    <span class="co"># For an alternative, implement confidence intervals by</span></span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>    <span class="co"># the bootstrap method</span></span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> params[<span class="st">"se"</span>]:</span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> plotnine.utils.smoothers <span class="im">import</span> tdist_ci</span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>        y <span class="op">=</span> data[<span class="st">"y"</span>]            <span class="co"># The predicted value</span></span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>        df <span class="op">=</span> <span class="dv">123</span>                 <span class="co"># Degrees of freedom</span></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>        stderr <span class="op">=</span> results.stderr  <span class="co"># Standard error</span></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>        level <span class="op">=</span> params[<span class="st">"level"</span>]  <span class="co"># The parameter value</span></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>        low, high <span class="op">=</span> tdist_ci(y, df, stderr, level)</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>        data[<span class="st">"se"</span>] <span class="op">=</span> stderr</span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>        data[<span class="st">"ymin"</span>] <span class="op">=</span> low</span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>        data[<span class="st">"ymax"</span>] <span class="op">=</span> high</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> data</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>For <em>loess</em> smoothing you must install the <code>scikit-misc</code> package. You can install it using with <code>pip install scikit-misc</code> or <code>pip install plotnine[all]</code>.</p>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> statsmodels.formula.api <span class="im">as</span> smf</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    model <span class="op">=</span> smf.ols(<span class="st">"y ~ x"</span>, data<span class="op">=</span>data).fit()</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    result <span class="op">=</span> pd.DataFrame({<span class="st">"x"</span>: xseq})</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    prediction <span class="op">=</span> model.get_prediction(result)</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    result[<span class="st">"y"</span>] <span class="op">=</span> prediction.predicted_mean</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> params[<span class="st">"se"</span>]:</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        alpha <span class="op">=</span> <span class="dv">1</span> <span class="op">-</span> params[<span class="st">"level"</span>]</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>        result[<span class="st">"se"</span>] <span class="op">=</span> prediction.se_mean</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>        result[<span class="st">"ymin"</span>], result[<span class="st">"ymax"</span>] <span class="op">=</span> prediction.conf_int(</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>            alpha<span class="op">=</span>alpha</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        ).T</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Install <code>scikit-misc</code> or <code>plotnine[all]</code> to use LOESS.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">formula</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation">formula_like</span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">None</span></code></dt>
+<dt><code><span class="doc-parameter-name">formula</span></code></dt>
 <dd>
-<p>An object that can be used to construct a patsy design matrix. This is usually a string. You can only use a formula if <code>method</code> is one of <em>lm</em>, <em>ols</em>, <em>wls</em>, <em>glm</em>, <em>rlm</em> or <em>gls</em>, and in the <a href="https://patsy.readthedocs.io/en/stable/formulas.html">formula</a> you may refer to the <code>x</code> and <code>y</code> aesthetic variables.</p>
+<p>A <a href="https://patsy.readthedocs.io/en/stable/formulas.html">Patsy formula</a> can refer to the <code>x</code> and <code>y</code> aesthetics. Use a formula with <code>"lm"</code>, <code>"ols"</code>, <code>"wls"</code>, <code>"glm"</code>, <code>"rlm"</code> or <code>"gls"</code>. The default is <code>None</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">se</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">True</span></code></dt>
+<dt><code><span class="doc-parameter-name">se</span></code></dt>
 <dd>
-<p>If <code class="sourceCode python py"><span class="va">True</span></code> draw confidence interval around the smooth line.</p>
+<p>Draw a confidence band when the method supports it. The default is <code>True</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">n</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#int">int</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">80</span></code></dt>
+<dt><code><span class="doc-parameter-name">n</span></code></dt>
 <dd>
-<p>Number of points to evaluate the smoother at. Some smoothers like <em>mavg</em> do not support this.</p>
+<p>Number of points at which to evaluate the smoother. The default is <code>80</code>. Some methods, including <code>"mavg"</code>, ignore this setting.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">fullrange</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">False</span></code></dt>
+<dt><code><span class="doc-parameter-name">fullrange</span></code></dt>
 <dd>
-<p>If <code class="sourceCode python py"><span class="va">True</span></code> the fit will span the full range of the plot.</p>
+<p>Set to <code>True</code> to extend the fit across the full range of the plot. The default is <code>False</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">level</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">0.95</span></code></dt>
+<dt><code><span class="doc-parameter-name">level</span></code></dt>
 <dd>
-<p>Level of confidence to use if <code class="sourceCode python py">se<span class="op">=</span><span class="va">True</span></code>.</p>
+<p>Confidence level for the band when <code>se=True</code>. The default is <code>0.95</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">span</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/functions.html#float">float</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">2/3.</span></code></dt>
+<dt><code><span class="doc-parameter-name">span</span></code></dt>
 <dd>
-<p>Controls the amount of smoothing for the <em>loess</em> smoother. Larger number means more smoothing. It should be in the <code>(0, 1)</code> range.</p>
+<p>Fraction of observations used for each local fit in LOESS and LOWESS. Choose a value between 0 and 1. Larger values give a smoother curve. The default is <code>0.75</code>.</p>
 </dd>
-<dt><code><span class="doc-parameter-name">method_args</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/builtins/stdtypes.html#dict">dict</a></span> <span class="doc-parameter-default-sep">=</span> <span class="doc-parameter-default">{}</span></code></dt>
+<dt><code><span class="doc-parameter-name">method_args</span></code></dt>
 <dd>
-<p>Additional arguments passed on to the modelling method.</p>
+<p>Additional arguments for the modelling method. The default is <code>{}</code>.</p>
 </dd>
 <dt><code><span class="doc-parameter-name">**kwargs</span> <span class="doc-parameter-annotation-sep">:</span> <span class="doc-parameter-annotation"><a href="https://docs.python.org/3/library/typing.html#typing.Any">Any</a></span></code></dt>
 <dd>
@@ -468,6 +466,28 @@ Aesthetics or parameters used by the <code>geom</code>.
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
         var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var opensNewContext = (link) => {
+        var target = (link.getAttribute("target") || "").toLowerCase();
+        return target !== "" && !["_self", "_parent", "_top"].includes(target);
+      }
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }
@@ -484,6 +504,15 @@ Aesthetics or parameters used by the <code>geom</code>.
           }
           if (!link.classList.contains('no-external-icon')) {
           }
+        }
+      }
+      // Describe every link that opens a new tab, including the navigation
+      // links the selector above leaves without an external icon. Dropdown
+      // toggles open their menu instead of following the link.
+      var allLinks = (root || window.document).querySelectorAll('a[href]:not([data-bs-toggle="dropdown"])');
+      for (var j = 0; j < allLinks.length; j++) {
+        if (opensNewContext(allLinks[j])) {
+          describeNewWindow(allLinks[j]);
         }
       }
       };
