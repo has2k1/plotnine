@@ -43,9 +43,9 @@ class geom_rect(geom):
     :   A pattern of strokes drawn over the fill, built from the characters
         `-`, `+`, `|`, `/`, `\`, `x`, `X`, `o`, `O`, `.` and `*`. Repeating
         a character makes that pattern denser, and characters can be
-        combined, e.g. `'//'`, `'xx'`, `'.o'`. The strokes take the colour of
-        the `color` aesthetic, matplotlib's convention for a hatch, and are
-        black when `color` is not set.
+        combined, e.g. `'//'`, `'xx'`, `'.o'`. The strokes use the `color`
+        and `alpha` aesthetics. An unset colour defaults to Matplotlib's
+        `patch.edgecolor`. Set `color="none"` to hide the strokes.
 
         A legend key is much smaller than the shapes it stands for, so the
         pattern is repeated in the key until it reads at that size. Expect a

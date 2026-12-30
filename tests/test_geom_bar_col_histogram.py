@@ -1,3 +1,6 @@
+from io import StringIO
+from xml.etree import ElementTree
+
 import narwhals as nw
 import numpy as np
 import pytest
@@ -7,6 +10,7 @@ from matplotlib.collections import PolyCollection
 from plotnine import (
     aes,
     after_stat,
+    coord_polar,
     geom_bar,
     geom_col,
     geom_histogram,
@@ -14,6 +18,7 @@ from plotnine import (
     ggplot,
     scale_hatch_identity,
     scale_x_sqrt,
+    theme_void,
 )
 from plotnine.exceptions import PlotnineError
 from plotnine.stats.binning import freedman_diaconis_bins
@@ -76,6 +81,30 @@ def test_col_hatch_overlap() -> None:
     )
     assert np.all(pixels[y1:y2, x1:x2] == 255)
     assert np.any(pixels[y3:y4, x1:x2] < 128)
+
+
+@pytest.mark.parametrize("polar", [False, True])
+def test_col_hatch_strokes(polar: bool) -> None:
+    df = DataFrame({"x": [1], "y": [2], "g": ["a"]})
+    p = ggplot(df, aes("x", "y", hatch="g")) + theme_void()
+    if polar:
+        p += coord_polar()
+
+    for color in ("none", "red"):
+        fig = (p + geom_col(color=color, alpha=0.2)).draw()
+        svg = StringIO()
+        fig.savefig(svg, format="svg")
+        paths = ElementTree.fromstring(svg.getvalue()).findall(
+            ".//{*}pattern/{*}path"
+        )
+        if color == "none":
+            assert not paths
+        else:
+            # The small key has denser strokes than the panel.
+            assert len(paths) == 2
+            for path in paths:
+                assert "stroke: #ff0000" in path.attrib["style"]
+                assert "stroke-opacity: 0.2" in path.attrib["style"]
 
 
 def test_col_hatch_continuous_raises() -> None:

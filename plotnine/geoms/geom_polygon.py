@@ -198,31 +198,56 @@ class geom_polygon(geom):
         if facecolor is None:
             facecolor = "none"
 
-        # matplotlib tiles the hatch at a fixed physical size, so a key already
-        # shows more strokes the bigger it is. Repeat the pattern only while
-        # the key is too small to show it; a key of HATCH_KEY_SIZE or more
-        # shows the pattern at the same density as the panel.
-        hatch = data.get("hatch")
-        if isinstance(hatch, str) and hatch:
-            size = max(min(da.width, da.height), 1)
-            reps = max(1, round(HATCH_KEY_SIZE / size))
-            hatch = "".join(c * reps for c in hatch)
-        else:
-            hatch = None
-
         rect = Rectangle(
-            (0 + linewidth / 2, 0 + linewidth / 2),
+            (linewidth / 2, linewidth / 2),
             width=da.width - linewidth,
             height=da.height - linewidth,
             linewidth=linewidth,
             linestyle=data["linetype"],
             facecolor=facecolor,
             edgecolor=data["color"],
-            hatch=hatch,
             capstyle="projecting",
         )
         da.add_artist(rect)
+
+        hatch = data.get("hatch")
+        if not isinstance(hatch, str) or not hatch:
+            return da
+        stroke = _hatch_colour(data["color"], data["alpha"])
+        if stroke is None:
+            return da
+
+        # Repeat the pattern so it remains visible in small keys.
+        size = max(min(da.width, da.height), 1)
+        reps = max(1, round(HATCH_KEY_SIZE / size))
+        # Keep the outline opaque when the hatch is translucent.
+        da.add_artist(
+            Rectangle(
+                rect.get_xy(),
+                rect.get_width(),
+                rect.get_height(),
+                facecolor="none",
+                edgecolor=stroke,
+                linewidth=0,
+                hatch="".join(c * reps for c in hatch),
+            )
+        )
         return da
+
+
+def _hatch_colour(
+    color: Any, alpha: float
+) -> tuple[float, float, float, float] | None:
+    """
+    Resolve the stroke colour, omitting fully transparent hatches
+    """
+    import matplotlib.colors as mcolors
+    from matplotlib import rcParams
+
+    if frame.is_missing_scalar(color):
+        color = rcParams["patch.edgecolor"]
+    rgba = mcolors.to_rgba(to_rgba(color, alpha))
+    return rgba if rgba[3] else None
 
 
 def _draw_polygons(
@@ -241,8 +266,6 @@ def _draw_polygons(
     """
     Draw polygons in data order so later fills cover earlier hatches
     """
-    import matplotlib as mpl
-
     edgecolor = (
         ["none" if frame.is_missing_scalar(c) else c for c in color]
         if color is not None
@@ -284,19 +307,22 @@ def _draw_polygons(
                 r"Valid characters are '-+|/\xXoO.*'."
             )
 
+        stroke = _hatch_colour(
+            color[i] if color is not None else None, alpha[i]
+        )
+        if stroke is None:
+            continue
+
         # Matplotlib allows one hatch pattern per collection. Draw each
         # hatch as a transparent, borderless overlay immediately after
         # its fill so later polygons can cover it.
         draw_fills(start, i + 1)
         start = i + 1
-        stroke = color[i] if color is not None else None
-        if frame.is_missing_scalar(stroke):
-            stroke = mpl.rcParams["patch.edgecolor"]
         ax.add_collection(
             cls(
                 [polygons[i]],
                 facecolors="none",
-                edgecolors=[to_rgba(stroke, alpha[i])],
+                edgecolors=[stroke],
                 linewidths=0,
                 hatch=pattern,
                 zorder=params["zorder"],
