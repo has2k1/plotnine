@@ -61,10 +61,8 @@ class scale_hatch_continuous(scale_continuous):
 
     Notes
     -----
-    A continuous variable cannot be mapped to hatch. `Scales.add_defaults`
-    swallows this error and leaves the column unscaled, so the message a
-    user sees comes from the geom, not from here -- the same as
-    `scale_linetype_continuous`.
+    The `hatch` aesthetic requires discrete values. If you map a continuous
+    variable to `hatch`, drawing the plot raises `PlotnineError`.
     """
 
     def __init__(self) -> None:
