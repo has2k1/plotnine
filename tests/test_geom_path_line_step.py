@@ -12,6 +12,7 @@ from plotnine import (
     geom_point,
     geom_step,
     ggplot,
+    scale_color_identity,
     stat_ecdf,
 )
 from plotnine.exceptions import PlotnineWarning
@@ -77,6 +78,32 @@ def test_step():
     )
 
     assert p == "step"
+
+
+@pytest.mark.parametrize(
+    ("direction", "colors"),
+    [
+        ("hv", ["red", "red", "blue", "blue"]),
+        ("vh", ["red", "red", "blue", "blue"]),
+        ("mid", ["red", "red", "blue", "blue", "green"]),
+    ],
+)
+def test_step_varying_color(direction, colors):
+    from matplotlib.colors import to_rgba_array
+
+    data = pd.DataFrame(
+        {"x": [3, 1, 2], "y": [1, 0, 2], "color": ["green", "red", "blue"]}
+    )
+    p = (
+        ggplot(data, aes("x", "y", color="color", group=1))
+        + geom_step(direction=direction)
+        + scale_color_identity()
+    )
+    ax = p.draw().axes[0]
+    assert len(ax.collections) == 1
+    np.testing.assert_allclose(
+        ax.collections[0].get_edgecolors(), to_rgba_array(colors)
+    )
 
 
 def test_step_mid():
