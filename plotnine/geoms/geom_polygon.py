@@ -14,7 +14,7 @@ from .geom import geom
 from .geom_path import geom_path
 
 if typing.TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Iterator, Sequence
     from typing import Any
 
     import numpy.typing as npt
@@ -28,6 +28,8 @@ if typing.TYPE_CHECKING:
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
     from plotnine.layer import layer
+
+    _RGBA = tuple[float, float, float, float]
 
 
 # key side (pt) at which a one-character pattern reads as a pattern on its own
@@ -251,9 +253,7 @@ def _has_hatch(data: DataFrame) -> bool:
     return not frame.is_missing(patterns).all()
 
 
-def _hatch_colour(
-    color: Any, alpha: float
-) -> tuple[float, float, float, float] | None:
+def _hatch_colour(color: Any, alpha: float) -> _RGBA | None:
     """
     Resolve the stroke colour, omitting fully transparent hatches
     """
@@ -268,7 +268,7 @@ def _hatch_colour(
 
 def _set_hatch_colour(
     overlay: Patch | PathCollection | PolyCollection,
-    colour: tuple[float, float, float, float],
+    colour: _RGBA,
 ) -> None:
     """
     Keep the resolved stroke colour independent of Matplotlib's hatch defaults
@@ -279,38 +279,12 @@ def _set_hatch_colour(
         overlay.set_hatchcolor(colour)
 
 
-def _draw_polygons(
-    ax: Axes,
-    polygons: Sequence[Any],
-    params: dict[str, Any],
-    cls: type[PathCollection | PolyCollection],
-    *,
-    facecolor: Sequence[Any],
-    edgecolor: Sequence[Any] | None,
-    linestyle: Sequence[Any],
-    linewidth: Sequence[float] | npt.NDArray[Any],
+def _visible_hatches(
     hatches: Iterable[tuple[Any, Any, float]],
-) -> None:
+) -> Iterator[tuple[int, str, _RGBA]]:
     """
-    Draw polygons in data order so later fills cover earlier hatches
+    Yield each visible hatch with its original polygon index and stroke colour
     """
-
-    def draw_fills(start: int, stop: int) -> None:
-        ax.add_collection(
-            cls(
-                polygons[start:stop],
-                facecolors=facecolor[start:stop],
-                edgecolors=edgecolor[start:stop]
-                if edgecolor is not None
-                else "none",
-                linestyles=linestyle[start:stop],
-                linewidths=linewidth[start:stop],
-                zorder=params["zorder"],
-                rasterized=params["raster"],
-            )
-        )
-
-    start = 0
     for i, (pattern, color, alpha) in enumerate(hatches):
         if frame.is_missing_scalar(pattern):
             continue
@@ -331,14 +305,42 @@ def _draw_polygons(
             )
 
         stroke = _hatch_colour(color, alpha)
-        if stroke is None:
-            continue
+        if stroke is not None:
+            yield i, pattern, stroke
 
-        # Matplotlib allows one hatch pattern per collection. Draw each
-        # hatch as a transparent, borderless overlay immediately after
-        # its fill so later polygons can cover it.
-        draw_fills(start, i + 1)
-        start = i + 1
+
+def _draw_polygons(
+    ax: Axes,
+    polygons: Sequence[Any],
+    params: dict[str, Any],
+    cls: type[PathCollection | PolyCollection],
+    *,
+    facecolor: Sequence[Any],
+    edgecolor: Sequence[Any] | None,
+    linestyle: Sequence[Any],
+    linewidth: Sequence[float] | npt.NDArray[Any],
+    hatches: Iterable[tuple[Any, Any, float]],
+) -> None:
+    """
+    Draw polygons in data order so later fills cover earlier hatches
+    """
+
+    def draw_faces_and_edges(rows: slice) -> None:
+        ax.add_collection(
+            cls(
+                polygons[rows],
+                facecolors=facecolor[rows],
+                edgecolors=edgecolor[rows]
+                if edgecolor is not None
+                else "none",
+                linestyles=linestyle[rows],
+                linewidths=linewidth[rows],
+                zorder=params["zorder"],
+                rasterized=params["raster"],
+            )
+        )
+
+    def draw_hatch(i: int, pattern: str, stroke: _RGBA) -> None:
         overlay = cls(
             [polygons[i]],
             facecolors="none",
@@ -350,10 +352,15 @@ def _draw_polygons(
         _set_hatch_colour(overlay, stroke)
         ax.add_collection(overlay)
 
-    # The loop draws fills only up to the last visible hatch.
-    # If no hatch is visible, all polygons still need drawing.
-    if start < len(polygons):
-        draw_fills(start, len(polygons))
+    # Matplotlib allows only one hatch pattern per collection.
+    first_undrawn = 0
+    for i, pattern, stroke in _visible_hatches(hatches):
+        draw_faces_and_edges(slice(first_undrawn, i + 1))
+        draw_hatch(i, pattern, stroke)
+        first_undrawn = i + 1
+
+    if first_undrawn < len(polygons):
+        draw_faces_and_edges(slice(first_undrawn, None))
 
 
 def compound_path(rings: list[npt.NDArray[Any]]) -> Path:

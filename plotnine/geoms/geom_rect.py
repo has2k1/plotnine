@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import typing
-from itertools import repeat
 
 import narwhals as nw
 import numpy as np
@@ -131,15 +130,18 @@ def fill_rects(
     )
     verts = [[(l, b), (l, t), (r, t), (r, b)] for (l, r, b, t) in limits]
     alpha = data["alpha"].to_list()
-    missing = frame.numpy_missing_mask(data["color"])
-    color = None if missing.all() else data["color"].to_list()
-    edgecolor = color
-    if color is not None and missing.any():
-        edgecolor = ["none" if na else c for c, na in zip(color, missing)]
+    colour = data["color"]
+    missing = frame.numpy_missing_mask(colour)
+    if missing.all():
+        edgecolor = None
+    elif missing.any():
+        edgecolor = ["none" if na else c for c, na in zip(colour, missing)]
+    else:
+        edgecolor = colour.to_list()
 
     hatches = ()
     if _has_hatch(data):
-        hatches = zip(data["hatch"], color or repeat(None), alpha)
+        hatches = zip(data["hatch"], colour, alpha)
 
     _draw_polygons(
         ax,
