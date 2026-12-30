@@ -4,10 +4,13 @@ Tests for `plot_layout(guides=...)` and cross-plot guide collection
 
 from plotnine import (
     aes,
+    geom_col,
     geom_line,
     geom_point,
     geom_tile,
+    ggplot,
     theme,
+    theme_matplotlib,
 )
 from plotnine._utils.yippie import geom as g
 from plotnine._utils.yippie import plot
@@ -66,6 +69,28 @@ def test_collect_glyph_union():
     )
     p = (p1 | p2) + plot_layout(guides="collect")
     assert p == "collect_glyph_union"
+
+
+def test_collected_hatches_keep_source_colours() -> None:
+    from cycler import cycler
+    from matplotlib.colors import to_hex
+    from matplotlib.patches import Rectangle
+
+    from plotnine._mpl import MPL_LT_311
+
+    df = DataFrame({"x": [1], "y": [1], "g": ["a"]})
+    p = ggplot(df, aes("x", "y", hatch="g")) + geom_col()
+    red = p + theme_matplotlib(rc={"patch.edgecolor": "red"})
+    blue = p + theme_matplotlib(
+        rc={"patch.edgecolor": "C0", "axes.prop_cycle": cycler(color=["blue"])}
+    )
+    fig = ((red | blue) + plot_layout(guides="collect")).draw()
+    keys = [r for r in fig.findobj(Rectangle) if r.get_hatch()]
+    colours = {
+        to_hex(r.get_edgecolor() if MPL_LT_311 else r.get_hatchcolor())
+        for r in keys
+    }
+    assert colours == {"#ff0000", "#0000ff"}
 
 
 def test_keep_blocks_outer_collect():

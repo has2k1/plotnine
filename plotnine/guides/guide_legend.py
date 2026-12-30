@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass, field
 from functools import cached_property
 from itertools import islice
@@ -268,6 +268,8 @@ class guide_legend(guide):
         self, elements: GuideElementsLegend
     ) -> list[ColoredDrawingArea]:
         """Draw each merged geom layer in every legend key"""
+        from matplotlib import rc_context
+
         from .._mpl.offsetbox import ColoredDrawingArea
 
         drawings: list[ColoredDrawingArea] = []
@@ -281,7 +283,11 @@ class guide_legend(guide):
             for params in self._layer_parameters:
                 with suppress(IndexError):
                     key_data = frame.row_dict(params.data, i)
-                    params.geom.draw_legend(key_data, da, params.layer)
+                    rc = params.geom.params.get("hatch_rc")
+                    hatch = key_data.get("hatch")
+                    use_rc = rc and isinstance(hatch, str) and hatch
+                    with rc_context(rc) if use_rc else nullcontext():
+                        params.geom.draw_legend(key_data, da, params.layer)
             drawings.append(da)
 
         self.theme.targets.legend_key = drawings
