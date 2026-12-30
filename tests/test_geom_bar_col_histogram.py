@@ -1,4 +1,5 @@
-from io import StringIO
+import re
+from io import BytesIO, StringIO
 from xml.etree import ElementTree
 
 import matplotlib as mpl
@@ -90,7 +91,7 @@ def test_col_hatch_strokes(polar: bool) -> None:
     df = DataFrame({"x": [1, 2], "y": [2, 3], "g": ["a", "b"]})
     p = (
         ggplot(df, aes("x", "y", hatch="g"))
-        + scale_hatch_manual(values=["//", "//"])
+        + scale_hatch_manual(values=["//", "*"])
         + theme_void()
     )
     if polar:
@@ -103,21 +104,49 @@ def test_col_hatch_strokes(polar: bool) -> None:
     )
     hidden = p + geom_col(color="none")
 
-    def strokes(plot: ggplot) -> list[str]:
+    def export(plot: ggplot) -> ElementTree.Element:
         svg = StringIO()
         with mpl.rc_context({"hatch.color": "lime"}):
             plot.draw().savefig(svg, format="svg")
-        paths = ElementTree.fromstring(svg.getvalue()).findall(
-            ".//{*}pattern/{*}path"
-        )
-        return [path.attrib["style"] for path in paths]
+        return ElementTree.fromstring(svg.getvalue())
 
-    assert not strokes(hidden)
-    styles = strokes(visible)
+    assert not export(hidden).findall(".//{*}pattern")
+    svg = export(visible)
+    patterns = [
+        path.attrib["style"] for path in svg.findall(".//{*}pattern/{*}path")
+    ]
     # Each colour appears in the panel and in its denser legend key.
     for colour in ("#ff0000", "#0000ff"):
-        assert sum(f"stroke: {colour}" in style for style in styles) == 2
-    assert all("stroke-opacity: 0.2" in style for style in styles)
+        assert sum(f"stroke: {colour}" in style for style in patterns) == 2
+
+    # Apply opacity once to the entire pattern, including star interiors.
+    assert all("opacity" not in style for style in patterns)
+    styles = (path.get("style", "") for path in svg.iter())
+    overlays = [style for style in styles if "fill: url(" in style]
+    assert len(overlays) == 4
+    assert all("opacity: 0.2" in style.split("; ") for style in overlays)
+
+
+def test_col_hatch_pdf_opacity() -> None:
+    df = DataFrame({"x": [1], "y": [1], "g": ["a"]})
+    p = (
+        ggplot(df, aes("x", "y", hatch="g"))
+        + geom_col(fill="white", alpha=0.2, color="red")
+        + scale_hatch_manual(values=["//"])
+        + theme_void()
+    )
+    pdf = BytesIO()
+    with mpl.rc_context({"pdf.compression": 0}):
+        p.draw().savefig(pdf, format="pdf")
+
+    # Both pattern fills need the translucent graphics state. The bar
+    # and key outlines retain their own opaque stroke.
+    content = pdf.getvalue()
+    states = re.findall(rb"(/\w+) gs [^/]*?/Pattern cs", content)
+    assert len(states) == 2
+    for state in states:
+        assert state + b" << /Type /ExtGState /CA 0.2 /ca 0.2 >>" in content
+    assert b"/CA 1 /ca 0.2" in content
 
 
 def test_col_hatch_continuous_raises() -> None:

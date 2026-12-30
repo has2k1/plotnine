@@ -6,7 +6,7 @@ import narwhals as nw
 import numpy as np
 
 from .. import _frame as frame
-from .._mpl import MPL_LT_311
+from .._mpl.hatch import set_hatch_colour
 from .._utils import SIZE_FACTOR, to_rgba
 from ..doctools import document
 from ..exceptions import PlotnineError
@@ -21,7 +21,6 @@ if typing.TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.collections import PathCollection, PolyCollection
     from matplotlib.offsetbox import DrawingArea
-    from matplotlib.patches import Patch
     from matplotlib.path import Path
 
     from plotnine._frame import DataFrame
@@ -234,7 +233,7 @@ class geom_polygon(geom):
             linewidth=0,
             hatch="".join(c * reps for c in hatch),
         )
-        _set_hatch_colour(overlay, stroke)
+        set_hatch_colour(overlay, stroke)
         da.add_artist(overlay)
         return da
 
@@ -264,19 +263,6 @@ def _hatch_colour(color: Any, alpha: float) -> _RGBA | None:
         color = rcParams["patch.edgecolor"]
     rgba = mcolors.to_rgba(to_rgba(color, alpha))
     return rgba if rgba[3] else None
-
-
-def _set_hatch_colour(
-    overlay: Patch | PathCollection | PolyCollection,
-    colour: _RGBA,
-) -> None:
-    """
-    Keep the resolved stroke colour independent of Matplotlib's hatch defaults
-    """
-    if MPL_LT_311:
-        overlay.set_edgecolor(colour)
-    else:
-        overlay.set_hatchcolor(colour)
 
 
 def _visible_hatches(
@@ -349,7 +335,7 @@ def _draw_polygons(
             zorder=params["zorder"],
             rasterized=params["raster"],
         )
-        _set_hatch_colour(overlay, stroke)
+        set_hatch_colour(overlay, stroke)
         ax.add_collection(overlay)
 
     # Matplotlib allows only one hatch pattern per collection.
