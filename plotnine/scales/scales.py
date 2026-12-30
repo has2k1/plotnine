@@ -17,7 +17,7 @@ from ..mapping._eval_environment import Categorical
 from ..mapping.aes import aes_to_scale
 from ..mapping.evaluation import as_evaluated
 from .scale import scale, scale_values
-from .scale_hatch import _ContinuousHatchError
+from .scale_hatch import _CONTINUOUS_HATCH_ERROR
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -312,23 +312,27 @@ class Scales(list[scale]):
         evaluated = as_evaluated(data)
         columns = set(evaluated.frame.columns)
         for ae in aesthetics:
-            if ae in evaluated.asis or self.get_scales(ae):
+            if ae in evaluated.asis:
                 continue
             col = aesthetics[ae] if isinstance(aesthetics, Mapping) else ae
             if col not in columns:
                 col = ae
             if col not in columns:
                 continue
-            scale_var = aes_to_scale(ae)
 
-            if self.get_scales(scale_var):
+            # A stat can drop a varying hatch before the scale trains.
+            if ae == "hatch" and scale_type(evaluated.column(col)) not in (
+                "discrete",
+                "ordinal",
+            ):
+                raise PlotnineError(_CONTINUOUS_HATCH_ERROR)
+
+            scale_var = aes_to_scale(ae)
+            if self.get_scales(ae) or self.get_scales(scale_var):
                 continue
 
             try:
                 sc = make_scale(scale_var, evaluated.column(col))
-            except _ContinuousHatchError:
-                # A stat can drop a varying hatch before the geom sees it.
-                raise
             except PlotnineError:
                 # Skip aesthetics with no scales (e.g. group, order, etc)
                 continue

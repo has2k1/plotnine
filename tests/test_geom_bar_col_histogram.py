@@ -199,9 +199,15 @@ def test_col_hatch_pdf_opacity() -> None:
     assert b"/CA 1 /ca 0.2" in content
 
 
-def test_bar_hatch_continuous_raises() -> None:
-    df = DataFrame({"x": [1, 1], "g": [1, 2]})
-    p = ggplot(df) + geom_bar(aes(x="x", hatch="g"))
+@pytest.mark.parametrize("scale", ["default", "manual", "inferred"])
+def test_bar_hatch_continuous_raises(scale: str) -> None:
+    df = DataFrame({"x": [1, 1], "g": [1, 2], "h": ["a", "b"]})
+    p = ggplot(df, aes(x="x"))
+    if scale == "manual":
+        p += scale_hatch_manual(values=["/"])
+    elif scale == "inferred":
+        p += geom_bar(aes(hatch="h"))
+    p += geom_bar(aes(hatch="g"))
     with pytest.raises(
         PlotnineError, match="continuous variable cannot be mapped to hatch"
     ):
