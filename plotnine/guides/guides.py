@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from functools import cached_property
 from typing import TYPE_CHECKING, Literal, cast
 from warnings import warn
@@ -120,6 +120,9 @@ class guides:
 
     fill: LegendOrColorbar | NoGuide | None = None
     """Guide for fill scale."""
+
+    hatch: LegendOnly | NoGuide | None = field(default=None, kw_only=True)
+    """Guide for the hatch scale"""
 
     linetype: LegendOnly | NoGuide | None = None
     """Guide for linetype scale."""
