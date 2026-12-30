@@ -261,10 +261,9 @@ def _hatch_colour(color: Any, alpha: float) -> _RGBA | None:
     Resolve the stroke colour, omitting fully transparent hatches
     """
     import matplotlib.colors as mcolors
-    from matplotlib import rcParams
 
     if frame.is_missing_scalar(color):
-        color = rcParams["patch.edgecolor"]
+        color = "black"
     try:
         rgba = mcolors.to_rgba(color)
     except ValueError:

@@ -44,8 +44,8 @@ class geom_rect(geom):
         `-`, `+`, `|`, `/`, `\`, `x`, `X`, `o`, `O`, `.` and `*`. Repeating
         a character makes that pattern denser, and characters can be
         combined, e.g. `'//'`, `'xx'`, `'.o'`. The strokes use the `color`
-        and `alpha` aesthetics. An unset colour defaults to Matplotlib's
-        `patch.edgecolor`. Set `color="none"` to hide the strokes.
+        and `alpha` aesthetics. Leave `color` unset for black strokes
+        without an outline. Set `color="none"` to hide the strokes.
 
         A legend key is much smaller than the shapes it stands for, so the
         pattern is repeated in the key until it reads at that size. Expect a

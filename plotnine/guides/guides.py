@@ -258,21 +258,10 @@ class guides:
         Always binds the source plot. Owner-binding is deferred only
         when a `Compose` collector has claimed the leaf
         """
-        from matplotlib import rcParams
-
         from plotnine.composition import Compose
 
         self._bind_source(plot)
-        if isinstance(self._owner, Compose):
-            # Collected keys draw after the plot's theme has gone out
-            # of scope. Cycle references such as C0 need its palette too.
-            for lyr in plot.built.layers:
-                if "hatch" in lyr.geom.DEFAULT_AES:
-                    lyr.geom.params["hatch_rc"] = {
-                        "patch.edgecolor": rcParams["patch.edgecolor"],
-                        "axes.prop_cycle": rcParams["axes.prop_cycle"],
-                    }
-        else:
+        if not isinstance(self._owner, Compose):
             self._owner = plot
             self._bind_owner(plot)
 

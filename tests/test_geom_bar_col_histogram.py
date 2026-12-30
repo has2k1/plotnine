@@ -87,21 +87,20 @@ def test_col_hatch_overlap() -> None:
 
 
 @pytest.mark.parametrize(
-    ("outline", "default", "opacity"),
+    ("outline", "opacity"),
     [
-        ("#abc", "black", 0.2),
-        ("#abc6", "black", 0.4),
-        ("#abcf", "black", 1),
-        ("#abc0", "black", 0),
-        ("#aabbcc00", "black", 0),
-        (None, "0.5", 0.2),
-        (None, "C0", 0.2),
-        (np.nan, "red", 0.2),
+        ("#abc", 0.2),
+        ("#abc6", 0.4),
+        ("#abcf", 1),
+        ("#abc0", 0),
+        ("#aabbcc00", 0),
+        ("0.5", 0.2),
+        ("C0", 0.2),
+        (None, 0.2),
+        (np.nan, 0.2),
     ],
 )
-def test_col_hatch_colour(
-    outline: str | float | None, default: str, opacity: float
-) -> None:
+def test_col_hatch_colour(outline: str | float | None, opacity: float) -> None:
     from matplotlib.collections import PolyCollection
     from matplotlib.colors import to_rgba
     from matplotlib.patches import Rectangle
@@ -112,7 +111,7 @@ def test_col_hatch_colour(
     p = ggplot(df, aes("x", "y", hatch="g")) + geom_col(
         color=outline, alpha=0.2
     )
-    with mpl.rc_context({"patch.edgecolor": default}):
+    with mpl.rc_context({"patch.edgecolor": "red", "hatch.color": "lime"}):
         fig = p.draw()
     patterns = [
         a
@@ -124,7 +123,7 @@ def test_col_hatch_colour(
         return
 
     expected = to_rgba(
-        outline if isinstance(outline, str) else default, opacity
+        outline if isinstance(outline, str) else "black", opacity
     )
     assert len(patterns) == 2
     for artist in patterns:
