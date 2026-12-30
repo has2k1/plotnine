@@ -11,6 +11,7 @@ from ..exceptions import PlotnineError
 from ..geoms import geom_blank
 from ..layer import GeneratedData
 from ..mapping.aes import ALL_AESTHETICS, aes
+from ..scales.scale_hatch import scale_hatch
 from ..scales.scales import make_scale
 
 if TYPE_CHECKING:
@@ -146,6 +147,16 @@ class filllim(_lim):
     """
 
     aesthetic = "fill"
+
+
+class hatchlim(_lim):
+    """Hatch levels in legend order"""
+
+    aesthetic = "hatch"
+
+    def get_scale(self, plot: ggplot) -> scale_hatch:
+        """Treat hatch limits as discrete levels even when numeric"""
+        return scale_hatch(limits=self.limits)
 
 
 class linetypelim(_lim):
