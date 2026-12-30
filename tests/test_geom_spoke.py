@@ -1,10 +1,11 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import aes, geom_spoke, ggplot
 
+from .data import DataFrame
+
 n = 4
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": [1] * n,
         "y": range(n),

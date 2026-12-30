@@ -1,8 +1,8 @@
-import pandas as pd
-
 from plotnine import aes, after_stat, ggplot, stat_ecdf
 
-data = pd.DataFrame({"x": range(10)})
+from .data import DataFrame
+
+data = DataFrame({"x": range(10)})
 p = ggplot(data, aes("x")) + stat_ecdf(size=2)
 
 

@@ -1,4 +1,3 @@
-import pandas as pd
 import pytest
 
 from plotnine import (
@@ -10,11 +9,12 @@ from plotnine import (
     geom_segment,
     ggplot,
 )
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError
 
+from .data import DataFrame, mtcars
+
 n = 4
-data = pd.DataFrame({"x": range(n), "y": range(n)})
+data = DataFrame({"x": range(n), "y": range(n)})
 
 
 def test_multiple_annotation_geoms():

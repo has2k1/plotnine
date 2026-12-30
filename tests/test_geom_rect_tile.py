@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -11,23 +10,22 @@ from plotnine import (
     labs,
 )
 
+from .data import DataFrame
+
 n = 4
 
-data = pd.DataFrame(
+xmin = np.arange(1, n * 2, 2)
+data = DataFrame(
     {
-        "xmin": range(1, n * 2, 2),
+        "xmin": xmin,
+        "x": xmin + 0.5,
+        "y": 1.5,
         "xmax": range(2, n * 2 + 1, 2),
         "ymin": [1] * n,
         "ymax": [2] * n,
         "z": range(n),
     }
 )
-
-# geom_rect and geom_tile are similar but
-# parameterised different
-# for geom_tile
-data["x"] = data["xmin"] + 0.5
-data["y"] = data["ymin"] + 0.5
 
 
 def test_rect_aesthetics():
@@ -96,8 +94,8 @@ def test_tile_aesthetics():
 
 
 def test_infinite_rects():
-    data = pd.DataFrame({"x": range(10), "y": range(10)})
-    rdata = pd.DataFrame(
+    data = DataFrame({"x": range(10), "y": range(10)})
+    rdata = DataFrame(
         {
             "xmin": [3],
             "xmax": 7,
@@ -121,8 +119,8 @@ def test_infinite_rects():
 
 
 def test_coord_trans():
-    data = pd.DataFrame({"x": range(10), "y": range(10)})
-    rdata = pd.DataFrame(
+    data = DataFrame({"x": range(10), "y": range(10)})
+    rdata = DataFrame(
         {
             "xmin": [3],
             "xmax": 7,
@@ -147,7 +145,7 @@ def test_coord_trans():
 
 
 def test_coord_trans_groups():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "xmin": [0, 2, 4],
             "xmax": [1, 3, 5],

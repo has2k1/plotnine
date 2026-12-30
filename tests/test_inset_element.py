@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 import pytest
 from PIL import Image, ImageDraw
 
@@ -21,6 +20,8 @@ from plotnine._utils.yippie import plot
 from plotnine.composition import inset_element, plot_annotation
 from plotnine.exceptions import PlotnineWarning
 from plotnine.themes.elements import margin
+
+from .data import DataFrame
 
 
 def _smiley() -> np.ndarray:
@@ -418,7 +419,7 @@ class TestFooterInset:
     def test_footer_plot_right_aligned(self):
         # A plot placed in the right portion of the footer band, inline
         # with left-justified footer text.
-        data = pd.DataFrame({"x": ["a", "b", "c"], "y": [1, 2, 3]})
+        data = DataFrame({"x": ["a", "b", "c"], "y": [1, 2, 3]})
         p_inset = (
             ggplot(data, aes("x", "y", fill="x"))
             + geom_col(show_legend=False)

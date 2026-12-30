@@ -1,5 +1,6 @@
 from plotnine import aes, geom_point, ggplot, stat_hull
-from plotnine.data import mtcars
+
+from .data import mtcars
 
 
 def test_hull():

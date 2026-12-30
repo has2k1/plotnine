@@ -1,19 +1,39 @@
 import numpy as np
 import pandas as pd
 import pytest
+from narwhals import Implementation
 
-from plotnine.data import faithfuld
+from plotnine import _frame as frame
 from plotnine.exceptions import PlotnineError, PlotnineWarning
+from plotnine.stats import contours
 from plotnine.stats.contours import (
     band_labels,
-    contour_bands,
     contour_breaks,
-    contour_lines,
-    drop_duplicate_xy,
     estimate_grid_angle,
     rotate_xy,
-    xyz_to_grid,
 )
+
+from .data import faithfuld
+
+# The contour helpers work with narwhals dataframes. These tests use
+# pandas dataframes.
+PANDAS = Implementation.PANDAS
+
+
+def contour_lines(*args):
+    return contours.contour_lines(*args, backend=PANDAS).to_native()
+
+
+def contour_bands(*args):
+    return contours.contour_bands(*args, backend=PANDAS).to_native()
+
+
+def xyz_to_grid(data):
+    return contours.xyz_to_grid(frame.normalise(data))
+
+
+def drop_duplicate_xy(data):
+    return contours.drop_duplicate_xy(frame.normalise(data)).to_native()
 
 
 @pytest.mark.parametrize(

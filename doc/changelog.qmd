@@ -7,6 +7,55 @@ title: Changelog
 
 ### New
 
+- Installing `plotnine` alone now leaves the choice of dataframe library
+  to you. If you already have pandas or Polars, keep using it. For a new
+  environment, install `plotnine[pandas]` or `plotnine[polars]`. Each
+  installs just the dataframe library you choose. The bundled datasets
+  require one of the two.
+
+  Install `plotnine[statsmodels]` for formula fits, LOWESS or quantile
+  regression. This also installs pandas. The `extra`, `test`, `doc` and
+  `all` bundles include both dataframe libraries and statsmodels.
+
+- plotnine now works with [polars](https://pola.rs) dataframes natively,
+  and with the other dataframe libraries supported by
+  [narwhals](https://narwhals-dev.github.io/narwhals/). The data is no
+  longer converted to pandas; the layer data and the dataframes that
+  plotnine creates are of the same library as the data you plot. plotnine
+  does not import pandas unless your data is a pandas dataframe, or you use
+  a feature that requires pandas, e.g. the smoothing methods that use
+  statsmodels.
+
+  For a polars categorical, the order of the categories is lexical. To
+  plot categories in another order, use a polars `Enum`. A polars `Enum`
+  is treated as an ordered categorical (it gets an ordinal scale by
+  default), which matches pandas categoricals with `ordered=True`. To get
+  an unordered categorical in a custom order, use
+  `factor(x, categories=[...])` in the aesthetic mapping.
+
+- Aesthetics can be [narwhals expressions](https://narwhals-dev.github.io/narwhals/api-reference/expr/),
+  e.g. `aes(y=nw.col("y") * 2)`. In a string mapping such as
+  `aes(y="f(x + 1)")`, plotnine calls `f` once per evaluation with the
+  resulting pandas or Polars `Series` or PyArrow `ChunkedArray`. If `f`
+  raises an exception, plotnine propagates it without retrying the call.
+  Use `aes(y="f(np.asarray(x))")` if `f` needs a NumPy array.
+
+- Added [](:func:`~plotnine.data.load_dataset`), which loads the included
+  datasets with pandas or Polars. The datasets in [](:mod:`plotnine.data`)
+  use pandas if available and Polars otherwise.
+
+- The default kernel density estimates and linear smooths no longer
+  require statsmodels. Without scikit-misc or statsmodels,
+  `geom_smooth()` fits a Gaussian GLM at any group size. Small groups
+  that previously used LOWESS will show a straight line instead.
+
+  The cutoff for automatic smoothing has increased from 1,000 to 2,000
+  observations in the largest group. If that group has 1,000 to 1,999
+  observations, all groups in the layer may now show curves instead of
+  straight lines. LOWESS does not provide a confidence band. Set
+  `method="glm"` to keep the previous fit or to use a GLM formula or
+  model arguments.
+
 - Added binned scales for position, alpha, linetype, shape, size, colour,
   and fill. Use `scale_x_binned`, `scale_y_binned`, or the corresponding
   `scale_*_binned` aesthetic scale to divide continuous data into numeric
@@ -142,6 +191,39 @@ title: Changelog
 
 ### API Changes
 
+- When you pass a pandas `Series` directly to [](:class:`~plotnine.aes`),
+  plotnine now matches its values to rows by position. To retain the
+  previous alignment by index label, use `series.reindex(df.index)`
+  before mapping.
+
+- Methods of stats, geoms, positions, facets and coordinate systems now
+  receive eager [Narwhals dataframes](https://narwhals-dev.github.io/narwhals/api-reference/dataframe/).
+  Return an eager Narwhals dataframe when transforming data. When calling
+  internal helpers directly, pass eager Narwhals dataframes too.
+  Use `data.to_native()` to work with the layer's dataframe library and
+  `narwhals.from_native(data, eager_only=True)` to wrap the result.
+
+  Custom stats can also return native dataframes from `compute_group`
+  and `compute_panel`. Plotnine converts each result to the layer's
+  backend before combining groups or panels.
+
+  - `geom.draw_legend` and `geom.legend_key_size` get the row of the
+    legend data as a dict.
+  - `PANEL` is an integer column; it was a pandas categorical.
+  - `layout.layout` is a narwhals dataframe.
+  - `I()` returns an `AsIs` object; it no longer creates a pandas
+    extension array.
+
+- Functions passed to [](:class:`~plotnine.stat_summary`) (e.g. `fun_y`)
+  get the values as a series of the library of the data, e.g. a polars
+  series for polars data. If such a function raises a `TypeError`, it gets
+  a numpy array. Functions passed as the `method` of
+  [](:class:`~plotnine.stat_smooth`) get a dataframe of the library of the
+  data.
+
+- [](:meth:`~plotnine.ggplot.layer_data`) returns a dataframe of the
+  library of the layer data.
+
 - Removed `geom.to_layer()`, `stat.to_layer()`, `annotate.to_layer()`,
   `layer.from_geom()` and `layer.from_stat()`. Use
   `layer(geom=...)` and `layer(stat=...)` directly.
@@ -187,6 +269,13 @@ title: Changelog
   instead.
 
 ### Bug Fixes
+
+- `factor(x, ordered=True)` creates an ordered categorical. The `ordered`
+  argument was ignored.
+
+- The variable type for multivariate kernel density estimates
+  (`stat_density_2d`, `stat_pointdensity`) took every discrete column to
+  be ordered.
 
 - plotnine no longer passes `inplace=True` to the pandas `DataFrame`
   methods that pandas 3.2 deprecates it for (PDEP-8), so plots no longer emit

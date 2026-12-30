@@ -9,7 +9,8 @@ from plotnine import (
     theme,
     theme_gray,
 )
-from plotnine.data import mtcars
+
+from .data import mtcars
 
 p = ggplot(mtcars, aes("wt", "mpg")) + geom_point()
 

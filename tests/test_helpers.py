@@ -1,14 +1,15 @@
 from typing import cast
 
 import numpy.testing as npt
-import pandas as pd
 
 from plotnine import aes, facet_wrap, geom_bar, geom_point, ggplot
 from plotnine.helpers import get_aesthetic_limits
 
+from .data import DataFrame
+
 
 class TestGetAestheticLimits:
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [0, 1, 2, 3, 4, 5, 6],
             "y": [0, 1, 2, 3, 4, 5, 6],

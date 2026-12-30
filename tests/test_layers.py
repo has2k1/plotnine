@@ -1,19 +1,20 @@
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, geom_path, geom_point, ggplot
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.layer import Layers, layer
 
-data = pd.DataFrame({"x": range(10), "y": range(10)})
+from .data import DataFrame
+
+data = DataFrame({"x": range(10), "y": range(10)})
 colors = ["red", "green", "blue"]
 
 n = 5000
 prg = np.random.RandomState(123)
-larger_data = pd.DataFrame(
+larger_data = DataFrame(
     {"x": prg.uniform(1, 1000, size=n), "y": prg.uniform(1, 1000, size=n)}
 )
 
@@ -90,10 +91,10 @@ def test_inserting_layers():
     assert p == "inserting_layers"
 
 
-def test_layer_with_nodata():
+def test_layer_with_nodata() -> None:
     # no data but good mappings
-    p = ggplot() + geom_point(aes([1, 2], [1, 2]))
-    p.build()
+    p = ggplot() + geom_point(aes([0, 1.5], [1, 2]))
+    assert list(p.layer_data()["x"]) == [0, 1.5]
 
     # no data, and unresolvable mappings
     p = ggplot(aes("x", "y")) + geom_point()

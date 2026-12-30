@@ -1,5 +1,3 @@
-import pandas as pd
-
 from plotnine import (
     aes,
     element_text,
@@ -9,7 +7,8 @@ from plotnine import (
     labs,
     theme,
 )
-from plotnine.data import mtcars
+
+from .data import DataFrame, mtcars
 
 c1 = "This is a sample caption"
 c2 = """\
@@ -19,7 +18,7 @@ when an unknown printer took a galley of type and scrambled it to make
 a type specimen book."""
 
 
-data = pd.DataFrame({"x": [1, 2], "y": [3, 4], "cat": ["a", "b"]})
+data = DataFrame({"x": [1, 2], "y": [3, 4], "cat": ["a", "b"]})
 
 
 def test_labelling_with_colour():
