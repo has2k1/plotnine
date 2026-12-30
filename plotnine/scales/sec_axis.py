@@ -108,6 +108,7 @@ class sec_axis:
         if values[0] > values[-1]:
             values, grid = values[::-1], grid[::-1]
         vrange = (values[0], values[-1])
+        keep = None
 
         if self.breaks is None:
             breaks = np.asarray(primary.breaks, dtype=float)
@@ -143,6 +144,20 @@ class sec_axis:
             labels = self.labels(list(sec_values))
         else:
             labels = list(self.labels)
+            # When user sets breaks and labels of equal size, but
+            # some breaks fall outside the panel range, remove the
+            # labels of the dropped breaks (as the primary scale
+            # does in scale_continuous.get_labels).
+            if keep is not None and len(labels) == len(keep):
+                labels = [
+                    label
+                    for label, include in zip(labels, keep)
+                    if include
+                ]
+            if len(labels) != len(sec_values):
+                raise PlotnineError(
+                    "Breaks and labels are different lengths"
+                )
 
         return sec_axis_view(
             breaks=list(breaks),

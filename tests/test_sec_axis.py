@@ -150,3 +150,29 @@ def test_secondary_axis_resolves_its_name():
     assert ax._axis_map["sec_y"] is ax.sec_yaxis
     assert ax.sec_yaxis._get_axis_name() == "sec_y"
     assert ax._axis_map["y"] is ax.yaxis
+
+
+def test_labels_of_breaks_outside_range_are_dropped():
+    df = DataFrame({"x": [20.0, 80.0], "y": [0.0, 1.0]})
+    p = (
+        ggplot(df, aes("x", "y"))
+        + geom_point()
+        + scale_x_continuous(
+            limits=(20, 80),
+            sec_axis=sec_axis(
+                lambda v: v,
+                breaks=[0, 20, 40, 60, 80, 100],
+                labels=[
+                    "zero",
+                    "twenty",
+                    "forty",
+                    "sixty",
+                    "eighty",
+                    "hundred",
+                ],
+            ),
+        )
+    )
+    sec = p.build().layout.panel_params[0].x.sec
+    assert sec.breaks == [20.0, 40.0, 60.0, 80.0]
+    assert sec.labels == ["twenty", "forty", "sixty", "eighty"]
