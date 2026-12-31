@@ -140,7 +140,10 @@ class geom_violin(geom):
             # Place the violins with the smalleer group number on top
             # of those with larger numbers. The group_zorder values should
             # be in the range [zorder, zorder + 1) to stay within the layer.
+            # Ungrouped layers use the sentinel group -1; treat it as 1.
             group = cast("int", group)
+            if group == -1:
+                group = 1
             group_zorder = zorder + 0.9 / group
             params["zorder"] = group_zorder
 
