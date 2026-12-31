@@ -283,7 +283,6 @@ class scale_position_binned(scale_position, scale_binned):
 
         intervals = self._resolve_intervals(limits)
         values = np.asarray(x, dtype=float)
-        missing = frame.numpy_missing_mask(values)
 
         if not self._after_stat:
             values = np.asarray(
@@ -309,6 +308,7 @@ class scale_position_binned(scale_position, scale_binned):
                 bin_numbers - 1
             ] + intervals.boundaries[bin_numbers - 1]
 
+        missing = frame.numpy_missing_mask(values)
         mapped[missing] = self.na_value
         return mapped
 
