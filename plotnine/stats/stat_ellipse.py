@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from warnings import warn
 
+import narwhals as nw
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineWarning
 from .stat import stat
@@ -13,7 +14,9 @@ from .stat import stat
 if TYPE_CHECKING:
     from typing import Any
 
-    from plotnine.typing import FloatArray, FloatArrayLike
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
+    from plotnine.typing import FloatArray, RealArray, RealArrayLike
 
 
 @document
@@ -52,7 +55,7 @@ class stat_ellipse(stat):
     }
     DROPPED_AES = ["weight"]
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         import scipy.stats as stats
         from scipy import linalg
 
@@ -65,9 +68,19 @@ class stat_ellipse(stat):
 
         if dfd < 3:
             warn("Too few points to calculate an ellipse", PlotnineWarning)
-            return pd.DataFrame({"x": [], "y": []})
+            return frame.new(
+                {
+                    "x": frame.series(
+                        [], backend=data.implementation, dtype=nw.Float64
+                    ),
+                    "y": frame.series(
+                        [], backend=data.implementation, dtype=nw.Float64
+                    ),
+                },
+                backend=data.implementation,
+            )
 
-        m: FloatArray = np.asarray(data[["x", "y"]])
+        m: FloatArray = data.select("x", "y").to_numpy().astype(float)
 
         # The stats used to create the ellipse
         if type_ == "t":
@@ -100,66 +113,55 @@ class stat_ellipse(stat):
         unit_circle = np.column_stack([np.cos(space), np.sin(space)])
         res = center + radius * np.dot(unit_circle, chol_decomp)
 
-        return pd.DataFrame({"x": res[:, 0], "y": res[:, 1]})
+        return frame.new(
+            {"x": res[:, 0], "y": res[:, 1]}, backend=data.implementation
+        )
 
 
 def cov_trob(
-    x,
-    wt: FloatArrayLike | None = None,
-    cor=False,
-    center: FloatArrayLike | bool = True,
-    nu=5,
-    maxit=25,
-    tol=0.01,
-):
+    x: RealArray,
+    wt: RealArrayLike | None = None,
+    cor: bool = False,
+    center: RealArrayLike | bool = True,
+    nu: float = 5,
+    maxit: int = 25,
+    tol: float = 0.01,
+) -> dict[str, Any]:
     """
-    Covariance Estimation for Multivariate t Distribution
+    Estimate covariance under a multivariate t distribution
 
-    Estimates a covariance or correlation matrix assuming the
-    data came from a multivariate t distribution: this provides
-    some degree of robustness to outlier without giving a high
-    breakdown point.
-
-    **credit**: This function a port of the R function
-    `MASS::cov.trob`.
+    This port of `MASS::cov.trob` offers some resistance to outliers
+    but has a low breakdown point.
 
     Parameters
     ----------
-    x : array
-        data matrix. Missing values (NaNs) are not allowed.
-    wt : array
-        A vector of weights for each case: these are treated as
-        if the case i actually occurred `wt[i]` times.
-    cor : bool
-        Flag to choose between returning the correlation
-        (`cor=True`) or covariance (`cor=False`) matrix.
-    center : array | bool
-        A logical value or a numeric vector providing the location
-        about which the covariance is to be taken.
-        If `center=False`, no centering is done; if
-        `center=True` the MLE of the location vector is used.
-    nu : int
-        'degrees of freedom' for the multivariate t distribution.
-        Must exceed 2 (so that the covariance matrix is finite).
-    maxit : int
-        Maximum number of iterations in fitting.
-    tol : float
-        Convergence tolerance for fitting.
+    x :
+        Data matrix with one observation per row. All values must be finite.
+    wt :
+        Frequency of each observation. Weights must be non-negative
+        and at least one must be positive. The default is equal weights.
+    cor :
+        If `True`, also return the correlation matrix.
+    center :
+        Use `True` to estimate the centre by maximum likelihood or
+        `False` to use the origin. To fix the centre elsewhere, supply
+        one value per column of `x`.
+    nu :
+        Degrees of freedom of the t distribution. This must exceed 2
+        for the covariance matrix to be finite.
+    maxit :
+        Maximum number of iterations.
+    tol :
+        Stop when every weight changes by less than this amount.
 
     Returns
     -------
-    out : dict
-        A dictionary with the following key-value
-
-        - `cov` : the fitted covariance matrix.
-        - `center` : the estimated or specified location vector.
-        - `wt` : the specified weights: only returned if the
-           wt argument was given.
-        - `n_obs` : the number of cases used in the fitting.
-        - `cor` : the fitted correlation matrix: only returned
-          if `cor=True`.
-        - `call` : The matched call.
-        - `iter` : The number of iterations used.
+    :
+        The fitted covariance matrix (`cov`), centre (`center`),
+        number of observations with positive weight (`n_obs`) and
+        zero-based index of the last iteration (`iter`). The result
+        also includes `cor` when requested and `wt0` when weights
+        are supplied.
 
     References
     ----------
@@ -173,11 +175,13 @@ def cov_trob(
     """
     from scipy import linalg
 
-    def test_values(x):
-        if pd.isna(x).any() or np.isinf(x).any():
+    def test_values(x: RealArray) -> None:
+        if np.isnan(x).any() or np.isinf(x).any():
             raise ValueError("Missing or infinite values in 'x'")
 
-    def scale_simp(x: FloatArray, center: FloatArray, n: int, p: int):
+    def scale_simp(
+        x: RealArray, center: RealArray, n: int, p: int
+    ) -> RealArray:
         return x - np.repeat([center], n, axis=0)
 
     x = np.asarray(x)
@@ -185,33 +189,33 @@ def cov_trob(
     test_values(x)
     ans: dict[str, Any] = {}
 
-    # wt
     if wt is None:
-        wt = np.ones(n)
+        weights = np.ones(n)
     else:
-        wt = np.asarray(wt)
-        ans["wt0"] = wt
+        weights = np.asarray(wt)
+        ans["wt0"] = weights
 
-        if len(wt) != n:
+        if len(weights) != n:
             raise ValueError(
                 "length of 'wt' must equal number of observations."
             )
-        if any(wt < 0):
+        if any(weights < 0):
             raise ValueError("Negative weights not allowed.")
-        if not np.sum(wt):
+        if not np.sum(weights):
             raise ValueError("No positive weights.")
 
-        x = x[wt > 0, :]
-        wt = wt[wt > 0]
+        positive = weights > 0
+        x = x[positive, :]
+        weights = weights[positive]
         n, _ = x.shape
 
-    wt = wt[:, np.newaxis]
+    weights = weights[:, np.newaxis]
 
     # loc
     use_loc = False
     if isinstance(center, bool):
         if center:
-            loc = np.sum(wt * x, axis=0) / wt.sum()
+            loc = np.sum(weights * x, axis=0) / weights.sum()
             use_loc = True
         else:
             loc = np.zeros(p)
@@ -224,26 +228,26 @@ def cov_trob(
     iteration = 0
     X = np.array([], ndmin=x.ndim)
 
-    w = wt * (1 + p / nu)
+    w = weights * (1 + p / nu)
     for iteration in range(maxit):
         w0 = w
         X = scale_simp(x, loc, n, p)
         _, s, v = linalg.svd(np.sqrt(w / np.sum(w)) * X)
         wX = X @ v.T @ np.diag(np.full(p, 1 / s))
         Q = np.squeeze((wX**2) @ np.ones(p))
-        w = (wt * (nu + p)) / (nu + Q)[:, np.newaxis]
+        w = (weights * (nu + p)) / (nu + Q)[:, np.newaxis]
         if use_loc:
             loc = np.sum(w * x, axis=0) / w.sum()
         if all(np.abs(w - w0) < tol):
             break
     else:  # nobreak
-        _c1 = np.mean(w) - np.mean(wt) > tol
+        _c1 = np.mean(w) - np.mean(weights) > tol
         _c2 = np.abs(np.mean(w * Q) / p - 1) > tol  # pyright: ignore
         if _c1 and _c2:
             warn("Convergence probably failed.", PlotnineWarning)
 
     _a = np.sqrt(w) * X
-    cov = (_a.T @ _a) / np.sum(wt)
+    cov = (_a.T @ _a) / np.sum(weights)
 
     if cor:
         sd = np.sqrt(np.diag(cov))

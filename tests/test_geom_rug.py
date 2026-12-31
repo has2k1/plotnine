@@ -1,11 +1,12 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import aes, coord_flip, geom_rug, ggplot
 
+from .data import DataFrame
+
 n = 4
 seq = np.arange(1, n + 1)
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": seq,
         "y": seq,

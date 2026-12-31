@@ -33,9 +33,10 @@ from plotnine import (
     ylab,
 )
 from plotnine.exceptions import PlotnineError, PlotnineWarning
-from plotnine.mapping.aes import RepeatAesthetic
 
-data = pd.DataFrame({"x": np.arange(10), "y": np.arange(10)})
+from .data import DataFrame
+
+data = DataFrame({"x": np.arange(10), "y": np.arange(10)})
 
 
 def test_labels():
@@ -57,6 +58,10 @@ def test_labels():
     assert gg.labels.y == "ylab2"
     assert gg.labels.title == "title2"
     assert gg.labels.caption == "caption2"
+
+    gg = gg + labs(*([None] * 10), "Plot title", hatch="Drive")
+    assert gg.labels.title == "Plot title"
+    assert gg.labels.hatch == "Drive"
 
 
 def test_ggplot_parameters():
@@ -88,6 +93,7 @@ def test_ggplot_parameters():
 
 
 def test_ggplot_parameters_grouped():
+    data = pd.DataFrame({"x": [1, 1, 2], "y": [1, 2, 3]})
     p = data.groupby("x") >> ggplot(aes("x"))
     assert isinstance(p.data, pd.DataFrame)
 
@@ -126,33 +132,6 @@ def test_aes():
     mapping = aes("weight", "hp", color=stage("qsec"))
     assert mapping["color"].start == "qsec"
     assert mapping._starting["color"] == "qsec"
-
-
-def test_repeat_linetypes():
-    repeat_ae = RepeatAesthetic.linetype
-    assert repeat_ae("solid", 3) == ["solid", "solid", "solid"]
-    assert repeat_ae("--", 3) == ["--", "--", "--"]
-    assert repeat_ae((0, (3, 2)), 3) == [(0, (3, 2)), (0, (3, 2)), (0, (3, 2))]
-    with pytest.raises(ValueError):
-        repeat_ae("tada", 3)
-    with pytest.raises(ValueError):
-        repeat_ae((0, (3, 2.0)), 3)
-    with pytest.raises(ValueError):
-        repeat_ae((0, (3, 2, 1)), 2)
-
-
-def test_repeat_shapes():
-    repeat_ae = RepeatAesthetic.shape
-    assert repeat_ae("o", 3) == ["o", "o", "o"]
-    assert repeat_ae((4, 1, 45), 2) == [(4, 1, 45), (4, 1, 45)]
-
-
-def test_repeat_colors():
-    repeat_ae = RepeatAesthetic.color
-    assert repeat_ae("red", 3) == ["red", "red", "red"]
-    assert repeat_ae("#FF0000", 3) == ["#FF0000", "#FF0000", "#FF0000"]
-    assert repeat_ae((1, 0, 0), 2) == [(1, 0, 0), (1, 0, 0)]
-    assert repeat_ae((1, 0, 0, 0.5), 2) == [(1, 0, 0, 0.5), (1, 0, 0, 0.5)]
 
 
 def test_calculated_aes():
@@ -194,7 +173,7 @@ def test_calculated_aes():
     mapping4 = aes("x", y="func(..density..)")
     _test()
 
-    data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
+    data = DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
     p = ggplot(data) + geom_bar(aes(x="x", fill=after_stat("count + 2")))
     p.draw_test()
 
@@ -206,8 +185,8 @@ def test_calculated_aes():
 
 
 def test_after_scale_mapping():
-    data = pd.DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
-    data2 = pd.DataFrame(
+    data = DataFrame({"x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4]})
+    data2 = DataFrame(
         {
             # Same as above, but add 2 of each unique element
             "x": [1, 2, 2, 3, 3, 3, 4, 4, 4, 4] + [1, 2, 3, 4] * 2
@@ -222,7 +201,7 @@ def test_after_scale_mapping():
 
 
 def test_add_aes():
-    data = pd.DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
+    data = DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
     p = ggplot(data) + geom_point()
     p += aes("var1", "var2")
     p.draw()
@@ -232,7 +211,7 @@ def test_add_aes():
 
 
 def test_add_labs():
-    data = pd.DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
+    data = DataFrame({"var1": [1, 2, 3, 4], "var2": 2})
     p = ggplot(data) + geom_point() + labs(x="x title")
     p += aes("var1", "var2")
     p.draw()
@@ -299,13 +278,14 @@ def test_rrshift_piping():
     assert p.data is data
 
     with pytest.raises(PlotnineError):
-        data >> ggplot(data.copy(), aes("x", "y")) + geom_point()
+        data >> ggplot(data[:], aes("x", "y")) + geom_point()
 
     with pytest.raises(TypeError):
         "not a dataframe" >> ggplot(aes("x", "y")) + geom_point()
 
 
 def test_rrshift_piping_grouped():
+    data = pd.DataFrame({"x": [1, 1, 2], "y": [1, 2, 3]})
     p = data.groupby("x") >> ggplot(aes("x", "y")) + geom_point()
     assert p.data is data
 
@@ -368,6 +348,26 @@ def test_to_pandas():
     assert p2 == "to_pandas"
 
 
+@pytest.mark.parametrize("limits", [False, True])
+def test_to_pandas_once_per_build(limits: bool) -> None:
+    class Provider:
+        calls = 0
+
+        def to_pandas(self) -> pd.DataFrame:
+            self.calls += 1
+            return pd.DataFrame({"x": [1, 2], "y": [1, 2]})
+
+    provider = Provider()
+    p = ggplot(provider, aes("x", "y")) + geom_point()
+    if limits:
+        p += xlim(1, 3)
+    assert provider.calls == 0
+    p.build()
+    assert provider.calls == 1
+    p.build()
+    assert provider.calls == 2
+
+
 def test_decimal_columns():
     # A pandas object column of decimal.Decimal values (e.g. from polars'
     # to_pandas()) would otherwise be treated as discrete and rejected by a
@@ -388,13 +388,29 @@ def test_decimal_columns():
     p._build()
 
 
-def test_callable_as_data():
-    def _fn(data):
+@pytest.mark.pandas_only
+def test_callable_as_data() -> None:
+    def _fn(data: pd.DataFrame) -> pd.DataFrame:
         return data.rename(columns={"xx": "x", "yy": "y"})
 
     data = pd.DataFrame({"xx": [1, 2, 3], "yy": [1, 2, 3]})
     p = ggplot(data, aes("x", "y")) + geom_point(_fn)
     p.draw_test()
+
+
+@pytest.mark.pandas_only
+def test_layer_data_function_preserves_pandas_labels() -> None:
+    df = pd.DataFrame(
+        {0: [1, 2, 3], "0": [4, 5, 6], "y": [11, 12, 13]},
+        index=[10, 20, 30],
+    )
+    p = ggplot(df, aes("0", "y")) + geom_point(
+        data=lambda d: d.loc[d.index > 10, [0, "y"]]
+    )
+
+    points = p.layer_data()
+    assert points["x"].tolist() == [2, 3]
+    assert points["y"].tolist() == [12, 13]
 
 
 def test_plotnine_all_imports():

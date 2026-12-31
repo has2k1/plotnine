@@ -1,14 +1,14 @@
 from pathlib import Path
 
-import pandas as pd
-
 from plotnine import aes, geom_point, ggplot, watermark
+
+from .data import DataFrame
 
 wm_file = Path(__file__).parent / "images/plotnine-watermark.png"
 
 
 def test_watermark():
-    data = pd.DataFrame({"x": [1, 2, 3], "y": [1, 2, 3]})
+    data = DataFrame({"x": [1, 2, 3], "y": [1, 2, 3]})
 
     p = (
         ggplot(data)

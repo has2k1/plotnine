@@ -1,4 +1,4 @@
-import pandas as pd
+import numpy as np
 import pytest
 
 from plotnine import (
@@ -14,10 +14,12 @@ from plotnine import (
 )
 from plotnine.exceptions import PlotnineWarning
 
+from .data import DataFrame
+
 n = 20
 adj = n // 4
 
-data = pd.DataFrame({"x": range(n), "y": range(n)})
+data = DataFrame({"x": range(n), "y": range(n)})
 
 p0 = ggplot(data, aes("x", "y")) + lims(x=(-adj, n + adj), y=(-adj, n + adj))
 
@@ -102,6 +104,35 @@ def test_uncontoured_density_exposes_grid_variables():
     data = p.layer_data(0)
     assert {"density", "ndensity", "count", "n"} <= set(data.columns)
     assert data["ndensity"].max() == 1
+
+
+@pytest.mark.parametrize("last_y", [np.nan, 3.0])
+def test_density_uses_complete_pairs(last_y: float) -> None:
+    df = DataFrame({"x": [0, 1, 2, 1], "y": [0.0, 2, 1, last_y]})
+    stat = stat_density_2d(geom="point", contour=False, n=4)
+    p = ggplot(df, aes("x", "y")) + stat + lims(y=(0, 2))
+    with pytest.warns(PlotnineWarning, match="Removed 1"):
+        grid = p.layer_data()
+
+    expected = (ggplot(df[:3], aes("x", "y")) + stat).layer_data()
+    assert set(grid["n"]) == {3}
+    np.testing.assert_allclose(grid["density"], expected["density"])
+    np.testing.assert_allclose(grid["count"], 3 * expected["density"])
+
+
+def test_shared_bandwidth() -> None:
+    def density(bw: float | list[float]) -> np.ndarray:
+        p = p0 + stat_density_2d(
+            geom="point", contour=False, n=4, kde_params={"bw": bw}
+        )
+        return np.asarray(p.layer_data()["density"])
+
+    expected = density([0.5, 0.5])
+    np.testing.assert_allclose(density(0.5), expected)
+    np.testing.assert_allclose(density([0.5]), expected)
+    for bw in (0, -1, np.nan, np.inf):
+        with pytest.raises(ValueError, match="finite and positive"):
+            density([0.5, bw])
 
 
 def test_contoured_density_excludes_grid_variables():

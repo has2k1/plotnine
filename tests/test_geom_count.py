@@ -1,8 +1,8 @@
-import pandas as pd
-
 from plotnine import aes, geom_count, ggplot
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {
         "x": list("aaaaaaaaaabbbbbbbbbbcccccccccc"),
         "y": [

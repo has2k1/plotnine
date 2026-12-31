@@ -1,12 +1,14 @@
+import matplotlib as mpl
 import numpy as np
-import pandas as pd
 
-from plotnine import aes, coord_radial, geom_polygon, ggplot
+from plotnine import aes, coord_radial, geom_col, geom_polygon, ggplot
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {
         "x": ([1, 2, 3, 2] + [5, 6, 7] + [9, 9, 10, 11, 11, 10]),
-        "y": ([2, 3, 2, 1] + [1, 3, 1] + [1.5, 2.5, 3, 2.5, 1.5, 1]),
+        "y": ([2.0, 3, 2, 1] + [1, 3, 1] + [1.5, 2.5, 3, 2.5, 1.5, 1]),
         "z": ([1] * 4 + [2] * 3 + [3] * 6),
     }
 )
@@ -43,24 +45,32 @@ def test_no_fill():
     assert p == "no_fill"
 
 
-def holed_and_solid(solid_subgroup=0):
+def test_empty_outline_colour() -> None:
+    df = DataFrame({"x": [1, 2, 3], "y": [1, 2, 1], "g": ["a"] * 3})
+    p = ggplot(df, aes("x", "y", fill="g"))
+    polygon = p + geom_polygon(color="")
+    bars = p + geom_col(color="") + coord_radial()
+    for plot in (polygon, bars):
+        for collection in plot.draw().axes[0].collections:
+            edges = np.asarray(collection.get_edgecolor())
+            assert not edges[:, 3].any()
+
+
+def holed_and_solid(solid_subgroup: float = 0) -> DataFrame:
     """
     Create a holed square beside a solid square
 
     `solid_subgroup` identifies the solid square's only ring. A missing
     value represents the same ring as an explicit number.
     """
-    outer = {"x": [0, 4, 4, 0], "y": [0, 0, 4, 4], "sub": 0, "g": "holed"}
-    # Opposite winding makes this inner ring a hole.
-    hole = {"x": [1, 1, 3, 3], "y": [1, 3, 3, 1], "sub": 1, "g": "holed"}
-    solid = {
-        "x": [5, 9, 9, 5],
-        "y": [0, 0, 4, 4],
-        "sub": solid_subgroup,
-        "g": "solid",
-    }
-    return pd.concat(
-        [pd.DataFrame(d) for d in (outer, hole, solid)], ignore_index=True
+    # Opposite winding makes the inner ring a hole.
+    return DataFrame(
+        {
+            "x": [0, 4, 4, 0] + [1, 1, 3, 3] + [5, 9, 9, 5],
+            "y": [0, 0, 4, 4] + [1, 3, 3, 1] + [0, 0, 4, 4],
+            "sub": np.repeat([0, 1, solid_subgroup], 4),
+            "g": ["holed"] * 8 + ["solid"] * 4,
+        }
     )
 
 
@@ -88,3 +98,27 @@ def test_numbered_subgroups_preserve_polar_polygon_holes():
     )
     assert numbered == "holes_polar"
     assert missing == "holes_polar"
+
+
+def test_polygon_literal_hatch() -> None:
+    p = ggplot(
+        holed_and_solid(), aes("x", "y", group="g", subgroup="sub")
+    ) + geom_polygon(hatch="//")
+    with mpl.rc_context({"hatch.linewidth": 0.75}):
+        fig = p.draw()
+    hatches = [c for c in fig.axes[0].collections if c.get_hatch()]
+    assert [c.get_hatch() for c in hatches] == ["//", "//"]
+    assert all(c.get_hatch_linewidth() == 0.75 for c in hatches)
+
+
+def test_polygon_hatch_linewidth() -> None:
+    from matplotlib.patches import Rectangle
+
+    p = ggplot(data, aes("x", "y", hatch="factor(z)")) + geom_polygon(
+        hatch_linewidth=2.5
+    )
+    fig = p.draw()
+    polygons = [c for c in fig.axes[0].collections if c.get_hatch()]
+    keys = [r for r in fig.findobj(Rectangle) if r.get_hatch()]
+    assert len(polygons) == len(keys) == 3
+    assert all(a.get_hatch_linewidth() == 2.5 for a in [*polygons, *keys])

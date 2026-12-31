@@ -1,14 +1,30 @@
+from __future__ import annotations
+
 import itertools
 import types
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from .._utils import is_scalar
 from ..doctools import document
 from ..mapping.evaluation import after_stat
-from .binning import fuzzybreaks
+from .binning import cut, fuzzybreaks
 from .stat import stat
+
+if TYPE_CHECKING:
+    from typing import Protocol
+
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
+
+    class _AxisParams(Protocol):
+        @property
+        def x(self) -> Any: ...
+
+        @property
+        def y(self) -> Any: ...
 
 
 @document
@@ -68,31 +84,30 @@ class stat_bin_2d(stat):
     CREATES = {"xmin", "xmax", "ymin", "ymax", "count", "density"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
         params["bins"] = dual_param(params["bins"])
-        params["breaks"] = dual_param(params["breaks"])
+        breaks = params["breaks"]
+        # Two edges describe a single bin on both axes.
+        if (
+            not is_scalar(breaks)
+            and len(breaks) == 2
+            and all(v is not None and is_scalar(v) for v in breaks)
+        ):
+            breaks = (breaks, breaks)
+        params["breaks"] = dual_param(breaks)
         params["binwidth"] = dual_param(params["binwidth"])
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         bins = self.params["bins"]
         breaks = self.params["breaks"]
         binwidth = self.params["binwidth"]
         drop = self.params["drop"]
-        weight = data.get("weight")
 
-        if weight is None:
-            weight = np.ones(len(data["x"]))
-
-        # The bins will be over the dimension(full size) of the
-        # trained x and y scales
-        range_x = scales.x.dimension()
-        range_y = scales.y.dimension()
-
-        # Trick pd.cut into creating cuts over the range of
-        # the scale
-        x = np.append(data["x"], range_x)
-        y = np.append(data["y"], range_y)
+        if "weight" in data.columns:
+            weight = np.nan_to_num(frame.to_numpy(data["weight"]))
+        else:
+            weight = np.ones(len(data))
 
         # create the cutting parameters
         xbreaks = fuzzybreaks(
@@ -102,38 +117,18 @@ class stat_bin_2d(stat):
             scales.y, breaks.y, binwidth=binwidth.y, bins=bins.y
         )
 
-        xbins = pd.cut(
-            x,
-            bins=xbreaks,  # pyright: ignore
-            labels=False,
-            right=True,
-        )
-        ybins = pd.cut(
-            y,
-            bins=ybreaks,  # pyright: ignore
-            labels=False,
-            right=True,
-        )
+        xbins = cut(frame.to_numpy(data["x"]), xbreaks, include_lowest=True)
+        ybins = cut(frame.to_numpy(data["y"]), ybreaks, include_lowest=True)
 
-        # Remove the spurious points
-        xbins = xbins[:-2]
-        ybins = ybins[:-2]
-
-        # Because we are graphing, we want to see equal breaks
-        # The original breaks have an extra room to the left
-        ybreaks[0] -= np.diff(np.diff(ybreaks))[0]
-        xbreaks[0] -= np.diff(np.diff(xbreaks))[0]
-
-        bins_grid_long = pd.DataFrame(
-            {
-                "xbins": xbins,
-                "ybins": ybins,
-                "weight": weight,
-            }
-        )
-        table = bins_grid_long.pivot_table(
-            "weight", index=["xbins", "ybins"], aggfunc="sum"
-        )["weight"]
+        # A weighted frequency table, with a cell for every bin
+        shape = (len(xbreaks) - 1, len(ybreaks) - 1)
+        valid = ~(np.isnan(xbins) | np.isnan(ybins))
+        cells = (xbins[valid].astype(int), ybins[valid].astype(int))
+        table = np.zeros(shape)
+        np.add.at(table, cells, weight[valid])
+        total = table.sum()
+        widths = np.diff(xbreaks).astype(float)
+        heights = np.diff(ybreaks).astype(float)
 
         # create rectangles
         rects = []
@@ -141,46 +136,48 @@ class stat_bin_2d(stat):
             range(len(ybreaks) - 1), range(len(xbreaks) - 1)
         )
         for j, i in keys:
-            try:
-                cval = table[(i, j)]
-            except KeyError:
-                if drop:
-                    continue
-                cval = 0
-            # xmin, xmax, ymin, ymax, count
-            row = [
-                xbreaks[i],
-                xbreaks[i + 1],
-                ybreaks[j],
-                ybreaks[j + 1],
-                cval,
-            ]
-            rects.append(row)
+            cval = table[i, j]
+            if drop and cval == 0:
+                continue
+            area = widths[i] * heights[j]
+            density = cval / (total * area) if total else 0
+            rects.append(
+                [
+                    xbreaks[i],
+                    xbreaks[i + 1],
+                    ybreaks[j],
+                    ybreaks[j + 1],
+                    cval,
+                    density,
+                ]
+            )
 
-        new_data = pd.DataFrame(
-            rects, columns=["xmin", "xmax", "ymin", "ymax", "count"]
+        columns = ["xmin", "xmax", "ymin", "ymax", "count", "density"]
+        arr = np.array(rects, dtype=float).reshape(-1, len(columns))
+        return frame.new(
+            {name: arr[:, i] for i, name in enumerate(columns)},
+            backend=data.implementation,
         )
-        new_data["density"] = new_data["count"] / new_data["count"].sum()
-        return new_data
 
 
 stat_bin2d = stat_bin_2d
 
 
-def dual_param(value):
+def dual_param(value: Any) -> _AxisParams:
     """
-    Return duplicate of parameter value
+    Get the parameter value for each axis
 
-    Used to apply same value to x & y axes if only one
-    value is given.
+    Parameters
+    ----------
+    value :
+        A pair of values in x, y order or a single value for both axes.
+        An object with `x` and `y` attributes passes through unchanged
+        if it is iterable.
     """
-    if is_scalar(value):
-        return types.SimpleNamespace(x=value, y=value)
-
-    if hasattr(value, "x") and hasattr(value, "y"):
-        return value
-
-    if len(value) == 2:
-        return types.SimpleNamespace(x=value[0], y=value[1])
-    else:
-        return types.SimpleNamespace(x=value, y=value)
+    x = y = value
+    if not is_scalar(value):
+        if hasattr(value, "x") and hasattr(value, "y"):
+            return value
+        if len(value) == 2:
+            x, y = value[0], value[1]
+    return cast("_AxisParams", types.SimpleNamespace(x=x, y=y))

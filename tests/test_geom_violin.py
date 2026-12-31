@@ -1,13 +1,13 @@
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, coord_flip, facet_grid, geom_violin, ggplot
-from plotnine.data import mtcars
+
+from .data import DataFrame, mtcars
 
 n = 4
 m = 10
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.repeat([chr(65 + i) for i in range(n)], m),
         "y": (
@@ -152,3 +152,15 @@ def test_quantile_aesthetics():
         quantile_linetype=(0, (4, 4, 1, 4)),
     )
     assert p == "quantile_aesthetics"
+
+
+def test_violin_without_x():
+    # stat_ydensity adds an x when there is none
+    df = DataFrame({"y": [1, 2, 2, 3, 3, 3, 4, 4, 5]})
+    p = ggplot(df, aes(y="y")) + geom_violin()
+    p.draw_test()
+
+
+def test_violin_ignores_inherited_hatch() -> None:
+    p = ggplot(data, aes("x", "y", hatch="x")) + geom_violin()
+    assert not any(c.get_hatch() for c in p.draw().axes[0].collections)

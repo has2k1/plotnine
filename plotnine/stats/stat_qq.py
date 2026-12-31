@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from ..mapping.evaluation import after_stat
@@ -13,6 +13,8 @@ from .stat import stat
 if TYPE_CHECKING:
     from typing import Any
 
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray, FloatArrayLike
 
 
@@ -73,8 +75,8 @@ class stat_qq(stat):
         "alpha_beta": (3 / 8, 3 / 8),
     }
 
-    def compute_group(self, data, scales):
-        sample = cast("FloatArray", data["sample"].sort_values().to_numpy())
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
+        sample = cast("FloatArray", np.sort(frame.to_numpy(data["sample"])))
         theoretical = theoretical_qq(
             sample,
             self.params["distribution"],
@@ -83,7 +85,10 @@ class stat_qq(stat):
             quantiles=self.params["quantiles"],
             distribution_params=self.params["dparams"],
         )
-        return pd.DataFrame({"sample": sample, "theoretical": theoretical})
+        return frame.new(
+            {"sample": sample, "theoretical": theoretical},
+            backend=data.implementation,
+        )
 
 
 def theoretical_qq(
@@ -110,4 +115,7 @@ def theoretical_qq(
         )
 
     cdist = get_continuous_distribution(distribution)
-    return cdist.ppf(np.asarray(quantiles), **distribution_params)
+    return cast(
+        "FloatArray",
+        cdist.ppf(np.asarray(quantiles), **distribution_params),
+    )

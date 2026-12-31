@@ -2,7 +2,7 @@
 Functions/class to quickly create plots for development and testing
 """
 
-import pandas as pd
+from typing import TYPE_CHECKING
 
 from plotnine import (
     aes,
@@ -19,6 +19,12 @@ from plotnine import (
     labs,
     theme,
 )
+
+from .. import _frame as frame
+
+if TYPE_CHECKING:
+    from plotnine._mpl.layout_manager._plot_layout_items import TagPosition
+    from plotnine.ggplot import PlotAddable
 
 __all__ = ("geom", "legend", "plot", "rotate", "tag")
 
@@ -56,13 +62,14 @@ class _Geom:
     Create some simple geoms
     """
 
-    data = pd.DataFrame(
+    data = frame.new(
         {
             "cat": ["a", "b", "c", "d"],
             "cat2": ["r", "r", "s", "s"],
             "value": [1, 2, 3, 4],
-        }
-    )
+        },
+        backend=frame.default_backend(),
+    ).to_native()
 
     @property
     def points(self):
@@ -125,7 +132,7 @@ class _Rotate:
         return theme(**{name: element_text(angle=angle)})  # pyright: ignore[reportArgumentType]
 
 
-def tag(s, position="topleft"):
+def tag(s: str, position: "TagPosition" = "topleft") -> list["PlotAddable"]:
     """
     Create a tag at a position
     """

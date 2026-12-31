@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -22,7 +21,8 @@ from plotnine import (
     theme,
     theme_matplotlib,
 )
-from plotnine.data import mtcars
+
+from .data import DataFrame, mtcars
 
 black_frame = theme(
     legend_frame=element_rect(color="black"),
@@ -34,7 +34,7 @@ red_frame = theme(
     legend_ticks=element_line(color="red"),
 )
 
-data = pd.DataFrame({"x": range(11), "y": range(11)})
+data = DataFrame({"x": range(11), "y": range(11)})
 
 
 class TestLayout:
@@ -141,7 +141,7 @@ class TestLayout:
         assert p == "plot_margin_aspect_ratio"
 
     def test_plot_margin_protruding_axis_text(self):
-        data = pd.DataFrame({"x": np.arange(5), "y": np.arange(5) - 0.2})
+        data = DataFrame({"x": np.arange(5), "y": np.arange(5) - 0.2})
 
         p = (
             ggplot(data, aes("x", "y"))
@@ -432,7 +432,7 @@ class TestPlotTagLayout:
 
 
 def test_axis_text_justification():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": ["A", "BB", "CCCC", "DDDDD\nDDDDD"],
             "y": ["A", "BB", "CCCC", "DDDDDDDDDD"],

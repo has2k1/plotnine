@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 import pytest
 from mizani.transforms import label_log, log_trans
 
@@ -19,7 +18,9 @@ from plotnine import (
 )
 from plotnine.exceptions import PlotnineWarning
 
-data = pd.DataFrame({"x": 10 ** np.arange(4)})
+from .data import DataFrame
+
+data = DataFrame({"x": 10 ** np.arange(4)})
 
 
 def test_annotation_logticks():
@@ -54,7 +55,7 @@ def test_annotation_logticks_coord_trans():
 
 def test_annotation_logticks_faceting():
     n = len(data)
-    data2 = pd.DataFrame(
+    data2 = DataFrame(
         {"x": np.hstack([data["x"], data["x"]]), "g": list("a" * n + "b" * n)}
     )
     p = (
@@ -91,14 +92,7 @@ def test_annotation_logticks_coord_flip():
 
 
 def test_annotation_logticks_coord_flip_discrete():
-    data = pd.DataFrame({"x": 10.0 ** (np.arange(4) - 1)})
-    data2 = data.assign(
-        discrete=pd.Categorical(["A" + str(int(a)) for a in data["x"]])
-    )
-    # the range on the 'A' range is 0..1,
-    # but 0.1..100 on the y
-    # to verify we are using the correct range for the log ticks
-    data2 = data2.drop(data2.index[1:3])
+    data2 = DataFrame({"x": [0.1, 100.0], "discrete": ["A0", "A100"]})
     p = (
         ggplot(data2, aes("discrete", "x"))
         + annotation_logticks(sides="l", size=0.75)
@@ -115,14 +109,7 @@ def test_annotation_logticks_coord_flip_discrete():
 
 
 def test_annotation_logticks_coord_flip_discrete_bottom():
-    data = pd.DataFrame({"x": 10.0 ** (np.arange(4) - 1)})
-    data2 = data.assign(
-        discrete=pd.Categorical(["A" + str(int(a)) for a in data["x"]])
-    )
-    # the range on the 'A' range is 0..1,
-    # but 0.1..100 on the y
-    # to verify we are using the correct range for the log ticks
-    data2 = data2.drop(data2.index[1:3])
+    data2 = DataFrame({"x": [0.1, 100.0], "discrete": ["A0", "A100"]})
     p = (
         ggplot(data2, aes("x", "discrete"))
         + annotation_logticks(sides="b", size=0.75)
@@ -140,7 +127,7 @@ def test_annotation_logticks_coord_flip_discrete_bottom():
 
 def test_annotation_logticks_base_8():
     base = 8
-    data = pd.DataFrame({"x": base ** np.arange(4)})
+    data = DataFrame({"x": base ** np.arange(4)})
     # The grid should align with the logticks
     p = (
         ggplot(data, aes("x", "x"))
@@ -161,7 +148,7 @@ def test_annotation_logticks_base_8():
 
 def test_annotation_logticks_base_5():
     base = 5
-    data = pd.DataFrame({"x": base ** np.arange(4)})
+    data = DataFrame({"x": base ** np.arange(4)})
     # The grid should align with the logticks, and the logticks
     # should not have a midpoint
     p = (
@@ -203,7 +190,9 @@ def test_wrong_bases():
         p.draw_test()
 
     # x axis is discrete
-    data2 = data.assign(discrete=pd.Categorical([str(a) for a in data["x"]]))
+    data2 = DataFrame(
+        {"x": data["x"], "discrete": [str(a) for a in data["x"]]}
+    )
     p = (
         ggplot(data2, aes("discrete", "x"))
         + annotation_logticks(sides="b", size=0.75, base=None)
@@ -214,7 +203,6 @@ def test_wrong_bases():
         p.draw_test()
 
     # y axis is discrete
-    data2 = data.assign(discrete=pd.Categorical([str(a) for a in data["x"]]))
     p = (
         ggplot(data2, aes("x", "discrete"))
         + annotation_logticks(sides="l", size=0.75, base=None)
@@ -225,7 +213,6 @@ def test_wrong_bases():
         p.draw_test()
 
     # x axis is discrete + coord flip.
-    data2 = data.assign(discrete=pd.Categorical([str(a) for a in data["x"]]))
     p = (
         ggplot(data2, aes("discrete", "x"))
         + annotation_logticks(sides="b", size=0.75, base=None)
@@ -237,7 +224,6 @@ def test_wrong_bases():
         p.draw_test()
 
     # y axis is discrete + coord_flip
-    data2 = data.assign(discrete=pd.Categorical([str(a) for a in data["x"]]))
     p = (
         ggplot(data2, aes("x", "discrete"))
         + annotation_logticks(sides="l", size=0.75, base=None)

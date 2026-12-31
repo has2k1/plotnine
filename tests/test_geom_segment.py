@@ -1,11 +1,11 @@
-import pandas as pd
-
 from plotnine import aes, arrow, coord_flip, geom_segment, ggplot
+
+from .data import DataFrame
 
 n = 4
 
 # stepped horizontal line segments
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": range(1, n + 1),
         "xend": range(2, n + 2),

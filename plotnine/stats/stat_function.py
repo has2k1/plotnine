@@ -3,8 +3,8 @@ from __future__ import annotations
 import typing
 
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from ..mapping.evaluation import after_stat
@@ -13,8 +13,12 @@ from .stat import stat
 
 if typing.TYPE_CHECKING:
     from collections.abc import Callable
+    from typing import Any
 
-    from plotnine.typing import FloatArrayLike
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
+    from plotnine.mapping import aes
+    from plotnine.typing import DataLike, FloatArrayLike
 
 
 @document
@@ -66,26 +70,32 @@ class stat_function(stat):
     DEFAULT_AES = {"y": after_stat("fx")}
     CREATES = {"fx"}
 
-    def __init__(self, mapping=None, data=None, **kwargs):
+    def __init__(
+        self,
+        mapping: aes | None = None,
+        data: DataLike | None = None,
+        **kwargs: object,
+    ) -> None:
         if data is None:
 
-            def _data_func(data: pd.DataFrame) -> pd.DataFrame:
-                if data.empty:
-                    data = pd.DataFrame({"group": [1]})
-                return data
+            def _data_func(data: Any) -> Any:
+                df = frame.normalise(data)
+                if not len(df):
+                    df = frame.new({"group": [1]}, backend=df.implementation)
+                return df.to_native()
 
             data = _data_func
 
         super().__init__(mapping, data, **kwargs)
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         if not callable(self.params["fun"]):
             raise PlotnineError(
                 "stat_function requires parameter 'fun' to be "
                 "a function or any other callable object"
             )
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         old_fun: Callable[..., FloatArrayLike] = self.params["fun"]
         n = self.params["n"]
         args = self.params["args"]
@@ -124,5 +134,4 @@ class stat_function(stat):
         else:
             fx = [fun(val) for val in x]
 
-        new_data = pd.DataFrame({"x": x, "fx": fx})
-        return new_data
+        return frame.new({"x": x, "fx": fx}, backend=data.implementation)
