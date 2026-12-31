@@ -182,6 +182,27 @@ def test_contour_all_z_missing():
         assert len(p.layer_data(0)) == 0
 
 
+@pytest.mark.parametrize("geom", [geom_contour, geom_contour_filled])
+@pytest.mark.parametrize("facet", [True, False])
+@pytest.mark.filterwarnings("error::plotnine.exceptions.PlotnineWarning")
+def test_contour_skips_empty_surface(geom, facet):
+    x, y = np.indices((6, 6), dtype=float).reshape(2, -1)
+    grid = nw.from_native(DataFrame({"x": x, "y": y, "z": x * y}))
+    valid = grid.with_columns(m=nw.lit("a"))
+    empty = grid.with_columns(m=nw.lit("b"), z=nw.lit(np.nan))
+
+    def contours(data):
+        p = ggplot(data.to_native(), aes("x", "y", z="z"))
+        p += facet_wrap("m") if facet else aes(group="m")
+        return (p + geom(bins=4, na_rm=True)).layer_data(0)
+
+    expected = contours(valid)
+    for surfaces in ([valid, empty], [empty, valid]):
+        result = contours(nw.concat(surfaces))
+        assert "z" not in result.columns
+        assert result.equals(expected)
+
+
 def test_rotated_grid_draws_complete_contours():
     angle = np.pi / 6
     x, y = faithfuld["waiting"], faithfuld["eruptions"]

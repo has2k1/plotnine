@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from warnings import warn
 
+import narwhals as nw
+
 from .. import _frame as frame
 from .._utils import remove_missing
 from ..doctools import document
@@ -103,6 +105,13 @@ class stat_contour(stat):
             )
         if not len(heights):
             return data[:0]
+
+        # Skip entirely masked surfaces, keeping every grid point in the
+        # other groups, including those in the same panel.
+        if len(heights) < len(z):
+            data = data.filter(
+                nw.col("z").is_finite().any().over("PANEL", "group")
+            )
 
         self.params["z_range"] = (heights.min(), heights.max())
         return data
