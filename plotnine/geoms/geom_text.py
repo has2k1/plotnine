@@ -69,14 +69,15 @@ class geom_text(geom):
         See
         [](https://matplotlib.org/tutorials/advanced/patheffects_guide.html)
         documentation for more details.
-    rotation_mode : Literal["default", "anchor", "xtick", "ytick"], \
-        default="default"
-        How rotated text is aligned. If `None`{.py} or `"default"`{.py},
-        first rotate the text then align the bounding box of the rotated text.
-        If `"anchor"`{.py}, first align the unrotated text then rotate the
-        text around the point of alignment.
-        `"xtick"`{.py} and `"ytick"`{.py} adjust the horizontal and vertical
-        alignment so that the text visually points toward its anchor point.
+    rotation_mode :
+        How to align rotated text. With `"default"`{.py} or `None`{.py},
+        rotate the text first, then align its bounding box. With
+        `"anchor"`{.py}, align the text first, then rotate it about
+        the alignment point.
+
+        Matplotlib 3.11 and later also support `"xtick"`{.py} and
+        `"ytick"`{.py}. These adjust the horizontal and vertical alignment,
+        respectively, so the text points towards its anchor.
 
     See Also
     --------
