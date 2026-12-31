@@ -153,6 +153,14 @@ def test_histodot_breaks(options: dict) -> None:
     assert out.select("x", "width", "count").rows() == [(0.5, 1, 1), (2, 2, 1)]
 
 
+def test_histodot_left_closed_includes_last_break() -> None:
+    data = DataFrame({"x": [0, 1, 1, 2, 2, 2]})
+    p = ggplot(data, aes("x")) + stat_bindot(
+        method="histodot", geom="point", breaks=[0, 1, 2], right=False
+    )
+    assert list(p.layer_data()["count"]) == [1, 5]
+
+
 def test_histodot_y_breaks() -> None:
     from plotnine import scale_y_log10
 
