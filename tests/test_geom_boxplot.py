@@ -7,6 +7,7 @@ from plotnine import (
     ggplot,
     position_nudge,
 )
+from plotnine.stats.stat_boxplot import weighted_percentile
 
 from .data import DataFrame
 
@@ -88,6 +89,17 @@ def test_position_nudge():
         position=position_nudge(x=-0.1), size=2
     )
     assert p == "position_nudge"
+
+
+def test_weighted_percentiles_with_unsigned_weights() -> None:
+    values = np.array([3, 1, 2])
+    weights = np.array([1, 2, 1], dtype=np.uint8)
+    median = weighted_percentile(values, 50, weights)
+    assert isinstance(median, np.float64)
+    assert median == 1.75
+    np.testing.assert_allclose(
+        weighted_percentile(values, [75, 25], weights), [2.25, 1.375]
+    )
 
 
 def test_weight():

@@ -2,36 +2,51 @@ import scipy.stats as stats
 
 from ..exceptions import PlotnineError
 
-
-def _hasattrs(obj, attrs):
-    return all(hasattr(obj, attr) for attr in attrs)
-
-
-# Continuous univariate
-continuous = {
-    k for k in dir(stats) if _hasattrs(getattr(stats, k), ("pdf", "cdf"))
+continuous: set[str] = {
+    name
+    for name in dir(stats)
+    if isinstance(getattr(stats, name), stats.rv_continuous)
 }
-
-# Discrete univariate
-discrete = {k for k in dir(stats) if hasattr(getattr(stats, k), "pmf")}
-
-univariate = continuous | discrete
+discrete: set[str] = {
+    name
+    for name in dir(stats)
+    if isinstance(getattr(stats, name), stats.rv_discrete)
+}
+univariate: set[str] = continuous | discrete
 
 
 def get(name: str) -> stats.rv_continuous | stats.rv_discrete:
     """
-    Get any scipy.stats distribution of a given name
+    Look up a univariate SciPy distribution
+
+    Parameters
+    ----------
+    name :
+        Distribution name in `scipy.stats`, such as `norm` or `poisson`.
+
+    Raises
+    ------
+    PlotnineError
+        If the name does not identify a univariate distribution.
     """
-    try:
-        return getattr(stats, name)
-    except AttributeError as e:
-        msg = f"Unknown distribution '{name}'"
-        raise PlotnineError(msg) from e
+    if name not in univariate:
+        raise PlotnineError(f"Unknown distribution '{name}'")
+    return getattr(stats, name)
 
 
 def get_continuous_distribution(name: str) -> stats.rv_continuous:
     """
-    Get continuous scipy.stats distribution of a given name
+    Look up a continuous univariate SciPy distribution
+
+    Parameters
+    ----------
+    name :
+        Distribution name in `scipy.stats`, such as `norm`.
+
+    Raises
+    ------
+    ValueError
+        If the name does not identify a continuous univariate distribution.
     """
     if name not in continuous:
         msg = "Unknown continuous distribution '{}'"
@@ -42,10 +57,20 @@ def get_continuous_distribution(name: str) -> stats.rv_continuous:
 
 def get_univariate(name: str) -> stats.rv_continuous | stats.rv_discrete:
     """
-    Get univariate scipy.stats distribution of a given name
+    Look up a univariate SciPy distribution
+
+    Parameters
+    ----------
+    name :
+        Distribution name in `scipy.stats`, such as `norm` or `poisson`.
+
+    Raises
+    ------
+    ValueError
+        If the name does not identify a univariate distribution.
     """
     if name not in univariate:
         msg = "Unknown univariate distribution '{}'"
         raise ValueError(msg.format(name))
 
-    return get(name)
+    return getattr(stats, name)

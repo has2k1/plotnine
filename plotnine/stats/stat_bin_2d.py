@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import itertools
 import types
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -14,8 +14,17 @@ from .binning import cut, fuzzybreaks
 from .stat import stat
 
 if TYPE_CHECKING:
+    from typing import Protocol
+
     from plotnine._frame import DataFrame
     from plotnine.iapi import pos_scales
+
+    class _AxisParams(Protocol):
+        @property
+        def x(self) -> Any: ...
+
+        @property
+        def y(self) -> Any: ...
 
 
 @document
@@ -154,20 +163,21 @@ class stat_bin_2d(stat):
 stat_bin2d = stat_bin_2d
 
 
-def dual_param(value: Any) -> types.SimpleNamespace:
+def dual_param(value: Any) -> _AxisParams:
     """
-    Return duplicate of parameter value
+    Get the parameter value for each axis
 
-    Used to apply same value to x & y axes if only one
-    value is given.
+    Parameters
+    ----------
+    value :
+        A pair of values in x, y order or a single value for both axes.
+        An object with `x` and `y` attributes passes through unchanged
+        if it is iterable.
     """
-    if is_scalar(value):
-        return types.SimpleNamespace(x=value, y=value)
-
-    if hasattr(value, "x") and hasattr(value, "y"):
-        return value
-
-    if len(value) == 2:
-        return types.SimpleNamespace(x=value[0], y=value[1])
-    else:
-        return types.SimpleNamespace(x=value, y=value)
+    x = y = value
+    if not is_scalar(value):
+        if hasattr(value, "x") and hasattr(value, "y"):
+            return value
+        if len(value) == 2:
+            x, y = value[0], value[1]
+    return cast("_AxisParams", types.SimpleNamespace(x=x, y=y))

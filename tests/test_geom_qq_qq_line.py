@@ -1,5 +1,6 @@
 import narwhals as nw
 import numpy as np
+import pytest
 from scipy.stats import norm
 
 from plotnine import aes, geom_qq, geom_qq_line, ggplot
@@ -20,6 +21,14 @@ def test_normal_with_line():
     p = ggplot(normal_data, aes(sample="x")) + geom_qq() + geom_qq_line()
     # Roughly a straight line of points through the origin
     assert p == "normal_with_line"
+
+
+def test_qq_rejects_multivariate_distribution() -> None:
+    p = ggplot(normal_data, aes(sample="x")) + geom_qq(
+        distribution="multivariate_normal"
+    )
+    with pytest.raises(ValueError, match="Unknown continuous distribution"):
+        p.layer_data()
 
 
 def test_line_through_sample_quartiles():
