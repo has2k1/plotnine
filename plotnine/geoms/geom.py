@@ -293,10 +293,6 @@ class geom(ABC, metaclass=Register):
             built
         coord :
             Type of coordinate axes
-        params :
-            Combined *geom* and *stat* parameters. Also
-            includes the stacking order of the layer in
-            the plot (*zorder*)
         """
         for _, pdata in frame.group_split(data, "PANEL"):
             if len(pdata) == 0:
@@ -339,9 +335,6 @@ class geom(ABC, metaclass=Register):
             Coordinate (e.g. coord_cartesian) system of the geom.
         ax :
             Axes on which to plot.
-        params :
-            Combined parameters for the geom and stat. Also
-            includes the `zorder`.
         """
         for _, gdata in frame.group_split(data, "group"):
             self.draw_group(gdata, panel_params, coord, ax, self.params)

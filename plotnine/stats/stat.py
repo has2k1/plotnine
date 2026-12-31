@@ -265,8 +265,6 @@ class stat(ABC, metaclass=Register):
         ----------
         data :
             Data for the layer
-        params :
-            Parameters
 
         Returns
         -------
