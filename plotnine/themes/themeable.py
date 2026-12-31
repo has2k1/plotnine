@@ -11,8 +11,9 @@ that covers text also has to cover axis.title.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextlib import suppress
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, TypeAlias
 from warnings import warn
 
 import numpy as np
@@ -22,12 +23,13 @@ from .._mpl.axes import axis_at
 from .._utils import MARGIN_SIDE, has_alpha_channel, side_artists, to_rgba
 from .._utils.registry import RegistryHierarchyMeta
 from ..exceptions import PlotnineError, deprecated_themeable_name
+from ..typing import Side
 from .elements import element_blank
 from .elements.element_base import element_base
 
 if TYPE_CHECKING:
     from _collections_abc import dict_items, dict_values
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Mapping
     from typing import Any
 
     from matplotlib.artist import Artist
@@ -37,7 +39,12 @@ if TYPE_CHECKING:
 
     from plotnine import theme
     from plotnine.themes.targets import ThemeTargets
-    from plotnine.typing import PolarSide, Side
+    from plotnine.typing import PolarSide
+
+
+_ThemeElement: TypeAlias = (
+    element_base | str | float | complex | tuple[float, float] | Sequence[Side]
+)
 
 
 class themeable(metaclass=RegistryHierarchyMeta):
@@ -108,11 +115,9 @@ class themeable(metaclass=RegistryHierarchyMeta):
     [](`~plotnine.themes.theme.theme`) keyword arguments.
     """
 
-    theme_element: element_base | str | float | tuple[float, float]
+    theme_element: _ThemeElement
 
-    def __init__(
-        self, theme_element: element_base | str | float | tuple[float, float]
-    ):
+    def __init__(self, theme_element: _ThemeElement) -> None:
         self.theme_element = theme_element
         if isinstance(theme_element, element_base):
             self._properties: dict[str, Any] = theme_element.properties
