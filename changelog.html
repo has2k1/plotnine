@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>Changelog – plotnine 999.post1+g7edc80c45</title>
+<title>Changelog – plotnine 999.post1+g6cb8cd7e2</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -142,7 +142,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">plotnine 999.post1+g7edc80c45</span>
+    <span class="navbar-title">plotnine 999.post1+g6cb8cd7e2</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -493,6 +493,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><p>Calling <a href="./reference/ggplot.html#plotnine.ggplot.draw"><code>draw</code></a> more than once on the same plot no longer duplicates artists or leaves ticks and labels partially hidden. (<a href="https://github.com/has2k1/plotnine/issues/1009" title="Issue: #1009">#1009</a>)</p></li>
 <li><p><a href="./reference/stat_bin.html#plotnine.stat_bin"><code>stat_bin</code></a> now creates the documented <code>ngroup</code> computed variable, so <code>after_stat("ngroup")</code> works. The column was named <code>"ngroup:"</code> by mistake.</p></li>
 <li><p><a href="./reference/stat_qq_line.html#plotnine.stat_qq_line"><code>stat_qq_line</code></a> now computes the sample quantiles at <code>line_p</code> with linear interpolation (R’s default <code>quantile</code> type 7), like ggplot2. It used the <code>scipy.stats.mstats.mquantiles</code> defaults, which placed the line differently, most visibly for small samples.</p></li>
+<li><p>The default <code>bw="nrd0"</code> bandwidth of <a href="./reference/geom_density.html#plotnine.geom_density"><code>geom_density</code></a>, <a href="./reference/geom_violin.html#plotnine.geom_violin"><code>geom_violin</code></a>, <a href="./reference/geom_sina.html#plotnine.geom_sina"><code>geom_sina</code></a> and <a href="./reference/geom_beeswarm.html#plotnine.geom_beeswarm"><code>geom_beeswarm</code></a> now falls back to the standard deviation when the interquartile range of a group is 0, as R’s <code>bw.nrd0</code> does, e.g. when most of the values are 0. It fell back to the first value of the group, or 1, so the curve depended on the order of the rows.</p></li>
 </ul>
 </section>
 <section id="enhancements" class="level3">
