@@ -25,3 +25,12 @@ def test_aesthetics():
     )
 
     assert p == "aesthetics"
+
+
+def test_zero_width():
+    df = DataFrame({"x": [1, 2], "y": [1, 2]})
+    p = ggplot(df, aes("x", "y", ymin="y-1", ymax="y+1")) + geom_crossbar(
+        width=0
+    )
+    data = p.layer_data()
+    assert list(data["xmin"]) == list(data["xmax"])

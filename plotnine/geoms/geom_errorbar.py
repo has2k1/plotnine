@@ -50,7 +50,7 @@ class geom_errorbar(geom):
 
     def setup_data(self, data: DataFrame) -> DataFrame:
         if "width" not in data.columns:
-            if self.params["width"]:
+            if self.params["width"] is not None:
                 width = self.params["width"]
             else:
                 width = resolution(data["x"], False) * 0.9

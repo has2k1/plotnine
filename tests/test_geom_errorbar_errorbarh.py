@@ -1,3 +1,5 @@
+import pytest
+
 from plotnine import aes, geom_errorbar, geom_errorbarh, ggplot
 
 from .data import DataFrame
@@ -37,3 +39,23 @@ def test_errorbarh_aesthetics():
     )
 
     assert p == "errorbarh_aesthetics"
+
+
+def test_zero_width_and_height():
+    df = DataFrame({"x": [1, 2], "y": [1, 2]})
+    p = ggplot(df, aes("x", "y"))
+
+    data = (
+        p + geom_errorbar(aes(ymin="y-1", ymax="y+1"), width=0)
+    ).layer_data()
+    assert list(data["xmin"]) == list(data["xmax"])
+
+    data = (
+        p + geom_errorbarh(aes(xmin="x-1", xmax="x+1"), height=0)
+    ).layer_data()
+    assert list(data["ymin"]) == list(data["ymax"])
+
+    data = (
+        p + geom_errorbar(aes(ymin="y-1", ymax="y+1"), width=None)
+    ).layer_data()
+    assert list(data["xmax"] - data["xmin"]) == pytest.approx([0.9, 0.9])
