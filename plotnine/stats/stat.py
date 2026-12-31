@@ -116,7 +116,7 @@ class stat(ABC, metaclass=Register):
     """
 
     # All recognized parameters and their default values
-    default_params = _MergedDefaultParams()
+    default_params: _MergedDefaultParams = _MergedDefaultParams()
 
     _aesthetics_doc = "{aesthetics_table}"
 
@@ -124,12 +124,15 @@ class stat(ABC, metaclass=Register):
     # built.
     environment: Environment
 
+    params: dict[str, Any]
+    aes_params: dict[str, Any]
+
     def __init__(
         self,
         mapping: aes | None = None,
         data: DataLike | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
         kwargs = data_mapping_as_kwargs((data, mapping), kwargs)
         self._raw_kwargs = kwargs  # Will be used to create the geom
         overridden_params = self.default_params.keys() & kwargs.keys()

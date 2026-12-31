@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from .. import _frame as frame
@@ -12,6 +16,10 @@ from ._swarm import (
     swarm_widths,
 )
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -108,13 +116,13 @@ class stat_sina(stat):
     }
     CREATES = {"scaled"}
 
-    def setup_data(self, data):
+    def setup_data(self, data: DataFrame) -> DataFrame:
         return check_x_is_discrete(data)
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         setup_swarm_params(self.params, data)
 
-    def compute_panel(self, data, scales):
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         maxwidth = params["maxwidth"]
         data = self._compute_groups(data, scales)
@@ -146,10 +154,10 @@ class stat_sina(stat):
 
         return data
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         return estimate_group_density(
             data, scales, self.params, few_rows_density=0
         )
 
-    def finish_layer(self, data):
+    def finish_layer(self, data: DataFrame) -> DataFrame:
         return finish_swarm_layer(data, self.params["style"])

@@ -11,9 +11,11 @@ from ..scales.scale_discrete import scale_discrete
 if typing.TYPE_CHECKING:
     from typing import Literal
 
+    import numpy.typing as npt
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame, Series
+    from plotnine.scales.scale import scale
     from plotnine.typing import FloatArray, FloatArrayLike
 
 
@@ -27,7 +29,7 @@ __all__ = (
 )
 
 
-def freedman_diaconis_bins(a):
+def freedman_diaconis_bins(a: npt.ArrayLike) -> int:
     """
     Calculate number of hist bins using Freedman-Diaconis rule.
     """
@@ -245,7 +247,12 @@ def result_dataframe(
 
 
 def fuzzybreaks(
-    scale, breaks=None, boundary=None, binwidth=None, bins=30, right=True
+    scale: scale,
+    breaks: FloatArrayLike | None = None,
+    boundary: float | None = None,
+    binwidth: float | None = None,
+    bins: int = 30,
+    right: bool = True,
 ) -> FloatArray:
     """
     Compute fuzzy breaks
@@ -287,7 +294,7 @@ def fuzzybreaks(
         return np.asarray(scale.transform(breaks))
 
     recompute_bins = binwidth is not None
-    srange = scale.final_limits
+    srange: tuple[float, float] = scale.final_limits
 
     if binwidth is None or np.isnan(binwidth):
         if srange[0] == srange[1]:
@@ -303,7 +310,9 @@ def fuzzybreaks(
     # To minimise precision errors, we do not pass the boundary and
     # binwidth into np.arange as params. The resulting breaks
     # can then be adjusted to the next floating point number.
-    breaks = np.arange(boundary, srange[1] + binwidth, binwidth)
+    breaks = np.arange(
+        boundary, srange[1] + binwidth, binwidth, dtype=np.float64
+    )
     return _adjust_breaks(breaks, right)
 
 

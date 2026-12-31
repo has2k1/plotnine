@@ -8,8 +8,6 @@ from .contours import contour_bands
 from .stat_density_2d import stat_density_2d
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame
@@ -107,7 +105,7 @@ class stat_density_2d_filled(stat_density_2d):
         y: FloatArray,
         Z: FloatArray,
         breaks: FloatArray,
-        group: Any,
+        group: object,
         *,
         backend: Implementation | None = None,
     ) -> DataFrame:

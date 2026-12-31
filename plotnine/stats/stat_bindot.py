@@ -22,6 +22,7 @@ if typing.TYPE_CHECKING:
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame, Series
+    from plotnine.iapi import pos_scales
     from plotnine.typing import CoordRange, FloatArrayLike
 
 
@@ -106,7 +107,7 @@ class stat_bindot(stat):
     CREATES = {"width", "count", "density", "ncount", "ndensity"}
     DROPPED_AES = ["weight", "bin", "bincenter"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
         binaxis = params["binaxis"]
         if binaxis not in ("x", "y"):
@@ -133,7 +134,7 @@ class stat_bindot(stat):
                 PlotnineWarning,
             )
 
-    def compute_panel(self, data, scales):
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         if (
             params["method"] == "dotdensity"
@@ -153,7 +154,7 @@ class stat_bindot(stat):
             )
         return self._compute_groups(data, scales)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         backend = data.implementation
         weight = data["weight"] if "weight" in data.columns else None
@@ -260,7 +261,7 @@ def densitybin(
     x: FloatArrayLike | Series,
     weight: FloatArrayLike | Series | None,
     binwidth: float | None,
-    bins: int = 30,
+    bins: int | None = 30,
     rangee: CoordRange | tuple[np.floating, np.floating] | None = None,
     *,
     backend: Implementation | None = None,

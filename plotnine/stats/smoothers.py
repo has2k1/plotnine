@@ -14,13 +14,13 @@ from ._ols import LeastSquaresResults, add_constant, fit_least_squares
 from .stat import as_frame_of
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     import statsmodels.api as sm
     from narwhals.typing import IntoDataFrame
 
     from plotnine._frame import DataFrame
-    from plotnine.typing import FloatArray, FloatArrayLike
+    from plotnine.typing import FloatArray, FloatArrayLike, FloatSeries
 
 
 def predictdf(
@@ -168,7 +168,10 @@ def _predict_linear(
 
     if "se" in res:
         res["ymin"], res["ymax"] = tdist_ci(
-            res["y"], results.df_resid, res["se"], params["level"]
+            res["y"],
+            results.df_resid,
+            cast("FloatArray", res["se"]),
+            params["level"],
         )
     return frame.new(res, backend=data.implementation)
 
@@ -323,7 +326,9 @@ def glm(
     return frame.new(res, backend=data.implementation)
 
 
-def glm_formula(data, xseq, params):
+def glm_formula(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit with GLM formula
     """
@@ -461,7 +466,10 @@ def mavg(
     mean, std = _rolling_mean_std(y, method_args, params["se"])
     # Match the sampled windows before skipping the first results.
     step = method_args.get("step")
-    res = {"x": x[::step][window:], "y": mean[window:]}
+    res: dict[str, FloatArray | FloatSeries] = {
+        "x": x[::step][window:],
+        "y": mean[window:],
+    }
 
     if std is not None:
         stderr = std[window:]
@@ -511,7 +519,9 @@ def _rolling_mean_std(
     return mean, std
 
 
-def gpr(data, xseq, params):
+def gpr(
+    data: DataFrame, xseq: FloatArrayLike, params: dict[str, Any]
+) -> DataFrame:
     """
     Fit gaussian process
     """
@@ -544,7 +554,9 @@ def gpr(data, xseq, params):
         y, stderr = regressor.predict(Xseq, return_std=True)
         res["y"] = y
         res["se"] = cast("FloatArray", stderr)
-        res["ymin"], res["ymax"] = tdist_ci(y, n - 1, stderr, params["level"])
+        res["ymin"], res["ymax"] = tdist_ci(
+            y, n - 1, res["se"], params["level"]
+        )
     else:
         res["y"] = cast(
             "FloatArray", regressor.predict(Xseq, return_std=False)
@@ -553,7 +565,12 @@ def gpr(data, xseq, params):
     return frame.new(res, backend=data.implementation)
 
 
-def tdist_ci(x, dof, stderr, level):
+def tdist_ci(
+    x: FloatArray | FloatSeries,
+    dof: float | None,
+    stderr: FloatArray | FloatSeries,
+    level: float,
+) -> tuple[FloatArray | FloatSeries, FloatArray | FloatSeries]:
     """
     Confidence Intervals using the t-distribution
     """
@@ -572,7 +589,11 @@ def _mean_se(X: FloatArray, covariance: FloatArray) -> FloatArray:
     return np.sqrt(np.sum((X @ covariance) * X, axis=1))
 
 
-def separate_method_kwargs(method_args, init_method, fit_method):
+def separate_method_kwargs(
+    method_args: Mapping[str, Any],
+    init_method: Callable[..., Any],
+    fit_method: Callable[..., Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """
     Categorise kwargs passed to the stat
 

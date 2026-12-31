@@ -16,6 +16,7 @@ from .stat_summary import make_summary_fun
 
 if TYPE_CHECKING:
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -107,7 +108,7 @@ class stat_summary_bin(stat):
     }
     CREATES = {"bin", "width", "ymin", "ymax"}
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         keys = ("fun_data", "fun_y", "fun_ymin", "fun_ymax")
         if not any(self.params[k] for k in keys):
             warn(
@@ -127,7 +128,7 @@ class stat_summary_bin(stat):
                 self.params["random_state"]
             )
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         bins = self.params["bins"]
         breaks = self.params["breaks"]
         binwidth = self.params["binwidth"]
