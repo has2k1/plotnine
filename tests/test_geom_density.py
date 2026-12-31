@@ -71,15 +71,15 @@ def test_few_datapoints():
     assert p == "few_datapoints"
 
 
-def test_nrd0_uses_sd_when_iqr_is_zero():
+def test_nrd0_uses_sd_when_iqr_is_zero() -> None:
     # As in R's bw.nrd0, the sd is used when the IQR is 0
     x = np.array([0, 0, 0, 0, 0, 0, 0, 0, 5, 10])
     bw = 0.9 * np.std(x, ddof=1) * len(x) ** -0.2
     assert nrd0(x) == pytest.approx(bw)
     assert nrd0(x[::-1]) == pytest.approx(bw)
 
-    # When all the values are equal, the sd is 0 too
-    assert nrd0(np.array([2, 2])) == pytest.approx(0.9 * 2 * 2**-0.2)
+    # Rounding can give identical values a nonzero standard deviation.
+    assert nrd0(np.full(3, 0.1)) == pytest.approx(0.9 * 0.1 * 3**-0.2)
     assert nrd0(np.array([0, 0])) == pytest.approx(0.9 * 2**-0.2)
 
 
