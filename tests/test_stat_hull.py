@@ -1,9 +1,9 @@
-import pandas as pd
+import narwhals as nw
 import pytest
 
 from plotnine import aes, geom_point, ggplot, stat_hull
 
-from .data import mtcars
+from .data import DataFrame, mtcars
 
 
 def test_hull():
@@ -20,7 +20,7 @@ def test_hull():
 def test_hull_area():
     # A 2x3 rectangle and a right-angled triangle, both with an
     # interior point
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [0, 2, 2, 0, 1, 0, 4, 0, 1],
             "y": [0, 0, 3, 3, 1, 0, 0, 5, 1],
@@ -28,7 +28,7 @@ def test_hull_area():
         }
     )
     p = ggplot(data, aes("x", "y", group="g")) + stat_hull()
-    area = p.layer_data().groupby("group")["area"].unique()
+    out = nw.from_native(p.layer_data())
+    area = dict(out.select("group", "area").unique().iter_rows())
 
-    assert area.loc[1] == pytest.approx([6])
-    assert area.loc[2] == pytest.approx([10])
+    assert area == pytest.approx({1: 6, 2: 10})
