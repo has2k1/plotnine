@@ -281,6 +281,12 @@ title: Changelog
 
 ### Bug Fixes
 
+- [](:class:`~plotnine.geom_errorbar`) and
+  [](:class:`~plotnine.geom_crossbar`) with `width=0`, and
+  [](:class:`~plotnine.geom_errorbarh`) with `height=0`, now draw bars of
+  zero width. Previously the 0 was ignored and the bars were drawn wider
+  than the default.
+
 - `factor(x, ordered=True)` creates an ordered categorical. The `ordered`
   argument was ignored.
 
