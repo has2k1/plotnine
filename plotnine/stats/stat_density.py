@@ -279,7 +279,10 @@ def nrd0(x: FloatArrayLike) -> float:
     std_estimate = iqr(x) / 1.349
     low_std = min(std, std_estimate)
     if low_std == 0:
-        low_std = std_estimate or np.abs(np.asarray(x)[0]) or 1
+        if std == 0 or np.ptp(x) == 0:
+            low_std = np.abs(np.asarray(x)[0]) or 1
+        else:
+            low_std = std
     return 0.9 * low_std * (n**-0.2)
 
 
