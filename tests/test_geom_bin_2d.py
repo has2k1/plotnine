@@ -80,3 +80,22 @@ def test_density_per_unit_area() -> None:
     assert list(out["density"]) == [0.5, 0.25]
     empty = (p + aes(weight="w") + bins).layer_data()
     assert list(empty["density"]) == [0, 0]
+
+
+@pytest.mark.parametrize(
+    "edges",
+    [
+        np.array([-100, 100], dtype=np.int8),
+        np.array([-(2**63), 2**63 - 1], dtype=np.int64),
+        np.array([2**53, 2**53 + 1], dtype=np.uint64),
+    ],
+)
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_density_with_integer_breaks(edges, axis) -> None:
+    breaks = (edges, [0, 1]) if axis == "x" else ([0, 1], edges)
+    df = DataFrame({"x": [int(breaks[0][0])], "y": [int(breaks[1][0])]})
+    p = ggplot(df, aes("x", "y")) + geom_bin_2d(breaks=breaks)
+    out = p.layer_data()
+    width = int(edges[1]) - int(edges[0])
+    assert list(out["count"]) == [1]
+    assert list(out["density"]) == [1 / width]

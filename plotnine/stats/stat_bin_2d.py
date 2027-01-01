@@ -127,8 +127,8 @@ class stat_bin_2d(stat):
         table = np.zeros(shape)
         np.add.at(table, cells, weight[valid])
         total = table.sum()
-        widths = np.diff(xbreaks).astype(float)
-        heights = np.diff(ybreaks).astype(float)
+        widths = _bin_widths(xbreaks)
+        heights = _bin_widths(ybreaks)
 
         # create rectangles
         rects = []
@@ -161,6 +161,14 @@ class stat_bin_2d(stat):
 
 
 stat_bin2d = stat_bin_2d
+
+
+def _bin_widths(breaks: np.ndarray) -> np.ndarray:
+    # Subtract as Python integers to avoid overflow without rounding
+    # adjacent large edges to the same float.
+    if breaks.dtype.kind in "iu":
+        breaks = breaks.astype(object)
+    return np.diff(breaks).astype(float)
 
 
 def dual_param(value: Any) -> _AxisParams:
