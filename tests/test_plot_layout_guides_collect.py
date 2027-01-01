@@ -2,8 +2,6 @@
 Tests for `plot_layout(guides=...)` and cross-plot guide collection
 """
 
-import pandas as pd
-
 from plotnine import (
     aes,
     geom_line,
@@ -14,6 +12,8 @@ from plotnine import (
 from plotnine._utils.yippie import geom as g
 from plotnine._utils.yippie import plot
 from plotnine.composition import guide_area, plot_layout
+
+from .data import DataFrame
 
 
 def test_no_collect():
@@ -42,8 +42,8 @@ def test_collect_bottom():
 
 def test_collect_distinct_legends():
     # Two plots with different color limits → two separate legends
-    df1 = pd.DataFrame({"x": [0, 1], "y": [0, 1], "c": ["a", "b"]})
-    df2 = pd.DataFrame({"x": [0, 1], "y": [0, 1], "c": ["x", "y"]})
+    df1 = DataFrame({"x": [0, 1], "y": [0, 1], "c": ["a", "b"]})
+    df2 = DataFrame({"x": [0, 1], "y": [0, 1], "c": ["x", "y"]})
     p1 = plot.red + geom_point(aes("x", "y", color="c"), df1)
     p2 = plot.green + geom_point(aes("x", "y", color="c"), df2)
     p = (p1 | p2) + plot_layout(guides="collect")
@@ -53,7 +53,7 @@ def test_collect_distinct_legends():
 def test_collect_glyph_union():
     # Two plots with the same color scale but different geoms;
     # collected keys should overlay both glyph shapes.
-    df = pd.DataFrame(
+    df = DataFrame(
         {
             "cat": ["a", "b", "c", "d"],
             "cat2": ["r", "r", "s", "s"],
@@ -108,7 +108,7 @@ def test_inside_legend_stays_with_plot():
 
 def test_collect_colorbar():
     # Two plots with the same continuous color scale → one colorbar
-    df = pd.DataFrame(
+    df = DataFrame(
         {
             "cat": ["a", "b", "c", "d"],
             "cat2": ["r", "r", "s", "s"],

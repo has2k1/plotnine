@@ -58,6 +58,10 @@ from plotnine.scales.scale_xy import (
 )
 from plotnine.scales.scales import Scales, make_scale
 
+from .data import DataFrame, categorical
+
+PANDAS_LT_3 = Version(pd.__version__) < Version("3.0")
+
 
 # test palettes
 def test_discrete_color_palettes():
@@ -215,10 +219,12 @@ def test_linetype_palettes():
     assert len(items) == N
     assert all(isinstance(x, str) for x in items)
 
-    with pytest.warns(UserWarning):
-        # More values than palette has
-        items = s.palette(N + 5)
-        assert all(isinstance(x, str) for x in items[:N])
+    # Exceeding the default linetype capacity is an error rather than
+    # returning unusable line patterns that fail later during rendering.
+    with pytest.raises(
+        PlotnineError, match="at most 4 categories.*9 were requested"
+    ):
+        s.palette(N + 5)
 
     with pytest.raises(PlotnineError):
         s = scale_linetype_continuous()
@@ -384,6 +390,17 @@ def test_setting_limits():
     assert s.final_limits == tuple("abcdefg")
 
 
+@pytest.mark.parametrize(
+    ("mapping", "levels"),
+    [("g", ["b", "a"]), ("g", ["b"]), ("factor(x)", [2, 1])],
+)
+def test_hatch_limits(mapping: str, levels: list[str] | list[int]) -> None:
+    data = DataFrame({"x": [1, 2, 3], "g": ["a", "b", "c"]})
+    p = ggplot(data, aes("x", y=1, hatch=mapping)) + lims(hatch=levels)
+    scale = (p + geom_col()).build().scales.get_scales("hatch")
+    assert scale is not None and scale.get_breaks() == levels
+
+
 def test_discrete_xy_scale_limits():
     lst = list("abcd")
     x = pd.Series(pd.Categorical(lst, ordered=True))
@@ -398,7 +415,7 @@ def test_discrete_xy_scale_limits():
 
 
 def test_discrete_xy_scale_drop_limits():
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": list("aaaabbbbccccddd"), "c": list("112312231233123")}
     )
 
@@ -411,23 +428,23 @@ def test_discrete_xy_scale_drop_limits():
         assert p == "discrete_xy_scale_drop_limits"
 
 
-def test_setting_limits_transformed():
+def test_setting_limits_transformed() -> None:
     lst = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
     s = scale_y_continuous(trans="log10")
-    s.train(lst)
-    assert s.final_limits == (1, 10)
+    s.train(s.transform(lst))
+    assert s.final_limits == (0, 1)
 
     s = scale_y_continuous(trans="log10", limits=[2, 7])
-    s.train(lst)
+    s.train(s.transform(lst))
     assert s.final_limits == (np.log10(2), np.log10(7))
 
     s = scale_y_continuous(trans="log10", limits=[2, None])
-    s.train(lst)
+    s.train(s.transform(lst))
     assert s.final_limits == (np.log10(2), np.log10(10))
 
     s = scale_y_continuous(trans="log10", limits=[None, 7])
-    s.train(lst)
+    s.train(s.transform(lst))
     assert s.final_limits == (np.log10(1), np.log10(7))
 
 
@@ -512,13 +529,13 @@ def test_minor_breaks_trans():
 
 
 def test_expand_limits():
-    data = pd.DataFrame({"x": range(5, 11), "y": range(5, 11)})
+    data = DataFrame({"x": range(5, 11), "y": range(5, 11)})
     p = ggplot(data, aes("x", "y")) + geom_point() + expand_limits(y=(0, None))
     assert p == "expand_limits"
 
 
 def test_bool_mapping():
-    data = pd.DataFrame({"x": [1, 2, 3], "y": [True, False, False]})
+    data = DataFrame({"x": [1, 2, 3], "y": [True, False, False]})
     p = ggplot(data, aes("x", "y")) + geom_point()
     assert p == "bool_mapping"
 
@@ -597,7 +614,7 @@ def test_no_scale_discrete_breaks():
 
 
 def test_scale_without_a_mapping():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [1, 2, 3],
         }
@@ -629,6 +646,14 @@ def test_scale_discrete_mapping_nulls():
     assert res[2] == expected[2]
 
 
+@pytest.mark.parametrize("dtype", ["float32", "int8", "int16", "int32"])
+def test_continuous_position_limits(dtype: str) -> None:
+    x = np.array([0, 1, 2], dtype=dtype)
+    scale = scale_x_continuous()
+    npt.assert_array_equal(scale.map(x, (-1, 3)), x)
+    npt.assert_array_equal(scale.map(x, (-1, 1)), [0, 1, np.nan])
+
+
 def test_scale_continuous_mapping_nulls():
     # Handling of nans
     sc = scale_color.scale_fill_gradient("yellow", "blue", na_value="green")
@@ -638,7 +663,7 @@ def test_scale_continuous_mapping_nulls():
 
 
 def test_multiple_aesthetics():
-    data = pd.DataFrame({"x": [1, 2, 3], "y": [-1, -2, -3]})
+    data = DataFrame({"x": [1, 2, 3], "y": [-1, -2, -3]})
     p = (
         ggplot(data, aes("x", "x", color="factor(x)", fill="factor(y)"))
         + geom_point(size=9, stroke=2)
@@ -650,7 +675,7 @@ def test_multiple_aesthetics():
 
 
 def test_missing_manual_dict_aesthetic():
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": range(15), "y": range(15), "c": np.repeat(list("ABC"), 5)}
     )
 
@@ -664,8 +689,35 @@ def test_missing_manual_dict_aesthetic():
     assert p == "missing_manual_dict_aesthetic"
 
 
+@pytest.mark.parametrize("later", [["b"], ["b", None]])
+def test_missing_colour_across_layers(later: list[str | None]) -> None:
+    first = DataFrame({"k": ["a", None]})
+    second = DataFrame({"k": later})
+    p = (
+        ggplot(first, aes(x=1, y=1, color="k"))
+        + geom_point()
+        + geom_point(data=second)
+    )
+    built = p.build()
+    colours = [layer.data["color"].to_list() for layer in built.layers]
+    a, missing = colours[0]
+    scale = built.scales.get_scales("color")
+    assert scale is not None and missing == scale.na_value
+    assert list(scale.final_limits[:2]) == ["a", "b"]
+    assert len({a, colours[1][0], missing}) == 3
+    if len(later) == 2:
+        assert colours[1][1] == missing
+
+
+def test_unmatched_discrete_positions() -> None:
+    scale = scale_x_discrete()
+    x = pd.Series(["outside", None], dtype=object)
+    positions = scale.map(x, ["a", "b", np.nan])
+    npt.assert_array_equal(positions, [np.nan, 3])
+
+
 def test_missing_data_discrete_scale():
-    data = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", np.nan]})
+    data = DataFrame({"a": [1, 2, 3], "b": ["a", "b", None]})
 
     p = ggplot(data, aes("a", "a")) + geom_point(
         aes(fill="b"), stroke=0, size=10
@@ -674,7 +726,7 @@ def test_missing_data_discrete_scale():
 
 
 def test_missing_data_discrete_position_scale():
-    data = pd.DataFrame({"a": [1, 2, 3], "b": ["a", "b", None]})
+    data = DataFrame({"a": [1, 2, 3], "b": ["a", "b", None]})
 
     # The missing data is not removed
     p = ggplot(data, aes("a", "b")) + geom_point(
@@ -771,7 +823,7 @@ def test_legend_ordering_added_scales():
 
 
 def test_legend_ordering_with_identity_scale():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [1, 2, 3, 4],
             "y": [1, 2, 3, 4],
@@ -791,7 +843,7 @@ def test_legend_ordering_with_identity_scale():
 
 
 def test_breaks_and_labels_outside_of_limits():
-    data = pd.DataFrame({"x": range(5, 11), "y": range(5, 11)})
+    data = DataFrame({"x": range(5, 11), "y": range(5, 11)})
     p = (
         ggplot(data, aes("x", "y"))
         + geom_point()
@@ -836,7 +888,7 @@ def test_changing_scale_transform():
 def test_datetime_scale_limits():
     n = 6
 
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [datetime(x, 1, 1) for x in range(2000, 2000 + n)],
             "y": range(n),
@@ -856,7 +908,7 @@ def test_datetime_scale_limits():
 def test_datetime_scale_expansion():
     n = 6
 
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             "x": [datetime(x, 1, 1) for x in range(2000, 2000 + n)],
             "y": range(n),
@@ -873,8 +925,8 @@ def test_datetime_scale_expansion():
 
 
 def test_ordinal_scale():
-    data = pd.DataFrame(
-        {"x": pd.Categorical(list("abcd"), ordered=True), "y": [1, 2, 3, 4]}
+    data = DataFrame(
+        {"x": categorical(list("abcd"), ordered=True), "y": [1, 2, 3, 4]}
     )
 
     p = ggplot(data) + aes("x", "y", color="-y", fill="x") + geom_col(size=4)
@@ -883,7 +935,7 @@ def test_ordinal_scale():
 
 
 def test_layer_with_only_infs():
-    data = pd.DataFrame({"x": ["a", "b"]})
+    data = DataFrame({"x": ["a", "b"]})
     p = (
         ggplot(data, aes("x", "x"))
         + annotate(
@@ -902,11 +954,11 @@ def test_layer_with_only_infs():
 
 
 def test_discrete_scale_exceeding_maximum_number_of_values():
-    data = pd.DataFrame(
+    data = DataFrame(
         {
             # not that it's the second c that triggered a bug
             # in scale_discrete.map
-            "x": pd.Categorical(["c", "a", "c", "b", "c"]),
+            "x": categorical(["c", "a", "c", "b", "c"]),
             "y": [0, 1, 2, 2, 3],
         }
     )
@@ -921,9 +973,9 @@ def test_discrete_scale_exceeding_maximum_number_of_values():
 
 def test_discrete_scale_for_empty_layer():
     # Ref: https://github.com/has2k1/plotnine/issues/647
-    data1 = pd.DataFrame({"x": list("abc"), "y": [1, 2, 3], "g": list("AAA")})
+    data1 = DataFrame({"x": list("abc"), "y": [1, 2, 3], "g": list("AAA")})
 
-    data2 = pd.DataFrame({"x": list("abc"), "y": [4, 5, 6], "g": list("AAB")})
+    data2 = DataFrame({"x": list("abc"), "y": [4, 5, 6], "g": list("AAB")})
 
     p = (
         ggplot(aes("x", "y"))
@@ -936,10 +988,10 @@ def test_discrete_scale_for_empty_layer():
 
 
 def test_transform_aes_defaults_and_params():
-    data = pd.DataFrame({"x": range(5), "y": 10 ** np.arange(5)})
+    data = DataFrame({"x": range(5), "y": 10 ** np.arange(5)})
     # Another set of points that should be inline with the first set
     # both with and without the scale_y_log10.
-    data2 = pd.DataFrame({"x": [3.2, 3.4, 3.6, 3.8]})
+    data2 = DataFrame({"x": [3.2, 3.4, 3.6, 3.8]})
     yparam = list(10 ** data2["x"])
 
     p = (
@@ -952,7 +1004,7 @@ def test_transform_aes_defaults_and_params():
 
 
 def test_transform_datetime_aes_param():
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": range(5), "y": [datetime(2024, i, 1) for i in range(1, 6)]}
     )
     yparam: list[datetime] = list(data["y"] + timedelta(days=30))
@@ -986,3 +1038,22 @@ def test_scales_axis_positions():
         ]
     )
     assert s.axis_positions == ("top", "right")
+
+
+@pytest.mark.parametrize(
+    "limits", [[np.nan, "a", "b"], ["a", np.nan, "b"], ["a", "b", np.nan]]
+)
+def test_manual_colour_with_unmatched_and_missing_levels(
+    limits: list[str | float],
+) -> None:
+    data = DataFrame({"x": range(4), "g": ["a", "b", "c", None]})
+    p = (
+        ggplot(data, aes("x", "x", color="g"))
+        + geom_point()
+        + scale_color_manual(
+            values=["red", "blue"],
+            limits=limits,  # pyright: ignore[reportArgumentType]
+            na_value="grey",
+        )
+    )
+    assert list(p.layer_data()["color"]) == ["red", "blue", "grey", "grey"]

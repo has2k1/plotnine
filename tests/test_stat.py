@@ -2,11 +2,12 @@ import numpy as np
 import pytest
 
 from plotnine import aes, geom_bar, ggplot
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.geoms.geom import geom
 from plotnine.layer import layer
 from plotnine.stats.stat import stat
+
+from .data import DataFrame, mtcars
 
 
 def test_stat_basics():
@@ -95,8 +96,9 @@ def test_calculated_expressions():
 
 
 def test_removes_infinite_values():
-    data = mtcars.copy()
-    data.loc[[0, 5], "wt"] = [np.inf, -np.inf]
+    wt = mtcars["wt"].to_numpy().copy()
+    wt[[0, 5]] = [np.inf, -np.inf]
+    data = DataFrame({"wt": wt})
     p = ggplot(data, aes(x="wt")) + geom_bar()
 
     with pytest.warns(PlotnineWarning) as record:

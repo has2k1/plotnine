@@ -107,7 +107,7 @@ GEOM_PARAMS_TPL = """
 mapping : ~plotnine.mapping.aes.aes, default=None
     {mapping}
     {_aesthetics_doc}
-data : ~pandas.DataFrame, default=None
+data : DataFrame, default=None
     {data}
 stat : str | ~plotnine.stats.stat.stat, default="{default_stat}"
     {stat}
@@ -124,11 +124,17 @@ raster : bool, default={default_raster}
     {raster}
 """
 
+HATCH_LINEWIDTH_DOC = """
+hatch_linewidth :
+    Width of hatch strokes in points, independent of the outline
+    `size`. The default (`None`) uses Matplotlib's `hatch.linewidth`.
+"""
+
 STAT_PARAMS_TPL = """
 mapping : ~plotnine.mapping.aes.aes, default=None
     {mapping}
     {_aesthetics_doc}
-data : ~pandas.DataFrame, default=None
+data : DataFrame, default=None
     {data}
 geom : str | ~plotnine.geoms.geom.geom, default="{default_geom}"
     {stat}
@@ -466,6 +472,8 @@ def document_geom(geom: type[geom]) -> type[geom]:
         _aesthetics_doc=aesthetics_doc,
         **common_params_doc,
     ).strip()
+    if "hatch_linewidth" in d:
+        common_parameters += HATCH_LINEWIDTH_DOC.rstrip()
 
     docstring = docstring.replace("{usage}", usage)
     docstring = docstring.replace("{common_parameters}", common_parameters)

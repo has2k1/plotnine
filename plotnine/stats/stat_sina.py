@@ -1,5 +1,10 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
+from .. import _frame as frame
 from .._utils import jitter
 from ..doctools import document
 from ._swarm import (
@@ -11,6 +16,10 @@ from ._swarm import (
     swarm_widths,
 )
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -107,42 +116,48 @@ class stat_sina(stat):
     }
     CREATES = {"scaled"}
 
-    def setup_data(self, data):
+    def setup_data(self, data: DataFrame) -> DataFrame:
         return check_x_is_discrete(data)
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         setup_swarm_params(self.params, data)
 
-    def compute_panel(self, data, scales):
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         maxwidth = params["maxwidth"]
-        data = super().compute_panel(data, scales)
+        data = self._compute_groups(data, scales)
 
         if not len(data):
             return data
 
-        swarm_widths(data, params["scale"], "width_fraction")
-        data["xmin"] = data["x"] - maxwidth / 2
-        data["xmax"] = data["x"] + maxwidth / 2
-        data["x_diff"] = pseudorandom_offset(
-            data, maxwidth, "width_fraction", params
+        data = swarm_widths(data, params["scale"], "width_fraction")
+        x = frame.to_numpy(data["x"])
+        data = frame.assign(
+            data,
+            xmin=x - maxwidth / 2,
+            xmax=x + maxwidth / 2,
+            x_diff=pseudorandom_offset(
+                data, maxwidth, "width_fraction", params
+            ),
+            width=maxwidth,
         )
-        data["width"] = maxwidth
 
         # jitter y values if the input is integer,
         # but not if it is the same value
-        y = data["y"].to_numpy()
+        y = frame.to_numpy(data["y"])
         all_integers = (y == np.floor(y)).all()
         some_are_unique = len(np.unique(y)) > 1
         if all_integers and some_are_unique:
-            data["y"] = jitter(y, random_state=params["random_state"])
+            data = frame.assign(
+                data, y=jitter(y, random_state=params["random_state"])
+            )
 
         return data
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         return estimate_group_density(
             data, scales, self.params, few_rows_density=0
         )
 
-    def finish_layer(self, data):
+    def finish_layer(self, data: DataFrame) -> DataFrame:
         return finish_swarm_layer(data, self.params["style"])

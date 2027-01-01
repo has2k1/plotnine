@@ -5,9 +5,10 @@ import matplotlib.pyplot as plt
 import pytest
 
 from plotnine import aes, geom_text, ggplot, ggtitle, theme
-from plotnine.data import mtcars
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.ggplot import save_as_pdf_pages
+
+from .data import mtcars
 
 
 def p(N=3):

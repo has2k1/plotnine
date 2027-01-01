@@ -1,12 +1,13 @@
 import numpy as np
-import pandas as pd
 import pytest
 
 from plotnine import aes, arrow, ggplot, stat_function
 from plotnine.exceptions import PlotnineError
 
+from .data import DataFrame
+
 n = 10
-data = pd.DataFrame({"x": range(1, n + 1)})
+data = DataFrame({"x": range(1, n + 1)})
 
 
 def test_limits():

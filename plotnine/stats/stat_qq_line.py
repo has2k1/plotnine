@@ -1,14 +1,18 @@
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
-import pandas as pd
 
+from .. import _frame as frame
 from ..doctools import document
 from ..exceptions import PlotnineError
 from .stat import stat
 from .stat_qq import theoretical_qq
 
 if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray
 
 
@@ -64,20 +68,20 @@ class stat_qq_line(stat):
     CREATES = {"x", "y"}
     DROPPED_AES = ["sample"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         if len(self.params["line_p"]) != 2:
             raise PlotnineError(
                 "Cannot fit line quantiles. 'line_p' must be of length 2"
             )
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         from .distributions import get_continuous_distribution
 
         line_p = self.params["line_p"]
         dparams = self.params["dparams"]
 
         # Compute theoretical values
-        sample = cast("FloatArray", data["sample"].sort_values().to_numpy())
+        sample = cast("FloatArray", np.sort(frame.to_numpy(data["sample"])))
         theoretical = theoretical_qq(
             sample,
             self.params["distribution"],
@@ -90,7 +94,6 @@ class stat_qq_line(stat):
         # Compute slope & intercept of the line through the quantiles
         cdist = get_continuous_distribution(self.params["distribution"])
         x_coords = cdist.ppf(line_p, **dparams)
-        # Linear interpolation (R's quantile type 7), as used by ggplot2
         y_coords = np.quantile(sample, line_p)
         slope = (np.diff(y_coords) / np.diff(x_coords))[0]
         intercept = y_coords[0] - slope * x_coords[0]
@@ -103,5 +106,4 @@ class stat_qq_line(stat):
 
         x = np.asarray(x)
         y = slope * x + intercept
-        data = pd.DataFrame({"x": x, "y": y})
-        return data
+        return frame.new({"x": x, "y": y}, backend=data.implementation)

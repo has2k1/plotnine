@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -14,12 +13,14 @@ from plotnine import (
     scale_x_continuous,
 )
 
+from .data import DataFrame
+
 n = 4  # No. of ribbions in a vertical stack
 m = 100  # Points
 width = 2 * np.pi  # width of each ribbon
 x = np.linspace(0, width, m)
 
-data = pd.DataFrame(
+data = DataFrame(
     {
         "x": np.tile(x, n),
         "ymin": np.hstack([np.sin(x) + 2 * i for i in range(n)]),
@@ -86,7 +87,7 @@ def test_ribbon_facetting():
 
 
 def test_ribbon_coord_flip():
-    data = pd.DataFrame({"x": [0, 1, 2, 3, 4, 5], "y": [0, 3, 5, 5, 3, 0]})
+    data = DataFrame({"x": [0, 1, 2, 3, 4, 5], "y": [0, 3, 5, 5, 3, 0]})
 
     p = (
         ggplot(data, aes("x"))
@@ -101,7 +102,7 @@ def test_ribbon_where():
     m = 3
     n = 100
     values = np.linspace(0, 2 * m * np.pi, n)
-    data = pd.DataFrame({"x": range(n), "sin": np.sin(values)})
+    data = DataFrame({"x": range(n), "sin": np.sin(values)})
 
     p = (
         ggplot(data, aes("x", "sin"))
@@ -119,7 +120,7 @@ def test_ribbon_where():
 class TestOutlineType:
     x = np.arange(10)
     d = 5
-    data = pd.DataFrame(
+    data = DataFrame(
         {"x": x, "y1": x, "y2": x + 2 * d, "y3": x + 4 * d, "y4": x + 6 * d}
     )
 

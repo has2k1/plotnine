@@ -1,11 +1,12 @@
 import numpy as np
 import numpy.testing as npt
-import pandas as pd
 
 from plotnine import aes, geom_point, ggplot, stat_ellipse
 from plotnine.stats.stat_ellipse import cov_trob
 
-data = pd.DataFrame(
+from .data import DataFrame
+
+data = DataFrame(
     {
         "x": [1, 2, 3, 4, 5],
         "y": [1, 4, 3, 6, 7],

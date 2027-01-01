@@ -1,8 +1,19 @@
-from .._utils import groupby_apply
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import narwhals as nw
+
+from .. import _frame as frame
 from ..doctools import document
 from ..mapping.aes import ALL_AESTHETICS
 from ..mapping.evaluation import after_stat
 from .stat import stat
+from .stat_count import ensure_weights
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -39,29 +50,20 @@ class stat_sum(stat):
     DEFAULT_AES = {"size": after_stat("n"), "weight": 1}
     CREATES = {"n", "prop"}
 
-    def compute_panel(self, data, scales):
-        if "weight" not in data:
-            data["weight"] = 1
-
-        def count(df):
-            """
-            Do a weighted count
-            """
-            df["n"] = df["weight"].sum()
-            return df.iloc[0:1]
-
-        def ave(df):
-            """
-            Calculate proportion values
-            """
-            df["prop"] = df["n"] / df["n"].sum()
-            return df
-
-        # group by all present aesthetics other than the weight,
-        # then sum them (i.e no. of uniques) to get the raw count
-        # 'n', and the proportions 'prop' per group
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
+        data = ensure_weights(data)
         s: set[str] = set(data.columns) & ALL_AESTHETICS
-        by = list(s.difference(["weight"]))
-        counts = groupby_apply(data, by, count)
-        counts = groupby_apply(counts, "group", ave)
-        return counts
+        by = [c for c in data.columns if c in s and c != "weight"]
+
+        # Do a weighted count
+        counts = frame.group_apply(
+            data,
+            by,
+            lambda df: df.head(1).with_columns(n=nw.lit(df["weight"].sum())),
+        )
+
+        # Calculate proportion values
+        counts = counts.with_columns(
+            prop=nw.col("n") / nw.col("n").sum().over("group")
+        )
+        return frame.sort(counts, "group")

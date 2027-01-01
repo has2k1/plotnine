@@ -1,5 +1,4 @@
 import numpy as np
-import pandas as pd
 
 from plotnine import (
     aes,
@@ -10,9 +9,11 @@ from plotnine import (
     scale_size_radius,
 )
 
+from .data import DataFrame
+
 n = 16  # Some even number > 2
 
-data = pd.DataFrame({"x": range(n), "y": np.repeat(range(n // 2), 2)})
+data = DataFrame({"x": range(n), "y": np.repeat(range(n // 2), 2)})
 
 p0 = ggplot(data, aes("x", "y"))
 

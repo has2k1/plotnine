@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
 from warnings import warn
 
 import numpy as np
@@ -12,6 +15,10 @@ from .binning import (
     freedman_diaconis_bins,
 )
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -89,10 +96,10 @@ class stat_bin(stat):
     CREATES = {"width", "count", "density", "ncount", "ndensity", "ngroup"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
 
-        if "y" in data or "y" in params:
+        if "y" in data.columns or "y" in params:
             msg = "stat_bin() must not be used with a y aesthetic."
             raise PlotnineError(msg)
 
@@ -111,7 +118,7 @@ class stat_bin(stat):
             )
             warn(msg.format(params["bins"]), PlotnineWarning)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         if params["breaks"] is not None:
             breaks = np.asarray(params["breaks"])
@@ -135,7 +142,7 @@ class stat_bin(stat):
         new_data = assign_bins(
             data["x"],
             breaks,
-            data.get("weight"),
+            data["weight"] if "weight" in data.columns else None,
             params["pad"],
             params["closed"],
         )
