@@ -281,6 +281,10 @@ title: Changelog
 
 ### Bug Fixes
 
+- [](:class:`~plotnine.geom_point`) can mix regular marker tuples with
+  tuples of polygon vertices when using
+  [](:class:`~plotnine.scale_shape_identity`). ({{< issue 950 >}})
+
 - `factor(x, ordered=True)` creates an ordered categorical. The `ordered`
   argument was ignored.
 

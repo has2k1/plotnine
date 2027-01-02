@@ -117,8 +117,9 @@ def multitype_sort(arr: Iterable[Any]) -> list[Any]:
     Parameters
     ----------
     arr :
-        Values that can be compared within each type. Python integers,
-        floats and complex numbers share one group.
+        Python integers, floats and complex numbers share one group.
+        Tuples that cannot be compared, such as regular and polygon
+        markers, are ordered by their representation.
 
     Returns
     -------
@@ -129,7 +130,7 @@ def multitype_sort(arr: Iterable[Any]) -> list[Any]:
     Raises
     ------
     TypeError
-        If values in the same group cannot be ordered.
+        If values in a non-tuple group cannot be ordered.
     """
     groups = defaultdict(list)
     for x in arr:
@@ -137,4 +138,13 @@ def multitype_sort(arr: Iterable[Any]) -> list[Any]:
             groups["number"].append(x)
         else:
             groups[type(x)].append(x)
-    return [x for group in groups.values() for x in sorted(group)]
+
+    result = []
+    for kind, group in groups.items():
+        try:
+            result.extend(sorted(group))
+        except TypeError:
+            if kind is not tuple:
+                raise
+            result.extend(sorted(group, key=repr))
+    return result

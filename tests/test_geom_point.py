@@ -2,6 +2,7 @@ import string
 
 import numpy as np
 
+from plotnine import _frame as frame
 from plotnine import (
     aes,
     coord_equal,
@@ -10,6 +11,7 @@ from plotnine import (
     guides,
     lims,
     scale_color_identity,
+    scale_shape_identity,
     scale_shape_manual,
 )
 
@@ -124,6 +126,23 @@ class TestColorFillonUnfilledShape:
         p = self.p + aes(color="z", fill="x")
         # Same as above
         assert p == "color_only_mapping"
+
+
+def test_mixed_marker_tuples():
+    # https://github.com/has2k1/plotnine/issues/950
+    pentagon = (5, 0, 60)
+    house = ((-2, -3), (-2, -1), (0, 0), (2, -1), (2, -3), (-2, -3))
+    data = frame.new(
+        {"x": [0, 1, 2], "y": 0, "shape": [pentagon, house, pentagon]},
+        backend=frame.backend_of(DataFrame()),
+    )
+    p = (
+        ggplot(data.to_native(), aes("x", "y", shape="shape"))
+        + geom_point()
+        + scale_shape_identity(guide=None)
+    )
+    points = p.draw().axes[0].collections
+    assert [c.get_offsets()[:, 0].tolist() for c in points] == [[0, 2], [1]]
 
 
 def test_custom_shapes():

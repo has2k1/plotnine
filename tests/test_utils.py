@@ -137,6 +137,30 @@ def test_ninteraction():
     assert ninteraction(frame.normalise(data)) == [1]
 
 
+def test_multitype_sort_marker_tuples():
+    pentagon = (5, 0, 60)
+    star = (5, 1, 60)
+    house = ((-2, -3), (-2, -1), (0, 0), (2, -1), (2, -3), (-2, -3))
+    assert frame.multitype_sort([pentagon, star, house]) == [
+        house,
+        pentagon,
+        star,
+    ]
+    values = [3, house, "a", 1, pentagon, "b"]
+    assert frame.multitype_sort(values) == [1, 3, house, pentagon, "a", "b"]
+    assert frame.multitype_sort([(10, 0, 0), pentagon]) == [
+        pentagon,
+        (10, 0, 0),
+    ]
+
+
+def test_ninteraction_unorderable_elements():
+    pentagon = (5, 0, 60)
+    house = ((-2, -3), (-2, -1), (0, 0), (2, -1), (2, -3), (-2, -3))
+    data = pd.DataFrame({"shape": [pentagon, house, pentagon, house]})
+    assert ninteraction(frame.normalise(data)) == [2, 1, 2, 1]
+
+
 def test_ninteraction_drops_unused_categorical_levels_with_missing():
     data = pd.DataFrame(
         {

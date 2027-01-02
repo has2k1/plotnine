@@ -66,8 +66,17 @@ class geom_point(geom):
         params: dict[str, Any],
     ) -> None:
         data = coord.transform(data, panel_params)
-        units = "shape"
-        for _, udata in frame.group_split(data, units, drop_missing=False):
+        try:
+            groups = list(frame.group_split(data, "shape", drop_missing=False))
+        except TypeError:
+            # Regular marker tuples and polygon vertices cannot be ordered
+            # together. Draw those groups in first-seen order.
+            groups = list(
+                frame.group_split(
+                    data, "shape", drop_missing=False, sort=False
+                )
+            )
+        for _, udata in groups:
             geom_point.draw_unit(udata, panel_params, coord, ax, params)
 
     @staticmethod
