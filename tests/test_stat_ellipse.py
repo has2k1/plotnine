@@ -1,7 +1,9 @@
 import numpy as np
 import numpy.testing as npt
+import pytest
 
 from plotnine import aes, geom_point, ggplot, stat_ellipse
+from plotnine.exceptions import PlotnineWarning
 from plotnine.stats.stat_ellipse import cov_trob
 
 from .data import DataFrame
@@ -25,6 +27,33 @@ def test_ellipse():
     )
 
     assert p == "ellipse"
+
+
+@pytest.mark.parametrize("type", ["t", "norm", "euclid"])
+@pytest.mark.parametrize(
+    "degenerate",
+    [
+        # Perfectly correlated points
+        {"x": [1, 2, 3, 4, 5, 6], "y": [2, 4, 6, 8, 10, 12]},
+        # A constant variable
+        {"x": [1, 1, 1, 1, 1], "y": [1, 2, 3, 4, 5]},
+    ],
+)
+def test_ellipse_degenerate_data(type, degenerate):
+    # A singular covariance matrix has no ellipse to draw. Warn and
+    # draw nothing for the group instead of failing the whole plot.
+    # The euclid type only needs the smaller variance, so perfectly
+    # correlated points still get a circle.
+    p = (
+        ggplot(DataFrame(degenerate), aes("x", "y"))
+        + geom_point()
+        + stat_ellipse(type=type)
+    )
+    if type == "euclid" and len(set(degenerate["x"])) > 1:
+        p.draw()
+    else:
+        with pytest.warns(PlotnineWarning, match="singular covariance"):
+            p.draw()
 
 
 def test_cov_trob_2d():

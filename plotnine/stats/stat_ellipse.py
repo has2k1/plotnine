@@ -66,8 +66,7 @@ class stat_ellipse(stat):
         dfn = 2
         dfd = len(data) - 1
 
-        if dfd < 3:
-            warn("Too few points to calculate an ellipse", PlotnineWarning)
+        def empty() -> DataFrame:
             return frame.new(
                 {
                     "x": frame.series(
@@ -80,26 +79,50 @@ class stat_ellipse(stat):
                 backend=data.implementation,
             )
 
-        m: FloatArray = data.select("x", "y").to_numpy().astype(float)
+        if dfd < 3:
+            warn("Too few points to calculate an ellipse", PlotnineWarning)
+            return empty()
 
-        # The stats used to create the ellipse
-        if type_ == "t":
-            res = cov_trob(m)
-            cov = res["cov"]
-            center = res["center"]
-        elif type_ == "norm":
-            cov = np.cov(m, rowvar=False)
-            center = np.mean(m, axis=0)
-        elif type_ == "euclid":
-            cov = np.cov(m, rowvar=False)
-            cov = np.diag(np.repeat(np.diag(cov).min(), 2))
-            center = np.mean(m, axis=0)
-        else:
+        if type_ not in ("t", "norm", "euclid"):
             raise ValueError(f"Unknown value for type={type_}")
 
-        # numpy's cholesky function does not guarantee upper/lower
-        # triangular factorization.
-        chol_decomp = linalg.cholesky(cov, lower=False)
+        m: FloatArray = data.select("x", "y").to_numpy().astype(float)
+
+        # The stats used to create the ellipse. Degenerate data, e.g.
+        # a constant variable or perfectly correlated points, gives a
+        # singular covariance matrix with no ellipse to draw. Warn and
+        # draw nothing for this group, as with too few points, instead
+        # of failing the whole plot.
+        try:
+            # cov_trob divides by the singular values, which are zero
+            # for degenerate data; the resulting non-finite values are
+            # reported by the warning below, not as RuntimeWarnings.
+            with np.errstate(divide="ignore", invalid="ignore"):
+                if type_ == "t":
+                    res = cov_trob(m)
+                    cov = res["cov"]
+                    center = res["center"]
+                elif type_ == "norm":
+                    cov = np.cov(m, rowvar=False)
+                    center = np.mean(m, axis=0)
+                else:  # euclid
+                    cov = np.cov(m, rowvar=False)
+                    cov = np.diag(np.repeat(np.diag(cov).min(), 2))
+                    center = np.mean(m, axis=0)
+
+                # numpy's cholesky function does not guarantee
+                # upper/lower triangular factorization.
+                chol_decomp = linalg.cholesky(cov, lower=False)
+
+            if not np.isfinite(chol_decomp).all():
+                raise ValueError("Non-finite covariance matrix")
+        except (ValueError, np.linalg.LinAlgError):
+            warn(
+                "Cannot calculate an ellipse for degenerate data "
+                "with a singular covariance matrix",
+                PlotnineWarning,
+            )
+            return empty()
 
         # Parameters of the ellipse
         if type_ == "euclid":

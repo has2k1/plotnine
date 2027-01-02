@@ -281,6 +281,11 @@ title: Changelog
 
 ### Bug Fixes
 
+- [](:class:`~plotnine.stat_ellipse`) no longer fails the whole plot
+  when a group's data is degenerate, e.g. a constant variable or
+  perfectly correlated points. It warns and draws no ellipse for that
+  group, as it already did for groups with too few points.
+
 - `factor(x, ordered=True)` creates an ordered categorical. The `ordered`
   argument was ignored.
 
