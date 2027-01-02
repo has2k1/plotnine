@@ -1,7 +1,14 @@
 import numpy as np
 import pytest
 
-from plotnine import aes, coord_flip, facet_grid, geom_violin, ggplot
+from plotnine import (
+    aes,
+    coord_flip,
+    facet_grid,
+    geom_violin,
+    ggplot,
+    theme_bw,
+)
 
 from .data import DataFrame, mtcars
 
@@ -164,3 +171,64 @@ def test_violin_without_x():
 def test_violin_ignores_inherited_hatch() -> None:
     p = ggplot(data, aes("x", "y", hatch="x")) + geom_violin()
     assert not any(c.get_hatch() for c in p.draw().axes[0].collections)
+
+
+def _violin_artist_zorders(ax) -> list[float]:
+    artists = [*ax.collections, *ax.lines, *ax.patches]
+    return [artist.get_zorder() for artist in artists]
+
+
+def test_ungrouped_numeric_x() -> None:
+    # #1196: a single violin with numeric x and no discrete group
+    df = DataFrame({"x": np.ones(m), "y": np.linspace(-2, 2, m)})
+    p = (
+        ggplot(df, aes("x", "y"))
+        + geom_violin(
+            fill="#4c72b0",
+            color="#1b365d",
+            size=1,
+            draw_quantiles=[0.25, 0.5, 0.75],
+            quantile_color="white",
+            quantile_size=1,
+        )
+        + theme_bw()
+    )
+    assert p == "ungrouped_numeric_x"
+
+
+def test_ungrouped_zorder() -> None:
+    # #1196: ungrouped violins must stay in [zorder, zorder + 1)
+    df = DataFrame({"x": np.ones(m), "y": np.linspace(-2, 2, m)})
+    quantiles = [0.25, 0.5, 0.75]
+
+    p = ggplot(df, aes("x", "y")) + geom_violin(draw_quantiles=quantiles)
+    ax = p.draw().axes[0]
+    ungrouped_zorders = _violin_artist_zorders(ax)
+    assert ungrouped_zorders
+    assert all(z == pytest.approx(1.9) for z in ungrouped_zorders)
+    assert all(z > ax.xaxis.get_zorder() for z in ungrouped_zorders)
+    assert all(1 <= z < 2 for z in ungrouped_zorders)
+
+    p_group = ggplot(df, aes("x", "y", group=1)) + geom_violin(
+        draw_quantiles=quantiles
+    )
+    grouped_zorders = _violin_artist_zorders(p_group.draw().axes[0])
+    assert grouped_zorders == ungrouped_zorders
+
+    p_cat = ggplot(data, aes("x", "y")) + geom_violin(draw_quantiles=quantiles)
+    cat_zorders = sorted(set(_violin_artist_zorders(p_cat.draw().axes[0])))
+    expected_cat = [1 + 0.9 / g for g in range(1, n + 1)]
+    assert cat_zorders == pytest.approx(sorted(expected_cat))
+
+    p_layers = (
+        ggplot(data, aes("x", "y"))
+        + geom_violin()
+        + geom_violin(aes(x=1), data=df)
+    )
+    layer_zorders = _violin_artist_zorders(p_layers.draw().axes[0])
+    first_layer = [z for z in layer_zorders if z < 2]
+    second_layer = [z for z in layer_zorders if z >= 2]
+    assert first_layer
+    assert second_layer
+    assert max(first_layer) < min(second_layer)
+    assert all(2 <= z < 3 for z in second_layer)
