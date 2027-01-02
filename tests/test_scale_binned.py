@@ -6,8 +6,9 @@ import numpy as np
 import numpy.testing as npt
 import pandas as pd
 import pytest
+from mizani.bounds import censor
 
-from plotnine import aes, geom_bar, ggplot
+from plotnine import aes, geom_bar, geom_point, ggplot
 from plotnine.exceptions import PlotnineError, PlotnineWarning
 from plotnine.scales.scale_alpha import scale_alpha_binned
 from plotnine.scales.scale_binned import _BinIntervals, scale_binned
@@ -307,6 +308,66 @@ def test_binned_y_scale_maps_each_position_aesthetic():
     assert {"y", "ymin", "ymax", "lower", "middle", "upper"} <= set(
         scale.aesthetics
     )
+
+
+@pytest.mark.parametrize("scale_cls", [scale_x_binned, scale_y_binned])
+def test_binned_position_maps_censored_out_of_bounds_values_to_na(scale_cls):
+    scale = scale_cls(breaks=[5], limits=(0, 10), oob=censor)
+    scale.train([1, 9])
+
+    result = scale.map(np.array([-10, 1, np.nan, 9, 100]))
+    npt.assert_allclose(result, [np.nan, 1, np.nan, 2, np.nan], equal_nan=True)
+
+    custom_na = scale_cls(
+        breaks=[5], limits=(0, 10), oob=censor, na_value=-1.0
+    )
+    custom_na.train([1, 9])
+    npt.assert_allclose(
+        custom_na.map(np.array([-10, 1, np.nan, 9, 100])),
+        [-1.0, 1.0, -1.0, 2.0, -1.0],
+    )
+
+
+def test_binned_position_censor_drops_out_of_bounds_rows():
+    data = DataFrame({"x": [-10, 1, 9, 100]})
+    p = (
+        ggplot(data, aes("x"))
+        + geom_bar()
+        + scale_x_binned(breaks=[5], limits=(0, 10), oob=censor)
+    )
+
+    with pytest.warns(PlotnineWarning, match="Removed 2 rows"):
+        layer = nw.from_native(p.layer_data()).sort("x")
+
+    npt.assert_allclose(layer["x"], [2.5, 7.5])
+    npt.assert_allclose(layer["count"], [1, 1])
+
+    points = DataFrame({"x": [1, 2, 3, 4], "y": [-10.0, 1.0, 9.0, 100.0]})
+    p_y = (
+        ggplot(points, aes("x", "y"))
+        + geom_point()
+        + scale_y_binned(breaks=[5], limits=(0, 10), oob=censor)
+    )
+    layer_y = nw.from_native(p_y.layer_data())
+    npt.assert_allclose(
+        layer_y["y"].to_numpy(),
+        [np.nan, 2.5, 7.5, np.nan],
+        equal_nan=True,
+    )
+
+
+def test_binned_position_censor_handles_all_out_of_bounds_data():
+    data = DataFrame({"x": [-10, 100]})
+    p = (
+        ggplot(data, aes("x"))
+        + geom_bar()
+        + scale_x_binned(breaks=[5], limits=(0, 10), oob=censor)
+    )
+
+    with pytest.warns(PlotnineWarning, match="Removed 2 rows"):
+        layer = nw.from_native(p.layer_data())
+
+    assert len(layer) == 0
 
 
 @pytest.mark.parametrize(
