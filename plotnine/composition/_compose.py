@@ -57,12 +57,12 @@ class Compose:
     The combine plots or compositions into a single composition.
     Both operands are either a plot or a composition.
 
-    `/`
+    `|`
 
     :   Arrange operands side by side.
         Powered by the subclass [](`~plotnine.composition.Beside`).
 
-    `|`
+    `/`
 
     :   Arrange operands vertically.
         Powered by the subclass [](`~plotnine.composition.Stack`).
@@ -109,6 +109,28 @@ class Compose:
     plotnine.composition.Stack : To arrange plots vertically
     plotnine.composition.Wrap : To arrange in a grid
     plotnine.composition.plot_spacer : To add a blank space between plots
+
+    Examples
+    --------
+    Free scales let facets use different ranges, not different scale
+    transformations. To reverse the x-axis in just one panel, make that panel
+    a separate plot and compose it with the other one.
+
+    >>> from plotnine import aes, geom_point, ggplot, labs, scale_x_reverse
+    >>> from plotnine.data import mtcars
+    >>> left = (
+    ...     ggplot(mtcars[mtcars["am"] == 0], aes("wt", "mpg"))
+    ...     + geom_point()
+    ...     + scale_x_reverse()
+    ...     + labs(title="Automatic transmission")
+    ... )
+    >>> right = (
+    ...     ggplot(mtcars[mtcars["am"] == 1], aes("wt", "mpg"))
+    ...     + geom_point()
+    ...     + labs(title="Manual transmission")
+    ... )
+    >>> composed = left | right
+    >>> composed.show()  # doctest: +SKIP
     """
 
     _figure_state: _FigureState
