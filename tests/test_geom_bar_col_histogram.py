@@ -287,6 +287,22 @@ def test_histogram_weights():
     assert p == "histogram_weights"
 
 
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"breaks": [1, 2, 3]},
+        {"binwidth": 1, "boundary": 1},
+    ],
+)
+def test_histogram_closed_includes_outer_edges(params) -> None:
+    data = DataFrame({"x": [1, 2, 2, 3, 3, 3]})
+    p = ggplot(data, aes("x"))
+    right = p + geom_histogram(closed="right", **params)
+    left = p + geom_histogram(closed="left", **params)
+    assert list(right.layer_data()["count"]) == [3, 3]
+    assert list(left.layer_data()["count"]) == [1, 5]
+
+
 @pytest.mark.parametrize("breaks", [[0, 2, 1, 3], [0, 1, 1, 2]])
 def test_invalid_histogram_breaks(breaks: list[int]) -> None:
     p = ggplot(data, aes("x")) + geom_histogram(breaks=breaks)

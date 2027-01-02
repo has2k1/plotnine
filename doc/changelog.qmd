@@ -408,6 +408,11 @@ title: Changelog
   computed variable, so `after_stat("ngroup")` works. The column was named
   `"ngroup:"` by mistake.
 
+- [](:class:`~plotnine.stat_bin`) with `closed="left"` and
+  [](:class:`~plotnine.stat_bindot`) with `method="histodot"` and
+  `right=False` no longer drop the values that are equal to the last
+  break. The last bin now includes both of its edges.
+
 - [](:class:`~plotnine.stat_qq_line`) now computes the sample quantiles at
   `line_p` with linear interpolation (R's default `quantile` type 7), like
   ggplot2. It used the `scipy.stats.mstats.mquantiles` defaults, which placed

@@ -160,7 +160,7 @@ def assign_bins(
         If `True`, add empty bins at either end of `x`.
     closed :
         Whether the right or left edges of the bins are part of the
-        bin.
+        bin. Values on the outer edges are always included.
     backend :
         Library for the result. If `None`, use the library of `x` if it
         is a series, otherwise use the default library.
@@ -184,6 +184,10 @@ def assign_bins(
         weight[np.isnan(weight)] = 0
 
     bin_idx = cut(x, breaks, right=right, include_lowest=True)
+    if not right:
+        # The last bin includes both edges, just like the first bin
+        # does when the bins are closed on the right.
+        bin_idx[x == breaks[-1]] = len(breaks) - 2
     bin_widths = np.diff(breaks)
     bin_x = (breaks[:-1] + breaks[1:]) * 0.5
 
