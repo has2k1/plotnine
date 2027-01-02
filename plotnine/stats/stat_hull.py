@@ -67,7 +67,8 @@ class stat_hull(stat):
             {
                 "x": x[idx],
                 "y": y[idx],
-                "area": hull.area,
+                # For 2D input, ConvexHull.area is the perimeter
+                "area": hull.volume,
             },
             backend=data.implementation,
         )
