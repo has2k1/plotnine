@@ -63,11 +63,15 @@ class stat_ecdf(stat):
         else:
             x = np.linspace(values.min(), values.max(), n)
 
+        # Adding infinite endpoints promotes integer coordinates to float
+        # and can collapse distinct values before their ranks are computed.
+        probabilities = ecdf(values, x)
         if pad:
             x = np.hstack([-np.inf, x, np.inf])
+            probabilities = np.hstack([0, probabilities, 1])
 
         return frame.new(
-            {"x": x, "ecdf": ecdf(values, x)}, backend=data.implementation
+            {"x": x, "ecdf": probabilities}, backend=data.implementation
         )
 
 
