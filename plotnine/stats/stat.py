@@ -299,19 +299,25 @@ class stat(ABC, metaclass=Register):
             self.__class__.__name__,
         )
 
-        data = remove_missing(
-            data,
-            na_rm=self.params.get("na_rm", False),
-            vars=list(self.REQUIRED_AES | self.NON_MISSING_AES),
-            name=self.__class__.__name__,
-            finite=True,
-        )
+        data = self._handle_na(data)
 
         def compute_panel(pdata: DataFrame) -> DataFrame:
             pscales = layout.get_scales(pdata["PANEL"].item(0))
             return as_frame_of(self.compute_panel(pdata, pscales), pdata)
 
         return frame.group_apply(data, "PANEL", compute_panel)
+
+    def _handle_na(self, data: DataFrame) -> DataFrame:
+        """
+        Handle non-finite values after validation and before splitting panels
+        """
+        return remove_missing(
+            data,
+            na_rm=self.params.get("na_rm", False),
+            vars=list(self.REQUIRED_AES | self.NON_MISSING_AES),
+            name=self.__class__.__name__,
+            finite=True,
+        )
 
     def compute_panel(
         self, data: DataFrame, scales: pos_scales

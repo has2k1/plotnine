@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from warnings import warn
 
-from mizani.utils import min_max
+import narwhals as nw
 
 from .. import _frame as frame
+from .._utils import remove_missing
 from ..doctools import document
+from ..exceptions import PlotnineWarning
 from .contours import (
     contour_breaks,
     contour_lines,
@@ -74,15 +77,43 @@ class stat_contour(stat):
     CREATES = {"level", "nlevel", "piece"}
     DROPPED_AES = ["z", "weight"]
 
-    def setup_params(self, data: DataFrame) -> None:
-        # Use one surface range for the full layer so facet panels share
-        # comparable contour heights.
-        self.params["z_range"] = min_max(
-            frame.to_numpy(data["z"]), na_rm=True, finite=True
-        )
-
     def setup_data(self, data: DataFrame) -> DataFrame:
         return drop_duplicate_xy(data)
+
+    def _handle_na(self, data: DataFrame) -> DataFrame:
+        # Keep the coordinates of masked heights. Otherwise a whole missing
+        # row or column disappears when xyz_to_grid reconstructs the axes.
+        na_rm = self.params["na_rm"]
+        data = remove_missing(
+            data,
+            na_rm=na_rm,
+            vars=["x", "y"],
+            name=self.__class__.__name__,
+            finite=True,
+        )
+
+        # ContourPy masks non-finite z values. Only finite heights contribute
+        # to the shared range across panels.
+        z = data["z"]
+        heights = z.filter(frame.is_finite(z))
+        if len(heights) < len(z) and not na_rm:
+            warn(
+                f"{self.__class__.__name__} : Masked {len(z) - len(heights)} "
+                "non-finite z values.",
+                PlotnineWarning,
+            )
+        if not len(heights):
+            return data[:0]
+
+        # Skip entirely masked surfaces, keeping every grid point in the
+        # other groups, including those in the same panel.
+        if len(heights) < len(z):
+            data = data.filter(
+                nw.col("z").is_finite().any().over("PANEL", "group")
+            )
+
+        self.params["z_range"] = (heights.min(), heights.max())
+        return data
 
     def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
