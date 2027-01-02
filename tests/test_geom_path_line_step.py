@@ -173,3 +173,27 @@ def test_fully_censored_path(n: int) -> None:
 
     with pytest.warns(PlotnineWarning, match=f"Removed {n} rows"):
         p.draw_test()
+
+
+@pytest.mark.parametrize("direction", ["hv", "vh", "mid"])
+def test_step_varying_aesthetics(direction) -> None:
+    from matplotlib.collections import LineCollection
+
+    df = DataFrame(
+        {
+            "x": [1, 2, 3, 4],
+            "y": [1, 3, 2, 5],
+            "z": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+    p = ggplot(df, aes("x", "y", color="z", group=1)) + geom_step(
+        direction=direction
+    )
+    fig = p.draw()
+    ax = fig.axes[0]
+    colls = [c for c in ax.collections if isinstance(c, LineCollection)]
+    assert len(colls) == 1
+    colors = colls[0].get_edgecolor()
+    # the last vertex of an hv/vh path does not start a segment
+    expected = 4 if direction == "mid" else 3
+    assert len({tuple(c) for c in colors}) == expected

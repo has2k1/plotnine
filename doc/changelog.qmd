@@ -281,6 +281,10 @@ title: Changelog
 
 ### Bug Fixes
 
+- `geom_step` now draws `color`, `alpha`, `size` and `linetype` that vary
+  within a group. It used the first observation's values for the whole line.
+  {{< issue 1193 >}}
+
 - `factor(x, ordered=True)` creates an ordered categorical. The `ordered`
   argument was ignored.
 
