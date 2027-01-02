@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -9,6 +11,8 @@ from .stat import stat
 from .stat_qq import theoretical_qq
 
 if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray
 
 
@@ -64,13 +68,13 @@ class stat_qq_line(stat):
     CREATES = {"x", "y"}
     DROPPED_AES = ["sample"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         if len(self.params["line_p"]) != 2:
             raise PlotnineError(
                 "Cannot fit line quantiles. 'line_p' must be of length 2"
             )
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         from .distributions import get_continuous_distribution
 
         line_p = self.params["line_p"]

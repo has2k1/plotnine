@@ -20,11 +20,10 @@ from .contours import (
 from .stat import stat
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray
 
 
@@ -78,7 +77,7 @@ class stat_contour(stat):
     CREATES = {"level", "nlevel", "piece"}
     DROPPED_AES = ["z", "weight"]
 
-    def setup_data(self, data):
+    def setup_data(self, data: DataFrame) -> DataFrame:
         return drop_duplicate_xy(data)
 
     def _handle_na(self, data: DataFrame) -> DataFrame:
@@ -116,7 +115,7 @@ class stat_contour(stat):
         self.params["z_range"] = (heights.min(), heights.max())
         return data
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         breaks = contour_breaks(
             params["z_range"],
@@ -152,7 +151,7 @@ class stat_contour(stat):
         y: FloatArray,
         Z: FloatArray,
         breaks: FloatArray,
-        group: Any,
+        group: object,
         *,
         backend: Implementation | None = None,
     ) -> DataFrame:

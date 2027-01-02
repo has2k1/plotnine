@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame, Series
+    from plotnine.iapi import pos_scales
     from plotnine.typing import CoordRange, FloatArray, FloatArrayLike
 
 
@@ -126,7 +127,7 @@ class stat_density(stat):
     CREATES = {"density", "count", "scaled", "n"}
     DROPPED_AES = ["weight"]
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         params = self.params
         lookup = {
             "biweight": "biw",
@@ -149,7 +150,7 @@ class stat_density(stat):
             )
             raise PlotnineError(msg)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         weight = data["weight"] if "weight" in data.columns else None
 
         if self.params["trim"]:
@@ -275,10 +276,13 @@ def nrd0(x: FloatArrayLike) -> float:
         )
 
     std: float = np.std(x, ddof=1)
-    std_estimate: float = iqr(x) / 1.349
+    std_estimate = iqr(x) / 1.349
     low_std = min(std, std_estimate)
     if low_std == 0:
-        low_std = std_estimate or np.abs(np.asarray(x)[0]) or 1
+        if std == 0 or np.ptp(x) == 0:
+            low_std = np.abs(np.asarray(x)[0]) or 1
+        else:
+            low_std = std
     return 0.9 * low_std * (n**-0.2)
 
 

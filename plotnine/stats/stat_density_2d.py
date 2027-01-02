@@ -16,11 +16,11 @@ from .density import kde, setup_kde_params
 from .stat import restore_constant_columns, stat
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame
+    from plotnine.facets.layout import Layout
+    from plotnine.iapi import pos_scales
     from plotnine.mapping._eval_environment import Categories
     from plotnine.typing import FloatArray, FloatArrayLike
 
@@ -152,7 +152,7 @@ class stat_density_2d(stat):
                 f"'count'; got {params['contour_var']!r}."
             )
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         params = self.params
         package = params["package"]
         kde_params = params["kde_params"]
@@ -187,7 +187,7 @@ class stat_density_2d(stat):
             backend=data.implementation,
         )
 
-    def compute_layer(self, data, layout):
+    def compute_layer(self, data: DataFrame, layout: Layout) -> DataFrame:
         # Estimate every density before selecting breaks so the complete
         # layer, including all facet panels, shares contour heights.
         params = self.params
@@ -230,7 +230,7 @@ class stat_density_2d(stat):
         y: FloatArray,
         Z: FloatArray,
         breaks: FloatArray,
-        group: Any,
+        group: object,
         *,
         backend: Implementation | None = None,
     ) -> DataFrame:

@@ -42,6 +42,7 @@ AnyArray: TypeAlias = NDArray[Any]
 BoolArray: TypeAlias = NDArray[np.bool_]
 FloatArray: TypeAlias = NDArray[np.floating]
 IntArray: TypeAlias = NDArray[np.int64]
+RealArray: TypeAlias = NDArray[np.integer | np.floating]
 StrArray: TypeAlias = NDArray[np.str_]
 
 # Series. At runtime, they can be series of any dataframe library
@@ -55,6 +56,9 @@ FloatSeries: TypeAlias = "pd.Series[float]"
 AnyArrayLike: TypeAlias = "AnyArray | AnySeries | Sequence[Any]"
 IntArrayLike: TypeAlias = "IntArray | IntSeries | Sequence[int]"
 FloatArrayLike: TypeAlias = "FloatArray | FloatSeries | Sequence[float]"
+RealArrayLike: TypeAlias = (
+    "RealArray | IntSeries | FloatSeries | Sequence[float]"
+)
 
 # Input data can be a dataframe of any library supported by narwhals
 # (e.g. pandas and polars), a dataframe factory or things that are

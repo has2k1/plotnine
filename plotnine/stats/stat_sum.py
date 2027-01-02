@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import narwhals as nw
 
 from .. import _frame as frame
@@ -6,6 +10,10 @@ from ..mapping.aes import ALL_AESTHETICS
 from ..mapping.evaluation import after_stat
 from .stat import stat
 from .stat_count import ensure_weights
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -42,7 +50,7 @@ class stat_sum(stat):
     DEFAULT_AES = {"size": after_stat("n"), "weight": 1}
     CREATES = {"n", "prop"}
 
-    def compute_panel(self, data, scales):
+    def compute_panel(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         data = ensure_weights(data)
         s: set[str] = set(data.columns) & ALL_AESTHETICS
         by = [c for c in data.columns if c in s and c != "weight"]

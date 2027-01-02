@@ -1,9 +1,20 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, overload
+
 import numpy as np
 
 from .. import _frame as frame
 from .._utils import resolution
 from ..doctools import document
 from .stat import stat
+
+if TYPE_CHECKING:
+    import numpy.typing as npt
+
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
+    from plotnine.typing import RealArrayLike
 
 
 @document
@@ -82,17 +93,17 @@ class stat_boxplot(stat):
     }
     DROPPED_AES: list[str] = ["x", "y", "weight"]
 
-    def setup_data(self, data):
+    def setup_data(self, data: DataFrame) -> DataFrame:
         if "x" not in data.columns:
             data = frame.assign(data, x=0)
         return data
 
-    def setup_params(self, data):
+    def setup_params(self, data: DataFrame) -> None:
         if self.params["width"] is None:
             x = data["x"] if "x" in data.columns else 0
             self.params["width"] = resolution(x, False) * 0.75
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         n = len(data)
         y = frame.to_numpy(data["y"])
         if "weight" in data.columns:
@@ -133,19 +144,42 @@ class stat_boxplot(stat):
         return frame.new(d, backend=data.implementation)
 
 
-def weighted_percentile(a, q, weights=None):
+@overload
+def weighted_percentile(
+    a: RealArrayLike,
+    q: float | np.integer | np.floating,
+    weights: RealArrayLike | None = None,
+) -> np.float64: ...
+
+
+@overload
+def weighted_percentile(
+    a: RealArrayLike, q: RealArrayLike, weights: RealArrayLike | None = None
+) -> npt.NDArray[np.float64]: ...
+
+
+def weighted_percentile(
+    a: RealArrayLike,
+    q: float | np.integer | np.floating | RealArrayLike,
+    weights: RealArrayLike | None = None,
+) -> np.float64 | npt.NDArray[np.float64]:
     """
-    Compute the weighted q-th percentile of data
+    Compute weighted percentiles
 
     Parameters
     ----------
-    a : array_like
-        Input that can be converted into an array.
-    q : array_like[float]
-        Percentile or sequence of percentiles to compute. Must be int
-        the range [0, 100]
-    weights : array_like
-        Weights associated with the input values.
+    a :
+        Values to summarise.
+    q :
+        One or more percentiles in the range [0, 100].
+    weights :
+        Weight of each value. By default, all values have equal weight.
+
+    Returns
+    -------
+    :
+        A single value for a scalar `q`, or an array of values in the
+        order of the requested percentiles.
     """
     # Calculate and interpolate weighted percentiles
     # method derived from https://en.wikipedia.org/wiki/Percentile
@@ -153,21 +187,22 @@ def weighted_percentile(a, q, weights=None):
     if weights is None:
         weights = np.ones(len(a))
 
-    weights = np.asarray(weights)
-    q = np.asarray(q)
+    a = np.asanyarray(a)
+    weights = np.asarray(weights, dtype=float)
+    probabilities = np.asarray(q, dtype=np.float64) / 100
 
-    C = 1
     idx_s = np.argsort(a)
     a_s = a[idx_s]
     w_n = weights[idx_s]
     S_N = np.sum(weights)
     S_n = np.cumsum(w_n)
-    p_n = (S_n - C * w_n) / (S_N + (1 - 2 * C) * w_n)
-    pcts = np.interp(q / 100.0, p_n, a_s)
-    return pcts
+    p_n = (S_n - w_n) / (S_N - w_n)
+    return np.interp(probabilities, p_n, a_s)
 
 
-def weighted_boxplot_stats(x, weights=None, whis=1.5):
+def weighted_boxplot_stats(
+    x: RealArrayLike, weights: RealArrayLike | None = None, whis: float = 1.5
+) -> dict[str, Any]:
     """
     Calculate weighted boxplot plot statistics
 
@@ -194,6 +229,7 @@ def weighted_boxplot_stats(x, weights=None, whis=1.5):
     is the use of a weighted percentile calculation and then using linear
     interpolation to map weight percentiles back to data.
     """
+    x = np.asanyarray(x)
     if weights is None:
         q1, med, q3 = np.percentile(x, (25, 50, 75))
         n = len(x)

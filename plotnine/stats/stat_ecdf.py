@@ -10,6 +10,8 @@ from ..mapping.evaluation import after_stat
 from .stat import stat
 
 if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
     from plotnine.typing import FloatArray, FloatArrayLike
 
 
@@ -52,7 +54,7 @@ class stat_ecdf(stat):
     CREATES = {"ecdf"}
     DROPPED_AES = ["weight"]
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         n, pad = self.params["n"], self.params["pad"]
         values = frame.to_numpy(data["x"])
 

@@ -8,8 +8,6 @@ from .contours import contour_bands
 from .stat_contour import stat_contour
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from narwhals import Implementation
 
     from plotnine._frame import DataFrame
@@ -78,7 +76,7 @@ class stat_contour_filled(stat_contour):
         y: FloatArray,
         Z: FloatArray,
         breaks: FloatArray,
-        group: Any,
+        group: object,
         *,
         backend: Implementation | None = None,
     ) -> DataFrame:

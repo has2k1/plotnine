@@ -14,7 +14,9 @@ from .stat import stat
 if TYPE_CHECKING:
     from typing import Any
 
-    from plotnine.typing import FloatArray, FloatArrayLike
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
+    from plotnine.typing import FloatArray, RealArray, RealArrayLike
 
 
 @document
@@ -53,7 +55,7 @@ class stat_ellipse(stat):
     }
     DROPPED_AES = ["weight"]
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         import scipy.stats as stats
         from scipy import linalg
 
@@ -117,62 +119,49 @@ class stat_ellipse(stat):
 
 
 def cov_trob(
-    x,
-    wt: FloatArrayLike | None = None,
-    cor=False,
-    center: FloatArrayLike | bool = True,
-    nu=5,
-    maxit=25,
-    tol=0.01,
-):
+    x: RealArray,
+    wt: RealArrayLike | None = None,
+    cor: bool = False,
+    center: RealArrayLike | bool = True,
+    nu: float = 5,
+    maxit: int = 25,
+    tol: float = 0.01,
+) -> dict[str, Any]:
     """
-    Covariance Estimation for Multivariate t Distribution
+    Estimate covariance under a multivariate t distribution
 
-    Estimates a covariance or correlation matrix assuming the
-    data came from a multivariate t distribution: this provides
-    some degree of robustness to outlier without giving a high
-    breakdown point.
-
-    **credit**: This function a port of the R function
-    `MASS::cov.trob`.
+    This port of `MASS::cov.trob` offers some resistance to outliers
+    but has a low breakdown point.
 
     Parameters
     ----------
-    x : array
-        data matrix. Missing values (NaNs) are not allowed.
-    wt : array
-        A vector of weights for each case: these are treated as
-        if the case i actually occurred `wt[i]` times.
-    cor : bool
-        Flag to choose between returning the correlation
-        (`cor=True`) or covariance (`cor=False`) matrix.
-    center : array | bool
-        A logical value or a numeric vector providing the location
-        about which the covariance is to be taken.
-        If `center=False`, no centering is done; if
-        `center=True` the MLE of the location vector is used.
-    nu : int
-        'degrees of freedom' for the multivariate t distribution.
-        Must exceed 2 (so that the covariance matrix is finite).
-    maxit : int
-        Maximum number of iterations in fitting.
-    tol : float
-        Convergence tolerance for fitting.
+    x :
+        Data matrix with one observation per row. All values must be finite.
+    wt :
+        Frequency of each observation. Weights must be non-negative
+        and at least one must be positive. The default is equal weights.
+    cor :
+        If `True`, also return the correlation matrix.
+    center :
+        Use `True` to estimate the centre by maximum likelihood or
+        `False` to use the origin. To fix the centre elsewhere, supply
+        one value per column of `x`.
+    nu :
+        Degrees of freedom of the t distribution. This must exceed 2
+        for the covariance matrix to be finite.
+    maxit :
+        Maximum number of iterations.
+    tol :
+        Stop when every weight changes by less than this amount.
 
     Returns
     -------
-    out : dict
-        A dictionary with the following key-value
-
-        - `cov` : the fitted covariance matrix.
-        - `center` : the estimated or specified location vector.
-        - `wt` : the specified weights: only returned if the
-           wt argument was given.
-        - `n_obs` : the number of cases used in the fitting.
-        - `cor` : the fitted correlation matrix: only returned
-          if `cor=True`.
-        - `call` : The matched call.
-        - `iter` : The number of iterations used.
+    :
+        The fitted covariance matrix (`cov`), centre (`center`),
+        number of observations with positive weight (`n_obs`) and
+        zero-based index of the last iteration (`iter`). The result
+        also includes `cor` when requested and `wt0` when weights
+        are supplied.
 
     References
     ----------
@@ -186,11 +175,13 @@ def cov_trob(
     """
     from scipy import linalg
 
-    def test_values(x):
+    def test_values(x: RealArray) -> None:
         if np.isnan(x).any() or np.isinf(x).any():
             raise ValueError("Missing or infinite values in 'x'")
 
-    def scale_simp(x: FloatArray, center: FloatArray, n: int, p: int):
+    def scale_simp(
+        x: RealArray, center: RealArray, n: int, p: int
+    ) -> RealArray:
         return x - np.repeat([center], n, axis=0)
 
     x = np.asarray(x)

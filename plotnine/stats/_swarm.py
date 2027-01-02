@@ -148,7 +148,7 @@ def estimate_group_density(
             frame.to_numpy(dens["x"]),
             dens_y,
             bounds_error=False,
-            fill_value="extrapolate",  # pyright: ignore
+            fill_value="extrapolate",
         )
         density = densf(y)
         scaled = density / dens_y.max()

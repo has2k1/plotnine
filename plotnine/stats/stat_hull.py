@@ -1,8 +1,16 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from .. import _frame as frame
 from ..doctools import document
 from .stat import stat
+
+if TYPE_CHECKING:
+    from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 @document
@@ -46,7 +54,7 @@ class stat_hull(stat):
     DEFAULT_PARAMS = {"geom": "path", "qhull_options": None}
     CREATES = {"area"}
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         from scipy.spatial import ConvexHull
 
         x, y = frame.to_numpy(data["x"]), frame.to_numpy(data["y"])

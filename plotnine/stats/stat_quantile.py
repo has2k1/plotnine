@@ -13,6 +13,7 @@ from .stat import stat
 
 if TYPE_CHECKING:
     from plotnine._frame import DataFrame
+    from plotnine.iapi import pos_scales
 
 
 # method_args are any of the keyword args (other than q) for
@@ -77,7 +78,7 @@ class stat_quantile(stat):
         except TypeError:
             params["quantiles"] = (params["quantiles"],)
 
-    def compute_group(self, data, scales):
+    def compute_group(self, data: DataFrame, scales: pos_scales) -> DataFrame:
         res = [
             quant_pred(q, data, self.params) for q in self.params["quantiles"]
         ]

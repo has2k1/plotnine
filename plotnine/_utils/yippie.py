@@ -2,6 +2,8 @@
 Functions/class to quickly create plots for development and testing
 """
 
+from typing import TYPE_CHECKING
+
 from plotnine import (
     aes,
     element_blank,
@@ -19,6 +21,10 @@ from plotnine import (
 )
 
 from .. import _frame as frame
+
+if TYPE_CHECKING:
+    from plotnine._mpl.layout_manager._plot_layout_items import TagPosition
+    from plotnine.ggplot import PlotAddable
 
 __all__ = ("geom", "legend", "plot", "rotate", "tag")
 
@@ -126,7 +132,7 @@ class _Rotate:
         return theme(**{name: element_text(angle=angle)})  # pyright: ignore[reportArgumentType]
 
 
-def tag(s, position="topleft"):
+def tag(s: str, position: "TagPosition" = "topleft") -> list["PlotAddable"]:
     """
     Create a tag at a position
     """
