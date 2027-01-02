@@ -50,7 +50,7 @@ class geom_errorbarh(geom):
 
     def setup_data(self, data: DataFrame) -> DataFrame:
         if "height" not in data.columns:
-            if self.params["height"]:
+            if self.params["height"] is not None:
                 height = self.params["height"]
             else:
                 height = resolution(data["y"], False) * 0.9
