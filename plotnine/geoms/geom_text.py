@@ -79,6 +79,17 @@ class geom_text(geom):
         `"ytick"`{.py}. These adjust the horizontal and vertical alignment,
         respectively, so the text points towards its anchor.
 
+        ```python
+        import matplotlib.patheffects as path_effects
+
+        geom_text(
+            path_effects=[
+                path_effects.Stroke(linewidth=3, foreground="white"),
+                path_effects.Normal(),
+            ]
+        )
+        ```
+
     See Also
     --------
     plotnine.geom_label
