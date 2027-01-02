@@ -4106,7 +4106,7 @@
     "href": "reference/Wrap.html#parameters",
     "title": " plotnine.composition.Wrap",
     "section": "Parameters",
-    "text": "Parameters\n\n\nitems : list[ggplot | Compose]\n\nThe objects to be arranged (composed)\n\nnrow\n\nNumber of rows in the composition\n\nncol\n\nNumber of cols in the composition"
+    "text": "Parameters\n\n\nitems : list[ggplot | Compose]\n\nThe objects to be arranged (composed)"
   },
   {
     "objectID": "reference/Wrap.html#see-also",
