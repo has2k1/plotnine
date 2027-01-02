@@ -150,14 +150,10 @@ class sec_axis:
             # does in scale_continuous.get_labels).
             if keep is not None and len(labels) == len(keep):
                 labels = [
-                    label
-                    for label, include in zip(labels, keep)
-                    if include
+                    label for label, include in zip(labels, keep) if include
                 ]
             if len(labels) != len(sec_values):
-                raise PlotnineError(
-                    "Breaks and labels are different lengths"
-                )
+                raise PlotnineError("Breaks and labels are different lengths")
 
         return sec_axis_view(
             breaks=list(breaks),
