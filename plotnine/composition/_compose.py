@@ -857,6 +857,20 @@ class Compose:
         if footer := self.annotation.footer:
             targets.plot_footer = self.figure.add_artist(Text(text=footer))
 
+    def _save_filename(self, ext: str) -> Path:
+        """
+        Make a filename for use by the save method
+
+        Parameters
+        ----------
+        ext : str
+            Extension e.g. png, pdf, ...
+        """
+        from pathlib import Path
+
+        hash_token = abs(self.__hash__())
+        return Path(f"plotnine-save-{hash_token}.{ext}")
+
     def save(
         self,
         filename: str | Path | BytesIO,
