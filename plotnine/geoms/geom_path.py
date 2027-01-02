@@ -273,8 +273,8 @@ class arrow:
         ax : axes
             Axes on which to plot.
         constant: bool
-            If the path attributes vary along the way. If false,
-            the arrows are per segment of the path
+            Whether aesthetics are constant along the path. If false,
+            each arrowhead uses the style of its adjacent segment.
         params : dict
             Combined parameters for the geom and stat. Also
             includes the `zorder`.
@@ -297,32 +297,33 @@ class arrow:
         if not constant:
             from matplotlib.collections import PathCollection
 
-            # Adjacent points form a segment only within the same group.
             group = frame.to_numpy(data["group"])
-            idx1 = np.flatnonzero(group[:-1] == group[1:])
-            idx2 = idx1 + 1
+            boundaries = np.flatnonzero(group[:-1] != group[1:]) + 1
+            starts = np.r_[0, boundaries]
+            stops = np.r_[boundaries, len(group)]
+            valid = stops - starts >= 2
 
-            d = {
-                "zorder": params["zorder"],
-                "rasterized": params["raster"],
-                "edgecolor": [color[i] for i in idx1],
-                "facecolor": [facecolor[i] for i in idx1],
-                "linewidth": linewidth[idx1],
-                "linestyle": [linetype[i] for i in idx1],
-            }
-
-            x1, y1 = x[idx1], y[idx1]
-            x2, y2 = x[idx2], y[idx2]
+            def draw_end(idx: np.ndarray, *, at_start: bool) -> None:
+                # The segment's first point determines its style at both ends.
+                tip, tail = (idx, idx + 1) if at_start else (idx + 1, idx)
+                paths = self.get_paths(
+                    x[tip], y[tip], x[tail], y[tail], panel_params, coord, ax
+                )
+                coll = PathCollection(
+                    paths,
+                    zorder=params["zorder"],
+                    rasterized=params["raster"],
+                    edgecolor=[color[i] for i in idx],
+                    facecolor=[facecolor[i] for i in idx],
+                    linewidth=linewidth[idx],
+                    linestyle=[linetype[i] for i in idx],
+                )
+                ax.add_collection(coll)
 
             if first:
-                paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
-                coll = PathCollection(paths, **d)
-                ax.add_collection(coll)
+                draw_end(starts[valid], at_start=True)
             if last:
-                x1, y1, x2, y2 = x2, y2, x1, y1
-                paths = self.get_paths(x1, y1, x2, y2, panel_params, coord, ax)
-                coll = PathCollection(paths, **d)
-                ax.add_collection(coll)
+                draw_end(stops[valid] - 2, at_start=False)
         else:
             from matplotlib.patches import PathPatch
 
