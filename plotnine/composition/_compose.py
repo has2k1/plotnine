@@ -237,6 +237,7 @@ class Compose:
         """
         self._annotation = copy(self.annotation)
         self._annotation.update(value)
+        self.__dict__.pop("_theme", None)
 
     @property
     def nrow(self) -> int:
@@ -337,7 +338,7 @@ class Compose:
         self = deepcopy(self)
 
         if isinstance(rhs, theme):
-            self.annotation.theme = self.annotation.theme + rhs
+            self.annotation = plot_annotation(theme=rhs)
 
         for i, item in enumerate(self):
             if isinstance(item, Compose) or (
