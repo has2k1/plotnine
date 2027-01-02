@@ -17,11 +17,13 @@ if typing.TYPE_CHECKING:
     from typing import Any
 
     from matplotlib.axes import Axes
+    from matplotlib.offsetbox import DrawingArea
 
     from plotnine import aes
     from plotnine._frame import DataFrame
     from plotnine.coords.coord import coord
     from plotnine.iapi import panel_view
+    from plotnine.layer import layer
     from plotnine.typing import DataLike
 
 
@@ -89,7 +91,6 @@ class geom_raster(geom):
         "filterrad": 4.0,
         "raster": True,
     }
-    draw_legend = staticmethod(geom_polygon.draw_legend)
 
     def __init__(
         self,
@@ -208,3 +209,31 @@ class geom_raster(geom):
             zorder=self.params["zorder"],
         )
         ax.add_image(im)
+
+    @staticmethod
+    def draw_legend(
+        data: pd.Series[Any], da: DrawingArea, lyr: layer
+    ) -> DrawingArea:
+        """
+        Draw a rectangle in the box
+
+        Parameters
+        ----------
+        data : Series
+            Data Row
+        da : DrawingArea
+            Canvas
+        lyr : layer
+            Layer
+
+        Returns
+        -------
+        out : DrawingArea
+        """
+        # The polygon key needs border aesthetics, but raster cells
+        # do not have a border
+        data = data.copy()
+        data["color"] = None
+        data["size"] = 0
+        data["linetype"] = "solid"
+        return geom_polygon.draw_legend(data, da, lyr)
