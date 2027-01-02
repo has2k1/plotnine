@@ -48,7 +48,7 @@ class geom_text(geom):
         Horizontal adjustment to apply to the text
     nudge_y : float, default=0
         Vertical adjustment to apply to the text
-    adjust_text: dict, default=None
+    adjust_text : dict, default=None
         Parameters to [](`~adjustText.adjust_text`) will repel
         overlapping texts. This parameter takes priority of over
         `nudge_x` and `nudge_y`.
@@ -69,6 +69,15 @@ class geom_text(geom):
         See
         [](https://matplotlib.org/tutorials/advanced/patheffects_guide.html)
         documentation for more details.
+    rotation_mode :
+        How to align rotated text. With `"default"`{.py} or `None`{.py},
+        rotate the text first, then align its bounding box. With
+        `"anchor"`{.py}, align the text first, then rotate it about
+        the alignment point.
+
+        Matplotlib 3.11 and later also support `"xtick"`{.py} and
+        `"ytick"`{.py}. These adjust the horizontal and vertical alignment,
+        respectively, so the text points towards its anchor.
 
     See Also
     --------
@@ -151,6 +160,7 @@ class geom_text(geom):
         "adjust_text": None,
         "format_string": None,
         "path_effects": None,
+        "rotation_mode": "default",
     }
 
     def __init__(
@@ -243,6 +253,7 @@ class geom_text(geom):
         plot_data["zorder"] = [zorder] * n
         plot_data["rasterized"] = [params["raster"]] * n
         plot_data["clip_on"] = [True] * n
+        plot_data["rotation_mode"] = [params["rotation_mode"]] * n
 
         # 'boxstyle' indicates geom_label so we need an MPL bbox
         draw_label = "boxstyle" in params
